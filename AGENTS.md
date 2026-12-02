@@ -20,7 +20,7 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
    - Büyük `GENERIC` araç çıktılarında ağır `json.loads` çağrısı hızlı ön-filtre ile atlanır.
    - 7 günlük kota taraması ve klasör taraması önbelleklenir (`_window_cache`, `_recent_disk_ids`).
 4. **Kalıcı Veri Güvenliği (`accounts.json`):**
-   - Kullanıcının 4 hesap profili, hesap isimleri, geçiş zaman damgaları (`switches`) ve girdiği kota gözlemleri (`observations`) `accounts.json` içinde saklanır.
+   - Kullanıcının hesap profilleri (varsayılan 4, 1–16 arası dinamik), hesap isimleri, geçiş zaman damgaları (`switches`) ve girdiği kota gözlemleri (`observations`) `accounts.json` içinde saklanır.
    - Kod güncellemelerinde veya yeniden başlatmalarda `accounts.json` **asla sıfırlanmaz veya ezilmez**.
 5. **Türkçe & Sade Arayüz Kuralları:**
    - Tüm arayüz metinleri, durum etiketleri ve açıklamalar Türkçe ve anlaşılır olmalıdır.
@@ -44,8 +44,8 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
   2. Kalıcı bellek önbelleği (`_known_parents` + `_conv_cache`) — geçici API gecikmelerinde silinmez
   3. Disk tabanlı çift yönlü eşleştirme (`SYSTEM_MESSAGE` içindeki `sender=<uuid>` + rol/görev etiketi + ana sohbet loglarındaki UUID'ler)
 
-### C. 4 Hesaplı Kota Takibi, Abonelik Planları ve Öğrenen Limit Motoru
-- 4 ayrı hesap kartı yan yana gösterilir; her kartın adı kart üzerinden tek tıkla (`✎` veya isme tıklayarak) düzenlenebilir.
+### C. Dinamik Çoklu Hesaplı Kota Takibi (1–16 Hesap), Abonelik Planları ve Öğrenen Limit Motoru
+- Hesap kartları yan yana gösterilir (varsayılan 4 hesap; `+ Hesap Ekle` ve kart üzeri kaldırma ile 1–16 arası dinamik olarak artırılıp azaltılabilir); her kartın adı kart üzerinden tek tıkla (`✎` veya isme tıklayarak) düzenlenebilir.
 - **Çok Katmanlı Abonelik Planı Desteği (v1.1 — `PLAN_TIERS`):** Her bir hesap bağımsız olarak farklı bir Google AI abonelik planına atanabilir (ör. Hesap 1 `Pro 1×`, Hesap 2 `Ultra 5×`, Hesap 3 `Ultra 20×`, Hesap 4 `Özel Limit`):
   - **`pro` (`AI Pro (1×)`, `1×` — varsayılan):** Google AI Pro temel planı (`accounts.json` içinde `plan` alanı bulunmayan eski kayıtlar bellek içinde veri kaybı olmadan `pro` olarak yüklenir)
   - **`ultra-5x` (`AI Ultra (5×)`, `5×`):** Google AI Ultra — 20 TB katmanı (`5×` Pro sınırı)
@@ -65,9 +65,9 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 
 | Dosya | Görev |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, 4 hesap yöneticisi ve öğrenen kota motoru |
-| `index.html` | Karanlık temalı, bağımlılıksız canlı web arayüzü (KPI kartları, 4 hesap paneli, öğrenme motoru, sohbet tablosu, detay çekmecesi) |
-| `accounts.json` | 4 hesabın isimleri, limitleri, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı veri) |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
+| `index.html` | Karanlık temalı, bağımlılıksız canlı web arayüzü (KPI kartları, dinamik hesap paneli, öğrenme motoru, sohbet tablosu, detay çekmecesi) |
+| `accounts.json` | Hesapların isimleri, limitleri, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı veri) |
 | `start.bat` | Port `8765` açıksa doğrudan tarayıcıyı açan, kapalıysa sunucuyu başlatıp tarayıcıyı açan Windows başlatıcısı |
 | `AGENTS.md` | Proje kuralları ve mimari rehberi (bu dosya) |
 | `README.md` | Kullanım ve kurulum özeti |
@@ -77,10 +77,12 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 ## 4. Yerel API Uç Noktaları (`http://127.0.0.1:8765`)
 
 - `GET /` — Canlı dashboard (`index.html`)
-- `GET /api/snapshot?limit=80` — Anlık sohbetler, KPI özeti, desteklenen abonelik planları (`plans`), 4 hesap kotası (her hesapta `plan`, `planLabel`, `planShortLabel`, `planMultiplier`) ve Pro (`1×`) temelli öğrenme motoru sonuçları
+- `GET /api/snapshot?limit=80` — Anlık sohbetler, KPI özeti, desteklenen abonelik planları (`plans`), tüm hesapların kotası (her hesapta `plan`, `planLabel`, `planShortLabel`, `planMultiplier`) ve Pro (`1×`) temelli öğrenme motoru sonuçları
 - `GET /api/events?limit=80` — Gerçek zamanlı SSE akışı (yalnızca değişiklik olduğunda veri gönderir)
 - `GET /api/conversation/<id>` — Seçili sohbetin tur bazlı token dökümü ve bağlam geçmişi
 - `POST /api/accounts/switch` — Aktif hesabı değiştirir (`{"accountId": "acc-2"}`)
+- `POST /api/accounts/add` — Yeni hesap profili ekler (`{"name": "İş", "plan": "ultra-5x"}`, en fazla 16 hesap; limitler seçili plana ve öğrenilen Pro `1×` bazına göre otomatik ölçeklenir)
+- `POST /api/accounts/delete` — Hesap profilini kaldırır (`{"accountId": "acc-4"}`, en az 1 hesap kalmalıdır; aktif hesap silinirse kalan ilk hesaba otomatik geçilir, geçmiş öğrenme gözlemleri korunur)
 - `POST /api/accounts/update` — Hesap adı, abonelik planı (`plan`: `pro` | `ultra-5x` | `ultra-20x` | `custom`), limit veya kota bazını günceller; `custom` dışı bir plana geçildiğinde `limit5h`/`limit7d` değerlerini Pro (`1×`) temeline göre otomatik ölçekler (aynı istekte açıkça limit verilmişse verilen değerler kullanılır)
 - `POST /api/accounts/calibrate` — Manuel 5s/7g sıfırlama veya yüzde kalibrasyonu
 - `POST /api/accounts/apply-learned` — Keşfedilen AI Pro (`1×`) temel metrik ve limitlerini her `custom` dışı hesabın plan çarpanıyla ölçekleyerek uygular (`custom` hesaplara dokunmaz)

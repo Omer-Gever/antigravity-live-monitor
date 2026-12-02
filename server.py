@@ -475,6 +475,8 @@ class MonitorEngine:
     PRIOR_W_OUT = 5.0
     DEFAULT_LIMIT_5H = 15_000_000
     DEFAULT_LIMIT_7D = 100_000_000
+    MIN_ACCOUNTS = 1
+    MAX_ACCOUNTS = 16
 
     def __init__(self, brain_dir: Path) -> None:
         self.brain_dir = brain_dir
@@ -577,6 +579,11 @@ class MonitorEngine:
                     for acc in data["accounts"]:
                         if isinstance(acc, dict) and acc.get("plan") not in PLAN_BY_ID:
                             acc["plan"] = "pro"
+                    valid_ids = {
+                        a["id"] for a in data["accounts"] if isinstance(a, dict) and a.get("id")
+                    }
+                    if valid_ids and data.get("activeAccountId") not in valid_ids:
+                        data["activeAccountId"] = data["accounts"][0]["id"]
                     return data
             except Exception:
                 pass
@@ -660,14 +667,14 @@ class MonitorEngine:
                                     else:
                                         base_lim = float(def_lim)
                                     acc[lim_key] = max(100_000, int(round(base_lim * new_mult)))
-                        if "limit5h" in payload and payload["limit5h"] is not None:
+                        if "limit5h" in payload and payload["limit5h"] is not None and not isinstance(payload["limit5h"], bool):
                             try:
                                 v5 = int(payload["limit5h"])
                                 if v5 > 0:
                                     acc["limit5h"] = v5
                             except (TypeError, ValueError):
                                 pass
-                        if "limit7d" in payload and payload["limit7d"] is not None:
+                        if "limit7d" in payload and payload["limit7d"] is not None and not isinstance(payload["limit7d"], bool):
                             try:
                                 v7 = int(payload["limit7d"])
                                 if v7 > 0:
@@ -684,6 +691,112 @@ class MonitorEngine:
                 res["limit5h"] = updated_acc.get("limit5h", self.DEFAULT_LIMIT_5H)
                 res["limit7d"] = updated_acc.get("limit7d", self.DEFAULT_LIMIT_7D)
             return res
+
+    def add_account(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST /api/accounts/add — Create a new account profile."""
+        with self._lock:
+            accounts = self._accounts_cfg.setdefault("accounts", [])
+            if len(accounts) >= self.MAX_ACCOUNTS:
+                return {"error": f"En fazla {self.MAX_ACCOUNTS} hesap eklenebilir"}
+
+            plan_id = str(payload.get("plan") or "pro").strip()
+            if plan_id not in PLAN_BY_ID:
+                return {"error": f"Invalid plan: {plan_id}"}
+            plan_info = PLAN_BY_ID[plan_id]
+
+            # Avoid reusing IDs from existing accounts, switches, or observations
+            used_ids = {str(a.get("id") or "") for a in accounts}
+            for sw in self._accounts_cfg.get("switches") or []:
+                used_ids.add(str(sw.get("accountId") or ""))
+            for ob in self._accounts_cfg.get("observations") or []:
+                used_ids.add(str(ob.get("accountId") or ""))
+
+            next_num = 1
+            while f"acc-{next_num}" in used_ids:
+                next_num += 1
+            new_id = f"acc-{next_num}"
+
+            raw_name = str(payload.get("name") or "").strip()[:40]
+            if not raw_name:
+                existing_names = {str(a.get("name") or "").strip().lower() for a in accounts}
+                name_num = len(accounts) + 1
+                while f"hesap {name_num}" in existing_names:
+                    name_num += 1
+                raw_name = f"Hesap {name_num}"
+
+            learned = self._analyze_observations() if plan_id != "custom" else {}
+            mult = plan_info.get("multiplier")
+            mult_f = float(mult) if mult is not None else 1.0
+
+            def _resolve_limit(field: str, default_lim: int) -> int:
+                raw_lim = payload.get(field)
+                if raw_lim is not None and not isinstance(raw_lim, bool):
+                    try:
+                        v = int(raw_lim)
+                        if v > 0:
+                            return v
+                    except (TypeError, ValueError):
+                        pass
+                if plan_id != "custom":
+                    learned_base = int(learned.get(field) or 0)
+                    base_lim = float(learned_base) if learned_base > 0 else float(default_lim)
+                    return max(100_000, int(round(base_lim * mult_f)))
+                return default_lim
+
+            now = time.time()
+            new_acc = {
+                "id": new_id,
+                "name": raw_name,
+                "plan": plan_id,
+                "limit5h": _resolve_limit("limit5h", self.DEFAULT_LIMIT_5H),
+                "limit7d": _resolve_limit("limit7d", self.DEFAULT_LIMIT_7D),
+                "reset5hEpoch": now,
+                "reset7dEpoch": now,
+                "offset5h": 0,
+                "offset7d": 0,
+                "offset5hAt": 0.0,
+                "offset7dAt": 0.0,
+            }
+            accounts.append(new_acc)
+            if not self._accounts_cfg.get("activeAccountId"):
+                self._accounts_cfg["activeAccountId"] = new_id
+                self._accounts_cfg.setdefault("switches", []).append(
+                    {"accountId": new_id, "at": now}
+                )
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+            return {"ok": True, "account": new_acc}
+
+    def delete_account(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST /api/accounts/delete — Remove an account profile (min 1 must remain)."""
+        acc_id = str(payload.get("accountId") or "").strip()
+        if not acc_id:
+            return {"error": "accountId required"}
+        with self._lock:
+            accounts = self._accounts_cfg.get("accounts") or []
+            if len(accounts) <= self.MIN_ACCOUNTS:
+                return {"error": "En az 1 hesap kalmalıdır"}
+            idx = next((i for i, a in enumerate(accounts) if a.get("id") == acc_id), -1)
+            if idx == -1:
+                return {"error": "Account not found"}
+
+            accounts.pop(idx)
+            if self._accounts_cfg.get("activeAccountId") == acc_id:
+                new_active_id = accounts[0]["id"]
+                self._accounts_cfg["activeAccountId"] = new_active_id
+                self._accounts_cfg.setdefault("switches", []).append(
+                    {"accountId": new_active_id, "at": time.time()}
+                )
+                if len(self._accounts_cfg["switches"]) > 500:
+                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-500:]
+
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+            return {
+                "ok": True,
+                "deletedAccountId": acc_id,
+                "activeAccountId": self._accounts_cfg.get("activeAccountId"),
+            }
 
     def _get_weights(self) -> tuple[float, float, float]:
         w = self._accounts_cfg.get("weights") or {}
@@ -2452,6 +2565,9 @@ def make_handler(engine: MonitorEngine):
             except Exception:
                 self._send_json({"error": "Invalid JSON"}, status=400)
                 return
+            if not isinstance(payload, dict):
+                self._send_json({"error": "JSON object required"}, status=400)
+                return
 
             if path == "/api/quota/sync":
                 res = engine.sync_quota(payload)
@@ -2467,6 +2583,14 @@ def make_handler(engine: MonitorEngine):
                 return
             if path == "/api/accounts/update":
                 res = engine.update_account(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/accounts/add":
+                res = engine.add_account(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/accounts/delete":
+                res = engine.delete_account(payload)
                 self._send_json(res, status=200 if res.get("ok") else 400)
                 return
             if path == "/api/accounts/calibrate":

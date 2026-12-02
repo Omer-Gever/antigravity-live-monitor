@@ -241,10 +241,15 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
+      overflow: hidden;
     }
     .acc-name-text {
       cursor: pointer;
       border-bottom: 1px dashed transparent;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .acc-name-text:hover {
       border-bottom-color: var(--cyan);
@@ -264,7 +269,8 @@
     .acc-actions {
       display: flex;
       gap: 5px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
     .btn-xs {
       background: var(--bg-elev);
@@ -282,6 +288,96 @@
       color: #34d399;
       border-color: rgba(16, 185, 129, 0.4);
       cursor: default;
+    }
+    .btn-xs.btn-del-acc {
+      padding: 3px 6px;
+      color: var(--text-muted);
+      border-color: transparent;
+      background: transparent;
+      font-size: 11px;
+    }
+    .btn-xs.btn-del-acc:hover {
+      background: var(--rose-bg);
+      border-color: rgba(251, 113, 133, 0.4);
+      color: #fda4af;
+    }
+    .btn-xs.btn-danger {
+      background: var(--rose-bg);
+      border-color: rgba(251, 113, 133, 0.48);
+      color: #fda4af;
+    }
+    .btn-xs.btn-danger:hover {
+      background: rgba(251, 113, 133, 0.26);
+      color: #ffe4e6;
+    }
+    .acc-del-confirm {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(251, 113, 133, 0.09);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      font-size: 11px;
+      color: #fecdd3;
+    }
+    .acc-del-confirm-btns {
+      display: inline-flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .quota-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-add-acc {
+      background: var(--emerald-bg);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-add-acc:hover {
+      background: rgba(16, 185, 129, 0.24);
+      color: #6ee7b7;
+    }
+    .btn-add-acc:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .add-acc-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 9px 12px;
+      background: rgba(16, 185, 129, 0.06);
+      border: 1px solid rgba(16, 185, 129, 0.32);
+      border-radius: 9px;
+    }
+    .add-acc-bar.open {
+      display: flex;
+    }
+    .add-acc-input {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      width: 210px;
+      outline: none;
+    }
+    .add-acc-input:focus {
+      border-color: var(--emerald);
     }
     .acc-plan-row {
       display: flex;
@@ -1120,13 +1216,24 @@
       </div>
     </section>
 
-    <!-- 4 Hesaplı 5 Saatlik & Haftalık Kota Paneli -->
+    <!-- Dinamik Çoklu Hesap 5 Saatlik & Haftalık Kota Paneli -->
     <section class="quota-panel">
       <div class="quota-head">
         <div>
-          <div class="quota-title">👥 4 Hesaplı Kota Takibi (5 Saatlik &amp; Haftalık)</div>
+          <div class="quota-title">👥 Hesap Kota Takibi (<span id="accCountText">4 Hesap</span> · 5 Saatlik &amp; Haftalık)</div>
           <div class="quota-note">Hesap değiştirdiğinde ilgili karttan <strong>Aktif Yap</strong>'a tıkla; yeni Gemini tokenları otomatik o hesaba yazılır (Claude turları kota hesabına dahil edilmez)</div>
         </div>
+        <div class="quota-head-actions">
+          <button id="toggleAddAccBtn" class="btn-add-acc" type="button" title="Yeni hesap profili ekle">+ Hesap Ekle</button>
+        </div>
+      </div>
+
+      <div id="addAccountBar" class="add-acc-bar">
+        <span class="sync-label">Yeni Hesap:</span>
+        <input id="newAccName" class="add-acc-input" type="text" maxlength="40" placeholder="Hesap adı (boş bırakılırsa otomatik)" aria-label="Yeni hesap adı" />
+        <select id="newAccPlan" class="ctx-select" aria-label="Yeni hesap planı"></select>
+        <button id="confirmAddAccBtn" class="btn active" type="button">Ekle</button>
+        <button id="cancelAddAccBtn" class="btn" type="button">İptal</button>
       </div>
 
       <div id="accountsGrid" class="quota-grid"></div>
@@ -1253,6 +1360,9 @@
       lastActiveAccId: null,
       historyOpen: false,
       editingLimitAccId: null,
+      confirmDeleteAccId: null,
+      addAccountOpen: false,
+      addingAccount: false,
       expandedIds: new Set(),
       lastTableHtml: "",
     };
@@ -1306,27 +1416,56 @@
     }
 
     async function postJson(url, body) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (res.ok) await fetchOnce();
-      return res.ok;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (res.ok) await fetchOnce();
+        return res.ok;
+      } catch (_) {
+        return false;
+      }
     }
 
     function renderQuota(snap, forceGridRender = false) {
       const wu = snap.windowUsage;
       if (!wu || !wu.accounts) return;
 
+      const accCount = wu.accounts.length;
+      const countEl = $("accCountText");
+      if (countEl) countEl.textContent = `${accCount} Hesap`;
+      const addBtn = $("toggleAddAccBtn");
+      if (addBtn) {
+        addBtn.disabled = accCount >= 16;
+        addBtn.title = accCount >= 16 ? "En fazla 16 hesap eklenebilir" : "Yeni hesap profili ekle";
+      }
+      if (accCount >= 16 && state.addAccountOpen) {
+        setAddAccountOpen(false);
+      }
+      if (state.confirmDeleteAccId && !wu.accounts.some((a) => a.id === state.confirmDeleteAccId)) {
+        state.confirmDeleteAccId = null;
+      }
+      const newPlanSel = $("newAccPlan");
+      if (newPlanSel && !newPlanSel.options.length) {
+        const plans = getPlans(snap);
+        newPlanSel.innerHTML = plans
+          .map((p) => `<option value="${esc(p.id)}">${esc(p.label || p.shortLabel || p.id)}</option>`)
+          .join("");
+      }
+
       const grid = $("accountsGrid");
       const activeEl = document.activeElement;
-      const interactingInGrid = !forceGridRender && activeEl && grid.contains(activeEl) &&
-        (activeEl.tagName === "SELECT" || activeEl.tagName === "INPUT");
+      const interactingInGrid = !forceGridRender && (
+        Boolean(state.confirmDeleteAccId) ||
+        (activeEl && grid.contains(activeEl) && (activeEl.tagName === "SELECT" || activeEl.tagName === "INPUT"))
+      );
 
       if (!interactingInGrid) {
         const plans = getPlans(snap);
         const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
+        const canDelete = wu.accounts.length > 1;
 
         grid.innerHTML = wu.accounts.map((acc) => {
           const w5 = acc.last5h || {};
@@ -1339,12 +1478,13 @@
           const bar7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "";
 
           const planId = planById[acc.plan] ? acc.plan : "pro";
-          const planMeta = planById[planId] || planById.pro || DEFAULT_PLANS[1];
+          const planMeta = planById[planId] || planById.pro || DEFAULT_PLANS[0];
           const planTitle = acc.planLabel || planMeta.label || "Google AI Pro (1×)";
           const planDesc = planMeta.description || planTitle;
           const mult = acc.planMultiplier != null ? acc.planMultiplier : planMeta.multiplier;
           const isCustom = planId === "custom";
           const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
+          const isConfirmingDel = canDelete && state.confirmDeleteAccId === acc.id;
 
           const planOptionsHtml = plans.map((p) => {
             const optText = p.shortLabel || p.label || p.id;
@@ -1367,6 +1507,16 @@
               </div>`
             : "";
 
+          const deleteConfirmHtml = isConfirmingDel
+            ? `<div class="acc-del-confirm">
+                <span>${acc.isActive ? "Aktif hesap kaldırılsın mı?" : "Bu hesap kaldırılsın mı?"}</span>
+                <span class="acc-del-confirm-btns">
+                  <button class="btn-xs btn-danger" data-act="confirm-delete" data-acc="${esc(acc.id)}">Kaldır</button>
+                  <button class="btn-xs" data-act="cancel-delete" data-acc="${esc(acc.id)}">İptal</button>
+                </span>
+              </div>`
+            : "";
+
           return `<div class="acc-card ${acc.isActive ? "active" : ""}">
             <div class="acc-top">
               <div class="acc-name" data-name-wrap="${esc(acc.id)}">
@@ -1378,8 +1528,12 @@
                 ${acc.isActive
                   ? `<span class="btn-xs active-tag">AKTİF</span>`
                   : `<button class="btn-xs" data-act="switch" data-acc="${esc(acc.id)}">Aktif Yap</button>`}
+                ${canDelete
+                  ? `<button class="btn-xs btn-del-acc" data-act="ask-delete" data-acc="${esc(acc.id)}" title="Bu hesabı kaldır" aria-label="${esc(acc.name)} hesabını kaldır">✕</button>`
+                  : ""}
               </div>
             </div>
+            ${deleteConfirmHtml}
 
             <div class="acc-plan-row">
               <select class="plan-select plan-${esc(planId)}" data-plan-select="${esc(acc.id)}" title="${esc(planTitle)} — ${esc(planDesc)}" aria-label="${esc(acc.name)} abonelik planı">
@@ -1460,6 +1614,16 @@
             const accId = el.dataset.acc;
             if (act === "switch") {
               await postJson("/api/accounts/switch", { accountId: accId });
+            } else if (act === "ask-delete") {
+              state.confirmDeleteAccId = state.confirmDeleteAccId === accId ? null : accId;
+              renderQuota(state.snapshot, true);
+            } else if (act === "cancel-delete") {
+              state.confirmDeleteAccId = null;
+              renderQuota(state.snapshot, true);
+            } else if (act === "confirm-delete") {
+              state.confirmDeleteAccId = null;
+              if (state.editingLimitAccId === accId) state.editingLimitAccId = null;
+              await postJson("/api/accounts/delete", { accountId: accId });
             } else if (act === "edit-limits") {
               state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
               renderQuota(state.snapshot, true);
@@ -2068,6 +2232,46 @@
     $("drawerBackdrop").addEventListener("click", closeDrawer);
     $("drawerClose").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+    // Add account inline bar controls
+    function setAddAccountOpen(open) {
+      state.addAccountOpen = open;
+      const bar = $("addAccountBar");
+      bar.classList.toggle("open", open);
+      if (open) {
+        const inp = $("newAccName");
+        inp.value = "";
+        inp.focus();
+      }
+    }
+
+    async function submitAddAccount() {
+      if (state.addingAccount) return;
+      state.addingAccount = true;
+      const btn = $("confirmAddAccBtn");
+      if (btn) btn.disabled = true;
+      try {
+        const name = $("newAccName").value.trim();
+        const plan = $("newAccPlan").value || "pro";
+        const ok = await postJson("/api/accounts/add", { name, plan });
+        if (ok) {
+          setAddAccountOpen(false);
+        }
+      } finally {
+        state.addingAccount = false;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    $("toggleAddAccBtn").addEventListener("click", () => {
+      setAddAccountOpen(!state.addAccountOpen);
+    });
+    $("confirmAddAccBtn").addEventListener("click", submitAddAccount);
+    $("cancelAddAccBtn").addEventListener("click", () => setAddAccountOpen(false));
+    $("newAccName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitAddAccount();
+      if (e.key === "Escape") setAddAccountOpen(false);
+    });
 
     // Unified quota sync & reset controls
     async function submitQuotaSync() {
