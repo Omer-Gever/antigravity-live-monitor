@@ -33,6 +33,45 @@ APP_DIR = Path(__file__).resolve().parent
 DEFAULT_BRAIN_DIR = Path.home() / ".gemini" / "antigravity" / "brain"
 ACCOUNTS_FILE = APP_DIR / "accounts.json"
 
+PLAN_TIERS: list[dict[str, Any]] = [
+    {
+        "id": "free",
+        "label": "Free",
+        "shortLabel": "Free",
+        "multiplier": 0.2,
+        "description": "Ücretsiz / Başlangıç (0.2× Pro)",
+    },
+    {
+        "id": "pro",
+        "label": "AI Pro (1×)",
+        "shortLabel": "Pro 1×",
+        "multiplier": 1.0,
+        "description": "Google AI Pro temel planı (1×)",
+    },
+    {
+        "id": "ultra-5x",
+        "label": "AI Ultra (5×)",
+        "shortLabel": "Ultra 5×",
+        "multiplier": 5.0,
+        "description": "Google AI Ultra — Pro'ya göre 5× sınır",
+    },
+    {
+        "id": "ultra-20x",
+        "label": "AI Ultra (20×)",
+        "shortLabel": "Ultra 20×",
+        "multiplier": 20.0,
+        "description": "Google AI Ultra — Pro'ya göre 20× sınır",
+    },
+    {
+        "id": "custom",
+        "label": "Özel Limit",
+        "shortLabel": "Özel",
+        "multiplier": None,
+        "description": "Manuel 5s/7g limitleri",
+    },
+]
+PLAN_BY_ID: dict[str, dict[str, Any]] = {p["id"]: p for p in PLAN_TIERS}
+
 USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 SENDER_UUID_RE = re.compile(
@@ -498,6 +537,7 @@ class MonitorEngine:
                 {
                     "id": f"acc-{i}",
                     "name": f"Hesap {i}",
+                    "plan": "pro",
                     "limit5h": self.DEFAULT_LIMIT_5H,
                     "limit7d": self.DEFAULT_LIMIT_7D,
                     "reset5hEpoch": now if i > 1 else 0.0,
@@ -513,11 +553,37 @@ class MonitorEngine:
             "observations": [],
         }
 
+    def _get_plan_info(self, acc: dict[str, Any] | None) -> dict[str, Any]:
+        plan_id = str((acc or {}).get("plan") or "pro")
+        return PLAN_BY_ID.get(plan_id, PLAN_BY_ID["pro"])
+
+    def _get_account_multiplier(
+        self, acc: dict[str, Any] | None, window: str = "5h"
+    ) -> float:
+        """Return effective plan multiplier relative to Pro (1x) for an account."""
+        plan_info = self._get_plan_info(acc)
+        mult = plan_info.get("multiplier")
+        if mult is not None:
+            return float(mult)
+        if acc:
+            lim_key = "limit5h" if window == "5h" else "limit7d"
+            def_lim = self.DEFAULT_LIMIT_5H if window == "5h" else self.DEFAULT_LIMIT_7D
+            try:
+                lim = float(acc.get(lim_key) or 0)
+                if lim > 0 and def_lim > 0:
+                    return max(0.05, lim / def_lim)
+            except (TypeError, ValueError):
+                pass
+        return 1.0
+
     def _load_accounts_cfg(self) -> dict[str, Any]:
         if ACCOUNTS_FILE.exists():
             try:
                 data = json.loads(ACCOUNTS_FILE.read_text(encoding="utf-8"))
                 if isinstance(data, dict) and data.get("accounts"):
+                    for acc in data["accounts"]:
+                        if isinstance(acc, dict) and acc.get("plan") not in PLAN_BY_ID:
+                            acc["plan"] = "pro"
                     return data
             except Exception:
                 pass
@@ -566,19 +632,65 @@ class MonitorEngine:
     def update_account(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             acc_id = payload.get("accountId")
+            updated_acc: dict[str, Any] | None = None
             if acc_id:
                 for acc in self._accounts_cfg["accounts"]:
                     if acc["id"] == acc_id:
+                        updated_acc = acc
                         if "name" in payload and str(payload["name"]).strip():
                             acc["name"] = str(payload["name"]).strip()[:40]
-                        if "limit5h" in payload and int(payload["limit5h"]) > 0:
-                            acc["limit5h"] = int(payload["limit5h"])
-                        if "limit7d" in payload and int(payload["limit7d"]) > 0:
-                            acc["limit7d"] = int(payload["limit7d"])
+                        if "plan" in payload and payload["plan"] is not None:
+                            new_plan = str(payload["plan"]).strip()
+                            if new_plan not in PLAN_BY_ID:
+                                return {"error": f"Invalid plan: {new_plan}"}
+                            old_plan = str(acc.get("plan") or "pro")
+                            old_plan_info = PLAN_BY_ID.get(old_plan, PLAN_BY_ID["pro"])
+                            new_plan_info = PLAN_BY_ID[new_plan]
+                            learned = (
+                                self._analyze_observations()
+                                if (new_plan != "custom" and new_plan != old_plan)
+                                else None
+                            )
+                            acc["plan"] = new_plan
+                            if learned is not None:
+                                new_mult = float(new_plan_info["multiplier"])
+                                old_mult = old_plan_info.get("multiplier")
+                                for lim_key, learn_key, def_lim in (
+                                    ("limit5h", "limit5h", self.DEFAULT_LIMIT_5H),
+                                    ("limit7d", "limit7d", self.DEFAULT_LIMIT_7D),
+                                ):
+                                    learned_base = int(learned.get(learn_key) or 0)
+                                    if learned_base > 0:
+                                        base_lim = float(learned_base)
+                                    elif old_mult is not None and float(old_mult) > 0 and acc.get(lim_key):
+                                        base_lim = float(acc[lim_key]) / float(old_mult)
+                                    else:
+                                        base_lim = float(def_lim)
+                                    acc[lim_key] = max(100_000, int(round(base_lim * new_mult)))
+                        if "limit5h" in payload and payload["limit5h"] is not None:
+                            try:
+                                v5 = int(payload["limit5h"])
+                                if v5 > 0:
+                                    acc["limit5h"] = v5
+                            except (TypeError, ValueError):
+                                pass
+                        if "limit7d" in payload and payload["limit7d"] is not None:
+                            try:
+                                v7 = int(payload["limit7d"])
+                                if v7 > 0:
+                                    acc["limit7d"] = v7
+                            except (TypeError, ValueError):
+                                pass
                         break
             self._save_accounts_cfg(self._accounts_cfg)
             self._invalidate_caches()
-            return {"ok": True}
+            res: dict[str, Any] = {"ok": True}
+            if updated_acc is not None:
+                res["accountId"] = updated_acc["id"]
+                res["plan"] = updated_acc.get("plan", "pro")
+                res["limit5h"] = updated_acc.get("limit5h", self.DEFAULT_LIMIT_5H)
+                res["limit7d"] = updated_acc.get("limit7d", self.DEFAULT_LIMIT_7D)
+            return res
 
     def _get_weights(self) -> tuple[float, float, float]:
         w = self._accounts_cfg.get("weights") or {}
@@ -675,7 +787,9 @@ class MonitorEngine:
                 by_acc.setdefault(str(o.get("accountId") or ""), []).append(o)
 
             for aid, acc_obs in by_acc.items():
-                reset_ep = float((acc_by_id.get(aid) or {}).get(reset_field) or 0.0)
+                acc_obj = acc_by_id.get(aid)
+                reset_ep = float((acc_obj or {}).get(reset_field) or 0.0)
+                fallback_mult = self._get_account_multiplier(acc_obj, win)
                 for i in range(1, len(acc_obs)):
                     a, b = acc_obs[i - 1], acc_obs[i]
                     # Never end a pair on a reset marker
@@ -689,6 +803,11 @@ class MonitorEngine:
                     # Never cross the account's reset boundary
                     if reset_ep > 0.0 and t_a < reset_ep < t_b:
                         continue
+                    mult_a = float(a.get("planMultiplier") or fallback_mult)
+                    mult_b = float(b.get("planMultiplier") or fallback_mult)
+                    if abs(mult_a - mult_b) > 1e-6:
+                        continue
+                    mult = max(0.05, mult_b)
                     pct_a = float(a.get("remainPct", 0.0))
                     pct_b = float(b.get("remainPct", 0.0))
                     # Never form a pair when remaining % increased (reset/roll-off)
@@ -716,7 +835,7 @@ class MonitorEngine:
                     d_out = max(0.0, out_b - out_a)
                     if (d_in + d_cache + d_out) <= 0.0:
                         continue
-                    pairs_by_win[win].append((d_in, d_cache, d_out, dpct))
+                    pairs_by_win[win].append((d_in / mult, d_cache / mult, d_out / mult, dpct))
 
             # Single-point fallback samples (non-reset observations with 0 <= remainPct <= 98)
             for o in win_obs:
@@ -729,7 +848,17 @@ class MonitorEngine:
                     cac = float(s.get("cacheReadTokens") or 0.0)
                     out = float(s.get("outputTokens") or 0.0)
                     if (inp + cac + out) > 0.0:
-                        singles_by_win[win].append((inp, cac, out, 100.0 - rem))
+                        aid_o = str(o.get("accountId") or "")
+                        mult_o = max(
+                            0.05,
+                            float(
+                                o.get("planMultiplier")
+                                or self._get_account_multiplier(acc_by_id.get(aid_o), win)
+                            ),
+                        )
+                        singles_by_win[win].append(
+                            (inp / mult_o, cac / mult_o, out / mult_o, 100.0 - rem)
+                        )
 
         p5 = pairs_by_win["5h"]
         p7 = pairs_by_win["7d"]
@@ -897,7 +1026,7 @@ class MonitorEngine:
                 lim_parts.append(f"5s ≈ {_fmt_compact_tok(limit5h)}")
             if limit7d > 0:
                 lim_parts.append(f"7g ≈ {_fmt_compact_tok(limit7d)}")
-            lim_str = (" | " + " · ".join(lim_parts)) if lim_parts else ""
+            lim_str = (" | Pro 1×: " + " · ".join(lim_parts)) if lim_parts else ""
             obs_info = f"{obs_count} gözlem" + (f" · {total_pairs} çift" if total_pairs > 0 else "")
             cons_str = f" • uyum %{round(consistency_pct)}" if consistency_pct > 0 else ""
             status_text = f"Otomatik ağırlık ({obs_info}): {w_part}{lim_str}{cons_str}"
@@ -910,6 +1039,9 @@ class MonitorEngine:
             },
             "limit5h": limit5h,
             "limit7d": limit7d,
+            "baseLimit5h": limit5h,
+            "baseLimit7d": limit7d,
+            "basePlan": "pro",
             "consistencyPct": consistency_pct,
             "observationCount": obs_count,
             "pairCount": total_pairs,
@@ -920,12 +1052,18 @@ class MonitorEngine:
     def _apply_learned_to_cfg(self, learned: dict[str, Any]) -> None:
         self._accounts_cfg["quotaModel"] = "weighted-v1"
         self._accounts_cfg["weights"] = dict(learned["weights"])
-        if learned["limit5h"] > 0:
-            for a in self._accounts_cfg["accounts"]:
-                a["limit5h"] = int(learned["limit5h"])
-        if learned["limit7d"] > 0:
-            for a in self._accounts_cfg["accounts"]:
-                a["limit7d"] = int(learned["limit7d"])
+        base_5h = int(learned.get("baseLimit5h") or learned.get("limit5h") or 0)
+        base_7d = int(learned.get("baseLimit7d") or learned.get("limit7d") or 0)
+        for a in self._accounts_cfg["accounts"]:
+            plan_info = self._get_plan_info(a)
+            mult = plan_info.get("multiplier")
+            if mult is None:
+                continue
+            mult_f = float(mult)
+            if base_5h > 0:
+                a["limit5h"] = max(100_000, int(round(base_5h * mult_f)))
+            if base_7d > 0:
+                a["limit7d"] = max(100_000, int(round(base_7d * mult_f)))
 
     def sync_quota(self, payload: dict[str, Any]) -> dict[str, Any]:
         """
@@ -980,6 +1118,8 @@ class MonitorEngine:
                     "id": f"obs-{int(now * 1000) + idx}-{win}",
                     "at": now + idx * 0.001,
                     "accountId": acc_id,
+                    "plan": self._get_plan_info(acc_obj)["id"],
+                    "planMultiplier": self._get_account_multiplier(acc_obj, win),
                     "window": win,
                     "remainPct": pct,
                     "isReset": False,
@@ -1419,8 +1559,13 @@ class MonitorEngine:
                     limit = max(1, int(acc.get(lim_key) or default_lim))
                     offset = eff_off
                 else:
+                    plan_mult = self._get_plan_info(acc).get("multiplier")
                     learned_lim = int((learned or {}).get(lim_key) or 0)
-                    limit = max(1, learned_lim if learned_lim > 0 else default_lim)
+                    base_lim = learned_lim if learned_lim > 0 else default_lim
+                    if plan_mult is not None:
+                        limit = max(1, int(round(base_lim * float(plan_mult))))
+                    else:
+                        limit = max(1, int(acc.get(lim_key) or default_lim))
                     offset = 0
                 effective_used = max(0, weighted_used + offset)
                 remain_pct = max(0.0, min(100.0, 100.0 - (effective_used / limit) * 100.0))
@@ -1523,11 +1668,16 @@ class MonitorEngine:
             aw = acc_windows.get(aid, {})
             l5 = aw.get("last5h", {})
             l7 = aw.get("last7d", {})
+            plan_info = self._get_plan_info(acc)
             accounts_list.append(
                 {
                     "id": aid,
                     "name": acc["name"],
                     "isActive": aid == active_id,
+                    "plan": plan_info["id"],
+                    "planLabel": plan_info["label"],
+                    "planShortLabel": plan_info["shortLabel"],
+                    "planMultiplier": plan_info["multiplier"],
                     "limit5h": l5.get("limit", acc.get("limit5h", self.DEFAULT_LIMIT_5H)),
                     "limit7d": l7.get("limit", acc.get("limit7d", self.DEFAULT_LIMIT_7D)),
                     "last5h": l5,
@@ -2113,6 +2263,7 @@ class MonitorEngine:
                 "apiConnected": self._api_ok,
                 "apiError": "" if self._api_ok else self._api_error,
                 "zeroTokenVerified": True,
+                "plans": PLAN_TIERS,
                 "summary": {
                     "totalTracked": len(top_items),
                     "totalChildren": total_children_count,
@@ -2226,6 +2377,9 @@ def make_handler(engine: MonitorEngine):
                                     a["id"],
                                     a["name"],
                                     a["isActive"],
+                                    a.get("plan"),
+                                    a.get("limit5h"),
+                                    a.get("limit7d"),
                                     a["last5h"].get("remainPct"),
                                     a["last7d"].get("remainPct"),
                                 )

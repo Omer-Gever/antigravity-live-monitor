@@ -283,6 +283,130 @@
       border-color: rgba(16, 185, 129, 0.4);
       cursor: default;
     }
+    .acc-plan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .plan-select {
+      appearance: none;
+      -webkit-appearance: none;
+      border-radius: 999px;
+      padding: 3px 22px 3px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease, filter 0.15s ease;
+      background-repeat: no-repeat;
+      background-position: right 7px center;
+      background-size: 9px 6px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' viewBox='0 0 9 6'%3E%3Cpath fill='%2394a3b8' d='M1 1l3.5 4L8 1'/%3E%3C/svg%3E");
+    }
+    .plan-select:hover { filter: brightness(1.12); }
+    .plan-select:focus { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+    .plan-select option {
+      background: #111827;
+      color: #e5edf8;
+      font-family: var(--sans);
+      font-weight: 600;
+    }
+    .plan-select.plan-pro {
+      background-color: rgba(99, 102, 241, 0.16);
+      border: 1px solid rgba(129, 140, 248, 0.45);
+      color: #a5b4fc;
+    }
+    .plan-select.plan-ultra-5x {
+      background-color: rgba(167, 139, 250, 0.18);
+      border: 1px solid rgba(167, 139, 250, 0.48);
+      color: #d8b4fe;
+    }
+    .plan-select.plan-ultra-20x {
+      background-color: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+    .plan-select.plan-free {
+      background-color: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.34);
+      color: #cbd5e1;
+    }
+    .plan-select.plan-custom {
+      background-color: rgba(45, 212, 191, 0.16);
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      color: #5eead4;
+    }
+    .plan-meta {
+      font-size: 10.5px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .btn-xs.plan-custom-btn {
+      background: rgba(45, 212, 191, 0.12);
+      border-color: rgba(45, 212, 191, 0.38);
+      color: #5eead4;
+      padding: 2px 7px;
+      font-size: 10.5px;
+    }
+    .btn-xs.plan-custom-btn:hover {
+      background: rgba(45, 212, 191, 0.22);
+      color: #99f6e4;
+    }
+    .custom-limit-editor {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 8px;
+      border-radius: 7px;
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+    }
+    .custom-limit-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+    .custom-limit-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 3px 6px;
+      width: 78px;
+      font-family: var(--mono);
+      font-size: 11px;
+      outline: none;
+    }
+    .custom-limit-input:focus { border-color: #2dd4bf; }
+    .model-status-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .learn-base-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--mono);
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(129, 140, 248, 0.38);
+      color: #a5b4fc;
+      white-space: nowrap;
+    }
     .win-row {
       display: flex;
       flex-direction: column;
@@ -1015,7 +1139,10 @@
 
       <!-- Kompakt Model Durum Satırı & Katlanabilir Geçmiş -->
       <div class="model-status-row">
-        <span id="modelStatusText">Otomatik ağırlık modeli hazırlanıyor…</span>
+        <div class="model-status-left">
+          <span class="learn-base-badge" title="Öğrenilen limitler AI Pro (1×) tabanına normalize edilir ve her hesabın seçili planına göre (0.2× / 1× / 5× / 20×) otomatik ölçeklenir.">⚡ AI Pro (1×) Baz · Otomatik Ölçek (0.2× / 5× / 20×)</span>
+          <span id="modelStatusText">Otomatik ağırlık modeli hazırlanıyor…</span>
+        </div>
         <button id="historyToggleBtn" class="history-toggle" type="button">Geçmiş (0)</button>
       </div>
       <div id="obsList" class="obs-list"></div>
@@ -1099,6 +1226,14 @@
   </div>
 
   <script>
+    const DEFAULT_PLANS = [
+      { id: "free", label: "Google AI Free", shortLabel: "Free", multiplier: 0.2, description: "Ücretsiz plan (Pro bazının 0.2×'i)" },
+      { id: "pro", label: "Google AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0, description: "Standart Pro plan (1× referans baz)" },
+      { id: "ultra-5x", label: "Google AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0, description: "Ultra 5× planı (20 TB — Pro'nun 5 katı)" },
+      { id: "ultra-20x", label: "Google AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0, description: "Ultra 20× planı (30 TB — Pro'nun 20 katı)" },
+      { id: "custom", label: "Özel Limit", shortLabel: "Özel", multiplier: null, description: "Manuel 5 saatlik ve 7 günlük token limiti" },
+    ];
+
     const state = {
       snapshot: null,
       filter: "all",
@@ -1109,9 +1244,48 @@
       selectedId: null,
       lastActiveAccId: null,
       historyOpen: false,
+      editingLimitAccId: null,
       expandedIds: new Set(),
       lastTableHtml: "",
     };
+
+    function getPlans(snap) {
+      if (Array.isArray(snap?.plans) && snap.plans.length) return snap.plans;
+      if (Array.isArray(snap?.windowUsage?.plans) && snap.windowUsage.plans.length) return snap.windowUsage.plans;
+      return DEFAULT_PLANS;
+    }
+
+    function fmtMult(m) {
+      if (m == null || isNaN(m)) return "Özel";
+      const n = Number(m);
+      return Number.isInteger(n) ? `${n}×` : `${Number(n.toFixed(2))}×`;
+    }
+
+    function parseTokenLimit(raw) {
+      const cleaned = String(raw || "").trim().replace(/[\s_]/g, "");
+      if (!cleaned) return null;
+      const m = cleaned.match(/^(\d+(?:[.,]\d+)*)([kmb])?$/i);
+      if (!m) return null;
+      let numStr = m[1];
+      const suffix = (m[2] || "").toLowerCase();
+      if (!suffix && /^\d{1,3}(\.\d{3})+$/.test(numStr)) {
+        numStr = numStr.replace(/\./g, "");
+      } else {
+        numStr = numStr.replace(",", ".");
+      }
+      const base = parseFloat(numStr);
+      if (isNaN(base) || base <= 0) return null;
+      const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+      return Math.round(base * mult);
+    }
+
+    function fmtLimitInput(n) {
+      const v = Number(n || 0);
+      if (!v) return "";
+      if (v >= 1_000_000 && v % 100_000 === 0) return `${Number((v / 1_000_000).toFixed(2))}M`;
+      if (v >= 1_000 && v % 1_000 === 0) return `${Math.round(v / 1_000)}K`;
+      return String(Math.round(v));
+    }
 
     function fmtCountdown(targetEpoch) {
       if (!targetEpoch) return "hazır";
@@ -1133,95 +1307,186 @@
       return res.ok;
     }
 
-    function renderQuota(snap) {
+    function renderQuota(snap, forceGridRender = false) {
       const wu = snap.windowUsage;
       if (!wu || !wu.accounts) return;
 
       const grid = $("accountsGrid");
-      grid.innerHTML = wu.accounts.map((acc) => {
-        const w5 = acc.last5h || {};
-        const w7 = acc.last7d || {};
-        const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
-        const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
-        const cls5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "ok";
-        const cls7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "ok";
-        const bar5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "";
-        const bar7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "";
+      const activeEl = document.activeElement;
+      const interactingInGrid = !forceGridRender && activeEl && grid.contains(activeEl) &&
+        (activeEl.tagName === "SELECT" || activeEl.tagName === "INPUT");
 
-        return `<div class="acc-card ${acc.isActive ? "active" : ""}">
-          <div class="acc-top">
-            <div class="acc-name" data-name-wrap="${esc(acc.id)}">
-              ${acc.isActive ? `<span class="dot live"></span>` : `<span class="dot"></span>`}
-              <span class="acc-name-text" data-act="rename" data-acc="${esc(acc.id)}" title="İsmi değiştirmek için tıkla">${esc(acc.name)}</span>
-              <button class="btn-xs" style="padding:1px 5px;font-size:10px" data-act="rename" data-acc="${esc(acc.id)}" title="Hesap adını değiştir">✎</button>
-            </div>
-            <div class="acc-actions">
-              ${acc.isActive
-                ? `<span class="btn-xs active-tag">AKTİF</span>`
-                : `<button class="btn-xs" data-act="switch" data-acc="${esc(acc.id)}">Aktif Yap</button>`}
-            </div>
-          </div>
+      if (!interactingInGrid) {
+        const plans = getPlans(snap);
+        const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
 
-          <div class="win-row">
-            <div class="win-head">
-              <span style="color:var(--text-dim)">5 Saatlik</span>
-              <span class="win-pct ${cls5}">${p5.toFixed(1)}% kalan</span>
-            </div>
-            <div class="bar-track" style="height:6px"><div class="bar-fill ${bar5}" style="width:${p5.toFixed(1)}%"></div></div>
-            <div class="win-sub">
-              <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
-              <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
-            </div>
-          </div>
+        grid.innerHTML = wu.accounts.map((acc) => {
+          const w5 = acc.last5h || {};
+          const w7 = acc.last7d || {};
+          const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
+          const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
+          const cls5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "ok";
+          const cls7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "ok";
+          const bar5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "";
+          const bar7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "";
 
-          <div class="win-row">
-            <div class="win-head">
-              <span style="color:var(--text-dim)">Haftalık (7g)</span>
-              <span class="win-pct ${cls7}">${p7.toFixed(1)}% kalan</span>
-            </div>
-            <div class="bar-track" style="height:6px"><div class="bar-fill ${bar7}" style="width:${p7.toFixed(1)}%"></div></div>
-            <div class="win-sub">
-              <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
-              <span>${fmtExact(w7.turns || 0)} tur</span>
-            </div>
-          </div>
-        </div>`;
-      }).join("");
+          const planId = planById[acc.plan] ? acc.plan : "pro";
+          const planMeta = planById[planId] || planById.pro || DEFAULT_PLANS[1];
+          const planTitle = acc.planLabel || planMeta.label || "Google AI Pro (1×)";
+          const planDesc = planMeta.description || planTitle;
+          const mult = acc.planMultiplier != null ? acc.planMultiplier : planMeta.multiplier;
+          const isCustom = planId === "custom";
+          const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
 
-      grid.querySelectorAll("[data-act]").forEach((el) => {
-        el.addEventListener("click", async () => {
-          const act = el.dataset.act;
-          const accId = el.dataset.acc;
-          if (act === "switch") {
-            await postJson("/api/accounts/switch", { accountId: accId });
-          } else if (act === "rename") {
-            const acc = (wu.accounts || []).find((a) => a.id === accId);
-            const wrap = grid.querySelector(`[data-name-wrap="${CSS.escape(accId)}"]`);
-            if (!acc || !wrap || wrap.querySelector("input")) return;
-            const prevPause = state.paused;
-            state.paused = true; // Pause DOM re-render while typing
-            wrap.innerHTML = `<input class="acc-inline-input" type="text" value="${esc(acc.name)}" maxlength="40" />
-              <button class="btn-xs active-tag" style="cursor:pointer" data-save-name="1">✓</button>`;
-            const inp = wrap.querySelector("input");
-            inp.focus();
-            inp.select();
-            const commit = async () => {
-              const newName = inp.value.trim();
-              state.paused = prevPause;
-              if (newName && newName !== acc.name) {
-                await postJson("/api/accounts/update", { accountId: accId, name: newName });
-              } else {
-                render();
-              }
-            };
-            inp.addEventListener("keydown", (ev) => {
-              if (ev.key === "Enter") commit();
-              if (ev.key === "Escape") { state.paused = prevPause; render(); }
-            });
-            wrap.querySelector("[data-save-name]").addEventListener("click", commit);
-          }
+          const planOptionsHtml = plans.map((p) => {
+            const optText = p.shortLabel || p.label || p.id;
+            return `<option value="${esc(p.id)}" ${p.id === planId ? "selected" : ""}>${esc(optText)}</option>`;
+          }).join("");
+
+          const planRightHtml = isCustom
+            ? `<button class="btn-xs plan-custom-btn" data-act="edit-limits" data-acc="${esc(acc.id)}" title="Manuel 5 saatlik ve 7 günlük limitleri düzenle">${isEditingLimits ? "✕ Kapat" : "✎ Limit"}</button>`
+            : `<span class="plan-meta" title="${esc(planDesc)}">${fmtMult(mult)} Pro baz</span>`;
+
+          const customEditorHtml = isEditingLimits
+            ? `<div class="custom-limit-editor" data-limit-editor="${esc(acc.id)}">
+                <label class="custom-limit-field">5s
+                  <input class="custom-limit-input" data-limit-5h type="text" value="${esc(fmtLimitInput(w5.limit || acc.limit5h))}" placeholder="45M" title="Örn: 45M veya 45000000" />
+                </label>
+                <label class="custom-limit-field">7g
+                  <input class="custom-limit-input" data-limit-7d type="text" value="${esc(fmtLimitInput(w7.limit || acc.limit7d))}" placeholder="360M" title="Örn: 360M veya 360000000" />
+                </label>
+                <button class="btn-xs active-tag" style="cursor:pointer" data-act="save-limits" data-acc="${esc(acc.id)}">Kaydet</button>
+              </div>`
+            : "";
+
+          return `<div class="acc-card ${acc.isActive ? "active" : ""}">
+            <div class="acc-top">
+              <div class="acc-name" data-name-wrap="${esc(acc.id)}">
+                ${acc.isActive ? `<span class="dot live"></span>` : `<span class="dot"></span>`}
+                <span class="acc-name-text" data-act="rename" data-acc="${esc(acc.id)}" title="İsmi değiştirmek için tıkla">${esc(acc.name)}</span>
+                <button class="btn-xs" style="padding:1px 5px;font-size:10px" data-act="rename" data-acc="${esc(acc.id)}" title="Hesap adını değiştir">✎</button>
+              </div>
+              <div class="acc-actions">
+                ${acc.isActive
+                  ? `<span class="btn-xs active-tag">AKTİF</span>`
+                  : `<button class="btn-xs" data-act="switch" data-acc="${esc(acc.id)}">Aktif Yap</button>`}
+              </div>
+            </div>
+
+            <div class="acc-plan-row">
+              <select class="plan-select plan-${esc(planId)}" data-plan-select="${esc(acc.id)}" title="${esc(planTitle)} — ${esc(planDesc)}" aria-label="${esc(acc.name)} abonelik planı">
+                ${planOptionsHtml}
+              </select>
+              ${planRightHtml}
+            </div>
+            ${customEditorHtml}
+
+            <div class="win-row">
+              <div class="win-head">
+                <span style="color:var(--text-dim)">5 Saatlik</span>
+                <span class="win-pct ${cls5}">${p5.toFixed(1)}% kalan</span>
+              </div>
+              <div class="bar-track" style="height:6px"><div class="bar-fill ${bar5}" style="width:${p5.toFixed(1)}%"></div></div>
+              <div class="win-sub">
+                <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
+              </div>
+            </div>
+
+            <div class="win-row">
+              <div class="win-head">
+                <span style="color:var(--text-dim)">Haftalık (7g)</span>
+                <span class="win-pct ${cls7}">${p7.toFixed(1)}% kalan</span>
+              </div>
+              <div class="bar-track" style="height:6px"><div class="bar-fill ${bar7}" style="width:${p7.toFixed(1)}%"></div></div>
+              <div class="win-sub">
+                <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                <span>${fmtExact(w7.turns || 0)} tur</span>
+              </div>
+            </div>
+          </div>`;
+        }).join("");
+
+        grid.querySelectorAll("select[data-plan-select]").forEach((selEl) => {
+          selEl.addEventListener("change", async () => {
+            const accId = selEl.dataset.planSelect;
+            const newPlan = selEl.value;
+            selEl.blur();
+            if (newPlan !== "custom" && state.editingLimitAccId === accId) {
+              state.editingLimitAccId = null;
+            }
+            await postJson("/api/accounts/update", { accountId: accId, plan: newPlan });
+          });
         });
-      });
+
+        grid.querySelectorAll("[data-limit-editor]").forEach((editor) => {
+          const accId = editor.dataset.limitEditor;
+          const commitLimits = async () => {
+            const raw5 = editor.querySelector("[data-limit-5h]")?.value;
+            const raw7 = editor.querySelector("[data-limit-7d]")?.value;
+            const l5 = parseTokenLimit(raw5);
+            const l7 = parseTokenLimit(raw7);
+            if (!l5 && !l7) return;
+            const body = { accountId: accId, plan: "custom" };
+            if (l5) body.limit5h = l5;
+            if (l7) body.limit7d = l7;
+            state.editingLimitAccId = null;
+            await postJson("/api/accounts/update", body);
+          };
+          editor.querySelectorAll("input").forEach((inp) => {
+            inp.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter") commitLimits();
+              if (ev.key === "Escape") {
+                state.editingLimitAccId = null;
+                renderQuota(state.snapshot, true);
+              }
+            });
+          });
+          editor.querySelector('[data-act="save-limits"]')?.addEventListener("click", commitLimits);
+        });
+
+        grid.querySelectorAll("[data-act]").forEach((el) => {
+          const act = el.dataset.act;
+          if (act === "save-limits") return;
+          el.addEventListener("click", async () => {
+            const accId = el.dataset.acc;
+            if (act === "switch") {
+              await postJson("/api/accounts/switch", { accountId: accId });
+            } else if (act === "edit-limits") {
+              state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+              renderQuota(state.snapshot, true);
+              if (state.editingLimitAccId === accId) {
+                grid.querySelector(`[data-limit-editor="${CSS.escape(accId)}"] [data-limit-5h]`)?.focus();
+              }
+            } else if (act === "rename") {
+              const acc = (wu.accounts || []).find((a) => a.id === accId);
+              const wrap = grid.querySelector(`[data-name-wrap="${CSS.escape(accId)}"]`);
+              if (!acc || !wrap || wrap.querySelector("input")) return;
+              const prevPause = state.paused;
+              state.paused = true; // Pause DOM re-render while typing
+              wrap.innerHTML = `<input class="acc-inline-input" type="text" value="${esc(acc.name)}" maxlength="40" />
+                <button class="btn-xs active-tag" style="cursor:pointer" data-save-name="1">✓</button>`;
+              const inp = wrap.querySelector("input");
+              inp.focus();
+              inp.select();
+              const commit = async () => {
+                const newName = inp.value.trim();
+                state.paused = prevPause;
+                if (newName && newName !== acc.name) {
+                  await postJson("/api/accounts/update", { accountId: accId, name: newName });
+                } else {
+                  render();
+                }
+              };
+              inp.addEventListener("keydown", (ev) => {
+                if (ev.key === "Enter") commit();
+                if (ev.key === "Escape") { state.paused = prevPause; render(); }
+              });
+              wrap.querySelector("[data-save-name]").addEventListener("click", commit);
+            }
+          });
+        });
+      }
 
       renderQuotaControls(wu);
     }
@@ -1233,16 +1498,21 @@
       const activeChanged = wu.activeAccountId && wu.activeAccountId !== state.lastActiveAccId;
       state.lastActiveAccId = wu.activeAccountId || state.lastActiveAccId;
 
-      sel.innerHTML = accounts
-        .map((a) => `<option value="${esc(a.id)}">${esc(a.name)}${a.isActive ? " (Aktif)" : ""}</option>`)
-        .join("");
+      if (document.activeElement !== sel) {
+        sel.innerHTML = accounts
+          .map((a) => {
+            const pShort = a.planShortLabel || "Pro 1×";
+            return `<option value="${esc(a.id)}">${esc(a.name)} · ${esc(pShort)}${a.isActive ? " (Aktif)" : ""}</option>`;
+          })
+          .join("");
 
-      if (activeChanged && accounts.some((a) => a.id === wu.activeAccountId)) {
-        sel.value = wu.activeAccountId;
-      } else if (prevVal && accounts.some((a) => a.id === prevVal)) {
-        sel.value = prevVal;
-      } else if (wu.activeAccountId && accounts.some((a) => a.id === wu.activeAccountId)) {
-        sel.value = wu.activeAccountId;
+        if (activeChanged && accounts.some((a) => a.id === wu.activeAccountId)) {
+          sel.value = wu.activeAccountId;
+        } else if (prevVal && accounts.some((a) => a.id === prevVal)) {
+          sel.value = prevVal;
+        } else if (wu.activeAccountId && accounts.some((a) => a.id === wu.activeAccountId)) {
+          sel.value = wu.activeAccountId;
+        }
       }
 
       const learn = wu.learning || {};
@@ -1255,7 +1525,7 @@
         const l5 = fmtNum(learn.limit5h || 0);
         const l7 = fmtNum(learn.limit7d || 0);
         const cons = learn.consistencyPct != null ? ` • uyum %${Math.round(learn.consistencyPct)}` : "";
-        statusEl.textContent = `Otomatik ağırlık (${obsN} gözlem): In ${Number(w.input ?? 1).toFixed(1)}x · Cache ${Number(w.cache ?? 0.1).toFixed(2)}x · Out ${Number(w.output ?? 5).toFixed(1)}x | 5s ≈ ${l5} · 7g ≈ ${l7}${cons}`;
+        statusEl.textContent = `Otomatik ağırlık (${obsN} gözlem, Pro 1× baz): In ${Number(w.input ?? 1).toFixed(1)}x · Cache ${Number(w.cache ?? 0.1).toFixed(2)}x · Out ${Number(w.output ?? 5).toFixed(1)}x | 5s ≈ ${l5} · 7g ≈ ${l7}${cons}`;
       }
 
       const recents = learn.recent || [];
