@@ -1,0 +1,15 @@
+# Personal account profiles, switch history & quota observations (auto-generated on first run)
+accounts.json
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log

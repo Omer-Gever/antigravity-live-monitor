@@ -1,0 +1,2371 @@
+#!/usr/bin/env python3
+"""
+Antigravity Live Monitor — Zero-Token Chat & Token Tracker Backend.
+
+Reads:
+  1. Local Antigravity ConversationService (HTTP+JSON) when ANTIGRAVITY_LS_ADDRESS
+     and ANTIGRAVITY_CSRF_TOKEN are present.
+  2. Local transcript.jsonl files under ~/.gemini/antigravity/brain/<id>/
+     using incremental byte-offset tailing (zero re-parsing of unchanged files).
+
+Consumes 0 LLM tokens. Uses only Python 3 standard library.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+APP_DIR = Path(__file__).resolve().parent
+DEFAULT_BRAIN_DIR = Path.home() / ".gemini" / "antigravity" / "brain"
+ACCOUNTS_FILE = APP_DIR / "accounts.json"
+
+USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+SENDER_UUID_RE = re.compile(
+    r"sender=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+)
+SWARM_ROLE_RE = re.compile(r"for @([a-zA-Z0-9_-]+)\)")
+SYS_CONTENT_RE = re.compile(r"content=(.*?)(?:</SYSTEM_MESSAGE>|$)", re.DOTALL)
+
+
+def _is_claude_model(model: Any) -> bool:
+    """Return True if the model identifier belongs to Claude/Anthropic."""
+    m = str(model or "").lower()
+    return "claude" in m or "anthropic" in m
+
+
+def _clean_title(text: str, max_len: int = 80) -> str:
+    if not text:
+        return ""
+    m = USER_REQ_RE.search(text)
+    if m:
+        text = m.group(1)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > max_len:
+        return text[: max_len - 1].rstrip() + "…"
+    return text
+
+
+def _iso_to_epoch(ts: str | None) -> float:
+    if not ts:
+        return 0.0
+    try:
+        # Handle nanosecond precision from Go/RFC3339 timestamps
+        s = ts.rstrip("Z")
+        if "." in s:
+            head, frac = s.split(".", 1)
+            frac = (frac[:6]).ljust(6, "0")
+            s = f"{head}.{frac}"
+        dt = datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        return 0.0
+
+
+class TranscriptState:
+    """Incrementally maintained telemetry for a single conversation's transcript.jsonl."""
+
+    __slots__ = (
+        "conv_id",
+        "path",
+        "offset",
+        "size",
+        "mtime_ns",
+        "model",
+        "total_input_tokens",
+        "total_cache_read_tokens",
+        "total_output_tokens",
+        "current_context_tokens",
+        "last_input_tokens",
+        "last_cache_read_tokens",
+        "last_output_tokens",
+        "planner_turns",
+        "user_messages",
+        "step_count",
+        "last_step_type",
+        "last_step_status",
+        "last_tools",
+        "last_planner_had_tools",
+        "last_activity_at",
+        "last_activity_epoch",
+        "first_seen_at",
+        "inferred_title",
+        "detected_kind",
+        "child_label",
+        "parent_id_hint",
+        "spawned_child_ids",
+        "killed_swarm_workers",
+        "killed_child_ids",
+        "history",
+    )
+
+    def __init__(self, conv_id: str, path: Path) -> None:
+        self.conv_id = conv_id
+        self.path = path
+        self.offset = 0
+        self.size = -1
+        self.mtime_ns = -1
+        self.model = ""
+        self.total_input_tokens = 0
+        self.total_cache_read_tokens = 0
+        self.total_output_tokens = 0
+        self.current_context_tokens = 0
+        self.last_input_tokens = 0
+        self.last_cache_read_tokens = 0
+        self.last_output_tokens = 0
+        self.planner_turns = 0
+        self.user_messages = 0
+        self.step_count = 0
+        self.last_step_type = ""
+        self.last_step_status = ""
+        self.last_tools: list[str] = []
+        self.last_planner_had_tools = False
+        self.last_activity_at = ""
+        self.last_activity_epoch = 0.0
+        self.first_seen_at = ""
+        self.inferred_title = ""
+        self.detected_kind = ""
+        self.child_label = ""
+        self.parent_id_hint = ""
+        self.spawned_child_ids: set[str] = set()
+        self.killed_swarm_workers: set[str] = set()
+        self.killed_child_ids: set[str] = set()
+        self.history: list[dict[str, Any]] = []
+
+    def reset(self) -> None:
+        self.offset = 0
+        self.size = -1
+        self.mtime_ns = -1
+        self.model = ""
+        self.total_input_tokens = 0
+        self.total_cache_read_tokens = 0
+        self.total_output_tokens = 0
+        self.current_context_tokens = 0
+        self.last_input_tokens = 0
+        self.last_cache_read_tokens = 0
+        self.last_output_tokens = 0
+        self.planner_turns = 0
+        self.user_messages = 0
+        self.step_count = 0
+        self.last_step_type = ""
+        self.last_step_status = ""
+        self.last_tools = []
+        self.last_planner_had_tools = False
+        self.last_activity_at = ""
+        self.last_activity_epoch = 0.0
+        self.first_seen_at = ""
+        self.inferred_title = ""
+        self.detected_kind = ""
+        self.child_label = ""
+        self.parent_id_hint = ""
+        self.spawned_child_ids = set()
+        self.killed_swarm_workers = set()
+        self.killed_child_ids = set()
+        self.history = []
+
+    def update(self) -> bool:
+        """Read only newly appended lines from transcript.jsonl. Returns True if changed."""
+        try:
+            st = self.path.stat()
+        except OSError:
+            return False
+
+        if st.st_size == self.size and st.st_mtime_ns == self.mtime_ns:
+            return False
+
+        if st.st_size < self.offset:
+            self.reset()
+
+        changed = False
+        try:
+            with self.path.open("rb") as f:
+                f.seek(self.offset)
+                raw = f.read()
+        except OSError:
+            return False
+
+        if not raw:
+            self.size = st.st_size
+            self.mtime_ns = st.st_mtime_ns
+            return False
+
+        # Only consume complete newline-terminated lines so partial writes aren't corrupted
+        last_nl = raw.rfind(b"\n")
+        if last_nl == -1:
+            return False
+
+        chunk = raw[: last_nl + 1]
+        self.offset += len(chunk)
+        self.size = st.st_size
+        self.mtime_ns = st.st_mtime_ns
+
+        for line_bytes in chunk.splitlines():
+            if not line_bytes.strip():
+                continue
+            # Lightweight UUID scan on raw bytes for parent->child link discovery (even in Disk Mode)
+            if (
+                b"conversationId" in line_bytes
+                or b"invoke_subagent" in line_bytes
+                or b"[swarm]" in line_bytes
+                or b"swarm" in line_bytes[:300]
+            ):
+                try:
+                    txt = line_bytes.decode("utf-8", errors="ignore")
+                    for u in UUID_RE.findall(txt):
+                        if u != self.conv_id:
+                            self.spawned_child_ids.add(u)
+                except Exception:
+                    pass
+            # Fast pre-filter: skip heavy json.loads on large GENERIC tool-output lines
+            need_sys = not (self.detected_kind and self.parent_id_hint and self.child_label)
+            if (
+                b'"PLANNER_RESPONSE"' not in line_bytes
+                and b'"USER_INPUT"' not in line_bytes
+                and (not need_sys or b'"SYSTEM_MESSAGE"' not in line_bytes)
+            ):
+                self.step_count += 1
+                self.last_step_type = "GENERIC"
+                self.last_step_status = "DONE"
+                changed = True
+                continue
+            try:
+                rec = json.loads(line_bytes.decode("utf-8", errors="replace"))
+            except json.JSONDecodeError:
+                continue
+
+            changed = True
+            self.step_count += 1
+            step_type = rec.get("type", "") or ""
+            status = rec.get("status", "") or ""
+            created_at = rec.get("created_at", "") or ""
+
+            self.last_step_type = step_type
+            self.last_step_status = status
+            if created_at:
+                if not self.first_seen_at:
+                    self.first_seen_at = created_at
+                self.last_activity_at = created_at
+                self.last_activity_epoch = _iso_to_epoch(created_at)
+
+            if step_type == "USER_INPUT":
+                self.user_messages += 1
+                if not self.inferred_title:
+                    self.inferred_title = _clean_title(rec.get("content", ""))
+
+            elif step_type == "SYSTEM_MESSAGE":
+                content = str(rec.get("content") or "")
+                if (
+                    "[swarm]" in content
+                    or "recorded on the board as #" in content
+                    or "swarm" in content[:400].lower()
+                ):
+                    self.detected_kind = "swarm"
+                elif not self.detected_kind:
+                    self.detected_kind = "subagent"
+
+                sm = SENDER_UUID_RE.search(content)
+                if not self.parent_id_hint and sm and sm.group(1) != self.conv_id:
+                    self.parent_id_hint = sm.group(1)
+
+                if not self.child_label:
+                    rm = SWARM_ROLE_RE.search(content)
+                    if rm:
+                        self.child_label = "@" + rm.group(1)
+                    elif sm and sm.group(1) != self.conv_id:
+                        cm = SYS_CONTENT_RE.search(content)
+                        if cm:
+                            raw_msg = cm.group(1).strip()
+                            if not raw_msg.startswith("[swarm]"):
+                                self.child_label = _clean_title(raw_msg, 64)
+
+            elif step_type == "PLANNER_RESPONSE":
+                self.planner_turns += 1
+                model = rec.get("model")
+                if model:
+                    self.model = str(model)
+
+                inp = int(rec.get("input_tokens") or 0)
+                cache = int(rec.get("cache_read_tokens") or 0)
+                out = int(rec.get("output_tokens") or 0)
+
+                self.total_input_tokens += inp
+                self.total_cache_read_tokens += cache
+                self.total_output_tokens += out
+                self.last_input_tokens = inp
+                self.last_cache_read_tokens = cache
+                self.last_output_tokens = out
+                ctx = inp + cache + out
+                if ctx > 0:
+                    self.current_context_tokens = ctx
+
+                tool_calls = rec.get("tool_calls") or []
+                tools = [
+                    str(tc.get("name", ""))
+                    for tc in tool_calls
+                    if isinstance(tc, dict) and tc.get("name")
+                ]
+                self.last_tools = tools
+                self.last_planner_had_tools = bool(tools)
+
+                for tc in tool_calls:
+                    if not isinstance(tc, dict):
+                        continue
+                    tname = tc.get("name") or ""
+                    args = tc.get("args") or {}
+                    if not isinstance(args, dict):
+                        continue
+                    if tname == "swarm":
+                        raw_act = str(args.get("action") or "").strip().strip('"')
+                        raw_nm = str(args.get("name") or "").strip().strip('"')
+                        if raw_nm:
+                            w_label = "@" + raw_nm.lstrip("@")
+                            if raw_act == "kill":
+                                self.killed_swarm_workers.add(w_label)
+                            elif raw_act == "add":
+                                self.killed_swarm_workers.discard(w_label)
+                    elif tname == "manage_subagents":
+                        raw_act = str(args.get("action") or "").strip().strip('"')
+                        if raw_act == "kill_all":
+                            self.killed_child_ids.update(self.spawned_child_ids)
+                        elif raw_act == "kill":
+                            cids_raw = args.get("ConversationIds")
+                            if isinstance(cids_raw, str):
+                                try:
+                                    cids_raw = json.loads(cids_raw)
+                                except Exception:
+                                    cids_raw = []
+                            if isinstance(cids_raw, list):
+                                for cid_k in cids_raw:
+                                    if cid_k:
+                                        self.killed_child_ids.add(str(cid_k).strip().strip('"'))
+
+                self.history.append(
+                    {
+                        "step": rec.get("step_index", self.step_count),
+                        "at": created_at,
+                        "epoch": _iso_to_epoch(created_at),
+                        "model": self.model,
+                        "input": inp,
+                        "cache": cache,
+                        "output": out,
+                        "context": ctx,
+                        "tools": tools,
+                    }
+                )
+                # Keep last 500 turns in memory per conversation for accurate 5h/7d windows
+                if len(self.history) > 500:
+                    self.history = self.history[-500:]
+
+        return changed
+
+    def to_metrics(self) -> dict[str, Any]:
+        prompt_total = self.total_input_tokens + self.total_cache_read_tokens
+        cache_hit_pct = (
+            round((self.total_cache_read_tokens / prompt_total) * 100.0, 1)
+            if prompt_total > 0
+            else 0.0
+        )
+        sparkline = [h["context"] for h in self.history[-24:]]
+        return {
+            "model": self.model,
+            "totalInputTokens": self.total_input_tokens,
+            "totalCacheReadTokens": self.total_cache_read_tokens,
+            "totalOutputTokens": self.total_output_tokens,
+            "totalTokens": (
+                self.total_input_tokens
+                + self.total_cache_read_tokens
+                + self.total_output_tokens
+            ),
+            "currentContextTokens": self.current_context_tokens,
+            "lastTurn": {
+                "input": self.last_input_tokens,
+                "cache": self.last_cache_read_tokens,
+                "output": self.last_output_tokens,
+            },
+            "cacheHitPct": cache_hit_pct,
+            "plannerTurns": self.planner_turns,
+            "userMessages": self.user_messages,
+            "stepCount": self.step_count,
+            "lastStepType": self.last_step_type,
+            "lastStepStatus": self.last_step_status,
+            "lastTools": self.last_tools,
+            "lastPlannerHadTools": self.last_planner_had_tools,
+            "lastActivityAt": self.last_activity_at,
+            "lastActivityEpoch": self.last_activity_epoch,
+            "firstSeenAt": self.first_seen_at,
+            "inferredTitle": self.inferred_title,
+            "detectedKind": self.detected_kind,
+            "childLabel": self.child_label,
+            "sparkline": sparkline,
+        }
+
+
+def _fmt_compact_tok(n: int) -> str:
+    if n >= 1_000_000_000:
+        return f"{n / 1_000_000_000:.2f}B"
+    if n >= 10_000_000:
+        return f"{round(n / 1_000_000)}M"
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}M"
+    if n >= 1_000:
+        return f"{round(n / 1_000)}K"
+    return str(n)
+
+
+def _normalize_ls_address(raw: str) -> str:
+    addr = (raw or "").strip()
+    if addr.lower().startswith("localhost:"):
+        return "127.0.0.1:" + addr.split(":", 1)[1]
+    if addr.lower() == "localhost":
+        return "127.0.0.1"
+    return addr
+
+
+class MonitorEngine:
+    """Combines ConversationService API + incremental transcript.jsonl tailing."""
+
+    PRIOR_W_IN = 1.0
+    PRIOR_W_CACHE = 0.10
+    PRIOR_W_OUT = 5.0
+    DEFAULT_LIMIT_5H = 15_000_000
+    DEFAULT_LIMIT_7D = 100_000_000
+
+    def __init__(self, brain_dir: Path) -> None:
+        self.brain_dir = brain_dir
+        self.ls_address = _normalize_ls_address(
+            os.environ.get("ANTIGRAVITY_LS_ADDRESS", "")
+        )
+        self.csrf_token = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
+        self._lock = threading.Lock()
+        self._transcripts: dict[str, TranscriptState] = {}
+        self._conv_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._last_api_convs: tuple[float, list[dict[str, Any]]] | None = None
+        self._known_parents: dict[str, tuple[str, str]] = {}
+        self._window_cache: tuple[float, dict[str, Any]] | None = None
+        self._snapshot_cache: dict[tuple[int, bool], tuple[float, dict[str, Any]]] = {}
+        self._last_dir_scan: float = 0.0
+        self._recent_disk_ids: list[str] = []
+        self._api_ok = False
+        self._api_error = ""
+        self._api_retry_after: float = 0.0
+        self._last_scan_epoch = 0.0
+        self._accounts_cfg: dict[str, Any] = self._load_accounts_cfg()
+
+    def _invalidate_caches(self) -> None:
+        self._window_cache = None
+        self._snapshot_cache.clear()
+
+    def warmup(self) -> None:
+        """Preload 7-day transcripts and recent disk conversations in background."""
+        try:
+            now = time.time()
+            self._discover_recent_disk_conversations(limit=60)
+            with self._lock:
+                self._compute_window_usage(now)
+        except Exception:
+            pass
+
+    def start_warmup(self) -> threading.Thread:
+        t = threading.Thread(target=self.warmup, name="monitor-warmup", daemon=True)
+        t.start()
+        return t
+
+    def _default_accounts_cfg(self) -> dict[str, Any]:
+        now = time.time()
+        return {
+            "activeAccountId": "acc-1",
+            "quotaModel": "weighted-v1",
+            "weights": {
+                "input": self.PRIOR_W_IN,
+                "cache": self.PRIOR_W_CACHE,
+                "output": self.PRIOR_W_OUT,
+            },
+            "accounts": [
+                {
+                    "id": f"acc-{i}",
+                    "name": f"Hesap {i}",
+                    "limit5h": self.DEFAULT_LIMIT_5H,
+                    "limit7d": self.DEFAULT_LIMIT_7D,
+                    "reset5hEpoch": now if i > 1 else 0.0,
+                    "reset7dEpoch": now if i > 1 else 0.0,
+                    "offset5h": 0,
+                    "offset7d": 0,
+                    "offset5hAt": 0.0,
+                    "offset7dAt": 0.0,
+                }
+                for i in range(1, 5)
+            ],
+            "switches": [{"accountId": "acc-1", "at": now}],
+            "observations": [],
+        }
+
+    def _load_accounts_cfg(self) -> dict[str, Any]:
+        if ACCOUNTS_FILE.exists():
+            try:
+                data = json.loads(ACCOUNTS_FILE.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and data.get("accounts"):
+                    return data
+            except Exception:
+                pass
+        cfg = self._default_accounts_cfg()
+        self._save_accounts_cfg(cfg)
+        return cfg
+
+    def _save_accounts_cfg(self, cfg: dict[str, Any]) -> None:
+        try:
+            ACCOUNTS_FILE.write_text(
+                json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        except OSError:
+            pass
+
+    def _account_for_epoch(self, ep: float) -> str:
+        switches = self._accounts_cfg.get("switches") or []
+        if not switches:
+            return self._accounts_cfg.get("activeAccountId", "acc-1")
+        # Find latest switch <= ep
+        chosen = switches[0]["accountId"]
+        for sw in switches:
+            if sw["at"] <= ep:
+                chosen = sw["accountId"]
+            else:
+                break
+        return chosen
+
+    def switch_account(self, account_id: str) -> dict[str, Any]:
+        with self._lock:
+            valid_ids = {a["id"] for a in self._accounts_cfg["accounts"]}
+            if account_id not in valid_ids:
+                return {"error": "Account not found"}
+            if self._accounts_cfg.get("activeAccountId") != account_id:
+                self._accounts_cfg["activeAccountId"] = account_id
+                self._accounts_cfg.setdefault("switches", []).append(
+                    {"accountId": account_id, "at": time.time()}
+                )
+                # Keep last 500 switches
+                if len(self._accounts_cfg["switches"]) > 500:
+                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-500:]
+                self._save_accounts_cfg(self._accounts_cfg)
+                self._invalidate_caches()
+            return {"ok": True, "activeAccountId": account_id}
+
+    def update_account(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            acc_id = payload.get("accountId")
+            if acc_id:
+                for acc in self._accounts_cfg["accounts"]:
+                    if acc["id"] == acc_id:
+                        if "name" in payload and str(payload["name"]).strip():
+                            acc["name"] = str(payload["name"]).strip()[:40]
+                        if "limit5h" in payload and int(payload["limit5h"]) > 0:
+                            acc["limit5h"] = int(payload["limit5h"])
+                        if "limit7d" in payload and int(payload["limit7d"]) > 0:
+                            acc["limit7d"] = int(payload["limit7d"])
+                        break
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+            return {"ok": True}
+
+    def _get_weights(self) -> tuple[float, float, float]:
+        w = self._accounts_cfg.get("weights") or {}
+        try:
+            w_in = 1.0
+            w_cache = max(0.0, min(1.0, float(w.get("cache", self.PRIOR_W_CACHE))))
+            w_out = max(1.0, min(15.0, float(w.get("output", self.PRIOR_W_OUT))))
+            return w_in, w_cache, w_out
+        except (TypeError, ValueError):
+            return self.PRIOR_W_IN, self.PRIOR_W_CACHE, self.PRIOR_W_OUT
+
+    def _weighted_tokens(
+        self, inp: float, cache: float, out: float, weights: tuple[float, float, float] | None = None
+    ) -> float:
+        w_in, w_cache, w_out = weights if weights is not None else self._get_weights()
+        return w_in * inp + w_cache * cache + w_out * out
+
+    def _get_conversation_api(
+        self, conv_id: str, max_age: float = 4.0
+    ) -> dict[str, Any] | None:
+        now = time.time()
+        cached = self._conv_cache.get(conv_id)
+        if cached and (now - cached[0]) < max_age:
+            return cached[1]
+        if now < self._api_retry_after:
+            return cached[1] if cached else None
+        resp = self._call_conversation_service(
+            "GetConversation", {"conversationId": conv_id}
+        )
+        if resp and isinstance(resp, dict) and resp.get("id"):
+            self._conv_cache[conv_id] = (now, resp)
+            return resp
+        return cached[1] if cached else None
+
+    def _resolve_title_by_id(
+        self, conv_id: str, known_titles: dict[str, str]
+    ) -> str:
+        if not conv_id:
+            return ""
+        if conv_id in known_titles and known_titles[conv_id]:
+            return known_titles[conv_id]
+        # Only call API GetConversation when API is healthy (avoids cold-start timeout storms)
+        api_c = self._get_conversation_api(conv_id, max_age=60.0) if self._api_ok else None
+        if api_c is None:
+            cached = self._conv_cache.get(conv_id)
+            if cached:
+                api_c = cached[1]
+        if api_c:
+            ann = api_c.get("annotations") or {}
+            st = api_c.get("state") or {}
+            t = ann.get("title") or _clean_title(st.get("summary", ""), 72)
+            if t:
+                known_titles[conv_id] = t
+                return t
+        # Fallback to parent's transcript.jsonl inferred title
+        t_state = self._get_or_update_transcript(conv_id)
+        if t_state and t_state.inferred_title:
+            known_titles[conv_id] = t_state.inferred_title
+            return t_state.inferred_title
+        return conv_id[:8]
+
+    def _analyze_observations(self) -> dict[str, Any]:
+        """
+        Automatic weighted quota optimizer (pure Python stdlib).
+
+        Learns token weights:
+          weighted = 1.0 * input + w_cache * cache + w_out * output
+        with w_cache in [0.0, 1.0] (prior 0.10), w_out in [1.0, 15.0] (prior 5.0),
+        and window-specific limits (limit5h, limit7d) in weighted token units.
+
+        Reset-aware: never forms a delta pair crossing a reset marker (isReset=True),
+        an account's reset5hEpoch/reset7dEpoch, or a remaining % increase.
+        Past pairs before a reset remain intact and keep contributing to learning.
+        """
+        obs_list = list(self._accounts_cfg.get("observations") or [])
+        obs_list.sort(key=lambda x: float(x.get("at") or 0.0))
+
+        accounts = self._accounts_cfg.get("accounts") or []
+        acc_by_id = {a["id"]: a for a in accounts}
+        acc_names = {a["id"]: a["name"] for a in accounts}
+
+        # Extract reset-aware delta pairs for both 5h and 7d windows
+        # Each pair: (window, d_in, d_cache, d_out, dpct)
+        pairs_by_win: dict[str, list[tuple[float, float, float, float]]] = {"5h": [], "7d": []}
+        singles_by_win: dict[str, list[tuple[float, float, float, float]]] = {"5h": [], "7d": []}
+
+        for win, max_span, reset_field in (
+            ("5h", 5 * 3600.0, "reset5hEpoch"),
+            ("7d", 7 * 86400.0, "reset7dEpoch"),
+        ):
+            win_obs = [o for o in obs_list if o.get("window") == win]
+            by_acc: dict[str, list[dict[str, Any]]] = {}
+            for o in win_obs:
+                by_acc.setdefault(str(o.get("accountId") or ""), []).append(o)
+
+            for aid, acc_obs in by_acc.items():
+                reset_ep = float((acc_by_id.get(aid) or {}).get(reset_field) or 0.0)
+                for i in range(1, len(acc_obs)):
+                    a, b = acc_obs[i - 1], acc_obs[i]
+                    # Never end a pair on a reset marker
+                    if b.get("isReset"):
+                        continue
+                    t_a = float(a.get("at") or 0.0)
+                    t_b = float(b.get("at") or 0.0)
+                    dt = t_b - t_a
+                    if dt <= 0 or dt > max_span:
+                        continue
+                    # Never cross the account's reset boundary
+                    if reset_ep > 0.0 and t_a < reset_ep < t_b:
+                        continue
+                    pct_a = float(a.get("remainPct", 0.0))
+                    pct_b = float(b.get("remainPct", 0.0))
+                    # Never form a pair when remaining % increased (reset/roll-off)
+                    if pct_b > pct_a:
+                        continue
+                    dpct = pct_a - pct_b
+                    if dpct < 1.0:
+                        continue
+                    sa = a.get("snap") or {}
+                    sb = b.get("snap") or {}
+                    in_a, ca_a, out_a = (
+                        float(sa.get("inputTokens") or 0.0),
+                        float(sa.get("cacheReadTokens") or 0.0),
+                        float(sa.get("outputTokens") or 0.0),
+                    )
+                    in_b, ca_b, out_b = (
+                        float(sb.get("inputTokens") or 0.0),
+                        float(sb.get("cacheReadTokens") or 0.0),
+                        float(sb.get("outputTokens") or 0.0),
+                    )
+                    if (in_b + ca_b + out_b) <= (in_a + ca_a + out_a):
+                        continue
+                    d_in = max(0.0, in_b - in_a)
+                    d_cache = max(0.0, ca_b - ca_a)
+                    d_out = max(0.0, out_b - out_a)
+                    if (d_in + d_cache + d_out) <= 0.0:
+                        continue
+                    pairs_by_win[win].append((d_in, d_cache, d_out, dpct))
+
+            # Single-point fallback samples (non-reset observations with 0 <= remainPct <= 98)
+            for o in win_obs:
+                if o.get("isReset"):
+                    continue
+                rem = float(o.get("remainPct", 100.0))
+                if 0.0 <= rem <= 98.0:
+                    s = o.get("snap") or {}
+                    inp = float(s.get("inputTokens") or 0.0)
+                    cac = float(s.get("cacheReadTokens") or 0.0)
+                    out = float(s.get("outputTokens") or 0.0)
+                    if (inp + cac + out) > 0.0:
+                        singles_by_win[win].append((inp, cac, out, 100.0 - rem))
+
+        p5 = pairs_by_win["5h"]
+        p7 = pairs_by_win["7d"]
+        total_pairs = len(p5) + len(p7)
+
+        # Regularized bounded optimization for (w_cache, w_out)
+        # w_in = 1.0 fixed; w_cache in [0.0, 1.0] (prior 0.10); w_out in [1.0, 15.0] (prior 5.0)
+        prior_c = self.PRIOR_W_CACHE
+        prior_o = self.PRIOR_W_OUT
+        lam_c = 0.02
+        lam_o = 0.02
+
+        def _fit_alpha(
+            pairs: list[tuple[float, float, float, float]], wc: float, wo: float
+        ) -> float:
+            num = 0.0
+            den = 0.0
+            for di, dc, do, dp in pairs:
+                u = di + wc * dc + wo * do
+                num += u * dp
+                den += u * u
+            return (num / den) if den > 0.0 else 0.0
+
+        def _loss(wc: float, wo: float) -> float:
+            total_err = lam_c * (wc - prior_c) ** 2 + lam_o * ((wo - prior_o) / 5.0) ** 2
+            for pairs in (p5, p7):
+                if not pairs:
+                    continue
+                alpha = _fit_alpha(pairs, wc, wo)
+                for di, dc, do, dp in pairs:
+                    u = di + wc * dc + wo * do
+                    diff = alpha * u - dp
+                    total_err += diff * diff
+            return total_err
+
+        best_wc = prior_c
+        best_wo = prior_o
+        if total_pairs >= 2:
+            # Coarse 2D grid search to guarantee global basin
+            grid_c = (0.0, 0.05, 0.10, 0.15, 0.25, 0.40, 0.60, 0.80, 1.0)
+            grid_o = (1.0, 2.0, 3.0, 4.0, 5.0, 6.5, 8.0, 10.0, 12.5, 15.0)
+            best_loss = _loss(best_wc, best_wo)
+            for gc in grid_c:
+                for go in grid_o:
+                    lv = _loss(gc, go)
+                    if lv < best_loss:
+                        best_loss = lv
+                        best_wc, best_wo = gc, go
+
+            # 2D Nelder-Mead simplex refinement (adapts to arbitrary diagonal valleys)
+            def _clamp_eval(wc: float, wo: float) -> tuple[float, float, float]:
+                c = max(0.0, min(1.0, wc))
+                o = max(1.0, min(15.0, wo))
+                return (_loss(c, o), c, o)
+
+            simplex = [
+                (best_loss, best_wc, best_wo),
+                _clamp_eval(best_wc + (0.05 if best_wc <= 0.9 else -0.05), best_wo),
+                _clamp_eval(best_wc, best_wo + (0.8 if best_wo <= 13.5 else -0.8)),
+            ]
+            for _ in range(80):
+                simplex.sort(key=lambda v: v[0])
+                f0, c0, o0 = simplex[0]
+                f1, c1, o1 = simplex[1]
+                f2, c2, o2 = simplex[2]
+                if (
+                    abs(c2 - c0) < 1e-5
+                    and abs(o2 - o0) < 1e-4
+                    and abs(f2 - f0) < 1e-9
+                ):
+                    break
+                # Centroid of best two vertices
+                mc = 0.5 * (c0 + c1)
+                mo = 0.5 * (o0 + o1)
+                # Reflection
+                fr, cr, or_ = _clamp_eval(mc + (mc - c2), mo + (mo - o2))
+                if f0 <= fr < f1:
+                    simplex[2] = (fr, cr, or_)
+                    continue
+                if fr < f0:
+                    # Expansion
+                    fe, ce, oe = _clamp_eval(mc + 2.0 * (cr - mc), mo + 2.0 * (or_ - mo))
+                    simplex[2] = (fe, ce, oe) if fe < fr else (fr, cr, or_)
+                    continue
+                # Contraction
+                fc, cc, oc = _clamp_eval(mc + 0.5 * (c2 - mc), mo + 0.5 * (o2 - mo))
+                if fc < f2:
+                    simplex[2] = (fc, cc, oc)
+                    continue
+                # Shrink toward best vertex
+                simplex[1] = _clamp_eval(c0 + 0.5 * (c1 - c0), o0 + 0.5 * (o1 - o0))
+                simplex[2] = _clamp_eval(c0 + 0.5 * (c2 - c0), o0 + 0.5 * (o2 - o0))
+            simplex.sort(key=lambda v: v[0])
+            best_loss, best_wc, best_wo = simplex[0]
+
+        best_wc = round(max(0.0, min(1.0, best_wc)), 3)
+        best_wo = round(max(1.0, min(15.0, best_wo)), 2)
+
+        def _estimate_limit(
+            pairs: list[tuple[float, float, float, float]],
+            singles: list[tuple[float, float, float, float]],
+        ) -> int:
+            if pairs:
+                alpha = _fit_alpha(pairs, best_wc, best_wo)
+                if alpha > 0.0:
+                    return max(100_000, int(round(100.0 / alpha)))
+            if singles:
+                alpha = _fit_alpha(singles, best_wc, best_wo)
+                if alpha > 0.0:
+                    return max(100_000, int(round(100.0 / alpha)))
+            return 0
+
+        limit5h = _estimate_limit(p5, singles_by_win["5h"])
+        limit7d = _estimate_limit(p7, singles_by_win["7d"])
+
+        # Compute consistency score across overdetermined windows
+        redundant_errs: list[float] = []
+        for pairs, lim in ((p5, limit5h), (p7, limit7d)):
+            if len(pairs) >= 2 and lim > 0:
+                for di, dc, do, dp in pairs:
+                    u = di + best_wc * dc + best_wo * do
+                    pred_dp = (u / lim) * 100.0
+                    redundant_errs.append(abs(pred_dp - dp) / max(dp, 1.0))
+
+        if redundant_errs:
+            mre = sum(redundant_errs) / len(redundant_errs)
+            consistency_pct = round(max(0.0, min(99.9, (1.0 - mre) * 100.0)), 1)
+        elif total_pairs >= 2:
+            consistency_pct = 60.0
+        elif total_pairs == 1:
+            consistency_pct = 55.0
+        elif singles_by_win["5h"] or singles_by_win["7d"]:
+            consistency_pct = 35.0
+        else:
+            consistency_pct = 0.0
+
+        non_reset_obs = [o for o in obs_list if not o.get("isReset")]
+        obs_count = len(non_reset_obs)
+
+        recent_obs = []
+        for o in reversed(non_reset_obs[-30:]):
+            aid = str(o.get("accountId") or "")
+            recent_obs.append(
+                {
+                    "id": o.get("id", ""),
+                    "at": o.get("at", 0.0),
+                    "accountId": aid,
+                    "accountName": acc_names.get(aid, aid),
+                    "window": o.get("window", "5h"),
+                    "remainPct": o.get("remainPct", 0.0),
+                    "snap": o.get("snap", {}),
+                }
+            )
+
+        # Compact Turkish status line
+        if obs_count == 0:
+            status_text = (
+                f"Otomatik ağırlık (varsayılan): In 1.0x · Cache {best_wc:.2f}x · "
+                f"Out {best_wo:.1f}x • Gözlem bekleniyor"
+            )
+        else:
+            w_part = f"In 1.0x · Cache {best_wc:.2f}x · Out {best_wo:.1f}x"
+            lim_parts = []
+            if limit5h > 0:
+                lim_parts.append(f"5s ≈ {_fmt_compact_tok(limit5h)}")
+            if limit7d > 0:
+                lim_parts.append(f"7g ≈ {_fmt_compact_tok(limit7d)}")
+            lim_str = (" | " + " · ".join(lim_parts)) if lim_parts else ""
+            obs_info = f"{obs_count} gözlem" + (f" · {total_pairs} çift" if total_pairs > 0 else "")
+            cons_str = f" • uyum %{round(consistency_pct)}" if consistency_pct > 0 else ""
+            status_text = f"Otomatik ağırlık ({obs_info}): {w_part}{lim_str}{cons_str}"
+
+        return {
+            "weights": {
+                "input": 1.0,
+                "cache": best_wc,
+                "output": best_wo,
+            },
+            "limit5h": limit5h,
+            "limit7d": limit7d,
+            "consistencyPct": consistency_pct,
+            "observationCount": obs_count,
+            "pairCount": total_pairs,
+            "statusText": status_text,
+            "recent": recent_obs,
+        }
+
+    def _apply_learned_to_cfg(self, learned: dict[str, Any]) -> None:
+        self._accounts_cfg["quotaModel"] = "weighted-v1"
+        self._accounts_cfg["weights"] = dict(learned["weights"])
+        if learned["limit5h"] > 0:
+            for a in self._accounts_cfg["accounts"]:
+                a["limit5h"] = int(learned["limit5h"])
+        if learned["limit7d"] > 0:
+            for a in self._accounts_cfg["accounts"]:
+                a["limit7d"] = int(learned["limit7d"])
+
+    def sync_quota(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """
+        POST /api/quota/sync
+        {"accountId": "acc-1", "remainPct5h": 72, "remainPct7d": 91}
+        Saves observation(s), runs weighted optimizer automatically, and anchors account offset(s).
+        """
+        acc_id = str(payload.get("accountId") or "").strip()
+        if not acc_id:
+            return {"error": "accountId required"}
+
+        parsed_vals: list[tuple[str, float]] = []
+        for field, win in (("remainPct5h", "5h"), ("remainPct7d", "7d")):
+            raw_v = payload.get(field)
+            if raw_v is None or str(raw_v).strip() == "":
+                continue
+            try:
+                pct = max(0.0, min(100.0, float(raw_v)))
+            except (TypeError, ValueError):
+                return {"error": f"valid {field} required"}
+            parsed_vals.append((win, round(pct, 1)))
+
+        if not parsed_vals:
+            return {"error": "remainPct5h or remainPct7d required"}
+
+        now = time.time()
+        with self._lock:
+            acc_obj = next(
+                (a for a in self._accounts_cfg["accounts"] if a["id"] == acc_id), None
+            )
+            if not acc_obj:
+                return {"error": "Account not found"}
+
+            self._invalidate_caches()
+            acc_windows = self._compute_account_windows(now)
+            snaps: dict[str, dict[str, int]] = {}
+            updated_wins: list[str] = []
+
+            for idx, (win, pct) in enumerate(parsed_vals):
+                w_key = "last5h" if win == "5h" else "last7d"
+                w = (acc_windows.get(acc_id) or {}).get(w_key) or {}
+                snap = {
+                    "inputTokens": int(w.get("inputTokens", 0)),
+                    "cacheReadTokens": int(w.get("cacheReadTokens", 0)),
+                    "outputTokens": int(w.get("outputTokens", 0)),
+                    "totalTokens": int(w.get("totalTokens", 0)),
+                    "nonCacheTokens": int(w.get("nonCacheTokens", 0)),
+                    "turns": int(w.get("turns", 0)),
+                }
+                snaps[win] = snap
+                obs = {
+                    "id": f"obs-{int(now * 1000) + idx}-{win}",
+                    "at": now + idx * 0.001,
+                    "accountId": acc_id,
+                    "window": win,
+                    "remainPct": pct,
+                    "isReset": False,
+                    "note": "",
+                    "snap": snap,
+                }
+                self._accounts_cfg.setdefault("observations", []).append(obs)
+                updated_wins.append(win)
+
+            if len(self._accounts_cfg["observations"]) > 400:
+                self._accounts_cfg["observations"] = self._accounts_cfg["observations"][-400:]
+
+            # Run weighted optimizer automatically
+            learned = self._analyze_observations()
+            self._apply_learned_to_cfg(learned)
+
+            # Anchor account offset(s) in weighted units so displayed % matches input immediately
+            w_tuple = self._get_weights()
+            for win, pct in parsed_vals:
+                lim_field = "limit5h" if win == "5h" else "limit7d"
+                off_field = "offset5h" if win == "5h" else "offset7d"
+                off_at_field = "offset5hAt" if win == "5h" else "offset7dAt"
+                snap = snaps[win]
+                logged_w = int(
+                    round(
+                        self._weighted_tokens(
+                            snap["inputTokens"],
+                            snap["cacheReadTokens"],
+                            snap["outputTokens"],
+                            w_tuple,
+                        )
+                    )
+                )
+                limit = max(1, int(acc_obj.get(lim_field) or 1))
+                desired_used = int(round(limit * ((100.0 - pct) / 100.0)))
+                acc_obj[off_field] = desired_used - logged_w
+                acc_obj[off_at_field] = now
+
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+            return {
+                "ok": True,
+                "accountId": acc_id,
+                "updated": updated_wins,
+                "learning": learned,
+            }
+
+    def reset_quota(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """
+        POST /api/quota/reset
+        {"accountId": "acc-1", "window": "5h" | "7d" | "both"}
+        Resets window to 100% and appends a reset-marker observation so learning
+        continues cleanly without discarding prior delta pairs.
+        """
+        acc_id = str(payload.get("accountId") or "").strip()
+        win_req = str(payload.get("window") or "").strip().lower()
+        if not acc_id:
+            return {"error": "accountId required"}
+        if win_req not in ("5h", "7d", "both"):
+            return {"error": "window must be 5h, 7d, or both"}
+
+        targets = ["5h", "7d"] if win_req == "both" else [win_req]
+        now = time.time()
+        with self._lock:
+            acc_obj = next(
+                (a for a in self._accounts_cfg["accounts"] if a["id"] == acc_id), None
+            )
+            if not acc_obj:
+                return {"error": "Account not found"}
+
+            zero_snap = {
+                "inputTokens": 0,
+                "cacheReadTokens": 0,
+                "outputTokens": 0,
+                "totalTokens": 0,
+                "nonCacheTokens": 0,
+                "turns": 0,
+            }
+            for idx, win in enumerate(targets):
+                if win == "5h":
+                    acc_obj["reset5hEpoch"] = now
+                    acc_obj["offset5h"] = 0
+                    acc_obj["offset5hAt"] = 0.0
+                else:
+                    acc_obj["reset7dEpoch"] = now
+                    acc_obj["offset7d"] = 0
+                    acc_obj["offset7dAt"] = 0.0
+
+                obs = {
+                    "id": f"obs-reset-{int(now * 1000) + idx}-{win}",
+                    "at": now + idx * 0.001,
+                    "accountId": acc_id,
+                    "window": win,
+                    "remainPct": 100.0,
+                    "isReset": True,
+                    "note": "Kota yenilendi",
+                    "snap": dict(zero_snap),
+                }
+                self._accounts_cfg.setdefault("observations", []).append(obs)
+
+            if len(self._accounts_cfg["observations"]) > 400:
+                self._accounts_cfg["observations"] = self._accounts_cfg["observations"][-400:]
+
+            learned = self._analyze_observations()
+            self._apply_learned_to_cfg(learned)
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+            return {
+                "ok": True,
+                "accountId": acc_id,
+                "reset": targets,
+                "learning": learned,
+            }
+
+    def calibrate_account(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Legacy endpoint wrapper delegating to reset_quota / sync_quota."""
+        acc_id = str(payload.get("accountId") or "").strip()
+        if not acc_id:
+            return {"error": "accountId required"}
+        if payload.get("reset5h") and payload.get("reset7d"):
+            self.reset_quota({"accountId": acc_id, "window": "both"})
+        elif payload.get("reset5h"):
+            self.reset_quota({"accountId": acc_id, "window": "5h"})
+        elif payload.get("reset7d"):
+            self.reset_quota({"accountId": acc_id, "window": "7d"})
+        if payload.get("remainPct5h") is not None or payload.get("remainPct7d") is not None:
+            return self.sync_quota(payload)
+        return {"ok": True}
+
+    def add_observation(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Legacy endpoint wrapper delegating to sync_quota."""
+        win = str(payload.get("window") or "5h").strip()
+        if win not in ("5h", "7d"):
+            return {"error": "window must be 5h or 7d"}
+        key = "remainPct5h" if win == "5h" else "remainPct7d"
+        return self.sync_quota({"accountId": payload.get("accountId"), key: payload.get("remainPct")})
+
+    def delete_observation(self, obs_id: str) -> dict[str, Any]:
+        with self._lock:
+            obs_list = self._accounts_cfg.get("observations") or []
+            new_list = [o for o in obs_list if o.get("id") != obs_id]
+            self._accounts_cfg["observations"] = new_list
+            learned = self._analyze_observations()
+            self._apply_learned_to_cfg(learned)
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+            return {"ok": True, "learning": learned}
+
+    def apply_learned_limits(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            learned = self._analyze_observations()
+            self._apply_learned_to_cfg(learned)
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+            return {"ok": True, "learning": learned}
+
+    def _call_conversation_service(
+        self, method: str, payload: dict[str, Any], update_health: bool = False
+    ) -> dict[str, Any] | None:
+        if not self.ls_address or not self.csrf_token:
+            if update_health:
+                self._api_ok = False
+                self._api_error = "ANTIGRAVITY_LS_ADDRESS / CSRF env bulunamadı (Disk modu aktif)"
+            return None
+
+        now = time.time()
+        if now < self._api_retry_after:
+            return None
+
+        url = f"http://{self.ls_address}/product.v1.ConversationService/{method}"
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=data,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Connect-Protocol-Version": "1",
+                "x-antigravity-csrf-token": self.csrf_token,
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=1.2) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                if update_health:
+                    self._api_ok = True
+                    self._api_error = ""
+                    self._api_retry_after = 0.0
+                return json.loads(raw)
+        except Exception as exc:
+            if update_health:
+                self._api_ok = False
+                self._api_error = str(exc)
+                self._api_retry_after = time.time() + 20.0
+            return None
+
+    def _list_api_conversations(
+        self, limit: int = 80, include_archived: bool = False
+    ) -> list[dict[str, Any]]:
+        now = time.time()
+        if now < self._api_retry_after:
+            if self._last_api_convs and (now - self._last_api_convs[0]) < 30.0:
+                self._api_ok = True
+                return self._last_api_convs[1]
+            return []
+        resp = self._call_conversation_service(
+            "ListConversations",
+            {"pageSize": min(max(limit, 1), 60), "includeArchived": include_archived},
+            update_health=True,
+        )
+        if resp and isinstance(resp.get("conversations"), list):
+            convs = resp["conversations"]
+            self._last_api_convs = (now, convs)
+            return convs
+        # On transient timeout, reuse last good API list for up to 30s instead of flickering
+        if self._last_api_convs and (now - self._last_api_convs[0]) < 30.0:
+            self._api_ok = True
+            return self._last_api_convs[1]
+        return []
+
+    def _get_or_update_transcript(self, conv_id: str) -> TranscriptState | None:
+        t_path = self.brain_dir / conv_id / ".system_generated" / "logs" / "transcript.jsonl"
+        if not t_path.exists():
+            return None
+        state = self._transcripts.get(conv_id)
+        if state is None:
+            state = TranscriptState(conv_id, t_path)
+            self._transcripts[conv_id] = state
+        state.update()
+        return state
+
+    def _discover_recent_disk_conversations(self, limit: int = 60) -> list[str]:
+        """Fast directory scan sorted by transcript.jsonl mtime (cached for 8s)."""
+        now = time.time()
+        if self._recent_disk_ids and (now - self._last_dir_scan) < 8.0:
+            return self._recent_disk_ids[:limit]
+        if not self.brain_dir.exists():
+            return []
+        entries: list[tuple[float, str]] = []
+        try:
+            with os.scandir(self.brain_dir) as it:
+                for entry in it:
+                    if not entry.is_dir():
+                        continue
+                    t_path = Path(entry.path) / ".system_generated" / "logs" / "transcript.jsonl"
+                    try:
+                        st = t_path.stat()
+                        entries.append((st.st_mtime, entry.name))
+                    except OSError:
+                        continue
+        except OSError:
+            return []
+        entries.sort(key=lambda x: x[0], reverse=True)
+        self._recent_disk_ids = [cid for _, cid in entries[:150]]
+        self._last_dir_scan = now
+        return self._recent_disk_ids[:limit]
+
+    def _last_obs_epoch(self, account_id: str, window: str) -> float:
+        """Fallback timestamp for legacy offsets without offset5hAt/offset7dAt."""
+        latest = 0.0
+        for o in self._accounts_cfg.get("observations") or []:
+            if (
+                o.get("accountId") == account_id
+                and o.get("window") == window
+                and not o.get("isReset")
+            ):
+                at = float(o.get("at") or 0.0)
+                if at > latest:
+                    latest = at
+        return latest
+
+    def _compute_account_windows(
+        self, now: float, learned: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Compute per-account 5-hour fixed-session and 7-day rolling weighted token usage."""
+        FIVE_H = 5 * 3600.0
+        SEVEN_D = 7 * 86400.0
+        cutoff_7d = now - SEVEN_D
+
+        accounts = self._accounts_cfg.get("accounts") or []
+        acc_by_id = {a["id"]: a for a in accounts}
+
+        is_weighted_cfg = self._accounts_cfg.get("quotaModel") == "weighted-v1"
+        if learned and isinstance(learned.get("weights"), dict):
+            lw = learned["weights"]
+            w_tuple = (
+                1.0,
+                float(lw.get("cache", self.PRIOR_W_CACHE)),
+                float(lw.get("output", self.PRIOR_W_OUT)),
+            )
+        else:
+            w_tuple = self._get_weights()
+
+        def _empty() -> dict[str, Any]:
+            return {
+                "inputTokens": 0,
+                "cacheReadTokens": 0,
+                "outputTokens": 0,
+                "totalTokens": 0,
+                "nonCacheTokens": 0,
+                "weightedTokens": 0,
+                "turns": 0,
+                "oldestEpoch": 0.0,
+            }
+
+        per_acc: dict[str, dict[str, Any]] = {
+            a["id"]: {"last5h": _empty(), "last7d": _empty()} for a in accounts
+        }
+        turns_for_5h: dict[str, list[tuple[float, int, int, int]]] = {
+            a["id"]: [] for a in accounts
+        }
+
+        for ts in self._transcripts.values():
+            if ts.last_activity_epoch and ts.last_activity_epoch < cutoff_7d:
+                continue
+            for h in ts.history:
+                if _is_claude_model(h.get("model")):
+                    continue
+                ep = h.get("epoch") or _iso_to_epoch(h.get("at"))
+                if ep < cutoff_7d:
+                    continue
+                aid = self._account_for_epoch(ep)
+                acc = acc_by_id.get(aid)
+                if not acc:
+                    continue
+                bucket = per_acc[aid]
+                inp = h["input"]
+                cache = h["cache"]
+                out = h["output"]
+                tot = inp + cache + out
+                non_cache = inp + out
+
+                reset_7d = float(acc.get("reset7dEpoch") or 0.0)
+                if ep >= max(cutoff_7d, reset_7d):
+                    w7 = bucket["last7d"]
+                    w7["inputTokens"] += inp
+                    w7["cacheReadTokens"] += cache
+                    w7["outputTokens"] += out
+                    w7["totalTokens"] += tot
+                    w7["nonCacheTokens"] += non_cache
+                    w7["turns"] += 1
+                    if not w7["oldestEpoch"] or ep < w7["oldestEpoch"]:
+                        w7["oldestEpoch"] = ep
+
+                reset_5h = float(acc.get("reset5hEpoch") or 0.0)
+                if ep >= max(cutoff_7d, reset_5h):
+                    turns_for_5h[aid].append((ep, inp, cache, out))
+
+        cfg_dirty = False
+        result: dict[str, Any] = {}
+        for acc in accounts:
+            aid = acc["id"]
+            b = per_acc[aid]
+            reset_5h = float(acc.get("reset5hEpoch") or 0.0)
+            reset_7d = float(acc.get("reset7dEpoch") or 0.0)
+
+            # Fixed 5-hour session window: starts at first turn, auto-resets 5h later
+            t5 = turns_for_5h[aid]
+            t5.sort(key=lambda x: x[0])
+            session_start = 0.0
+            for ep, _, _, _ in t5:
+                if session_start == 0.0 or ep >= session_start + FIVE_H:
+                    session_start = ep
+
+            w5 = b["last5h"]
+            if session_start > 0.0 and now < session_start + FIVE_H:
+                session_end = session_start + FIVE_H
+                w5["oldestEpoch"] = session_start
+                for ep, inp, cache, out in t5:
+                    if ep >= session_start:
+                        w5["inputTokens"] += inp
+                        w5["cacheReadTokens"] += cache
+                        w5["outputTokens"] += out
+                        w5["totalTokens"] += inp + cache + out
+                        w5["nonCacheTokens"] += inp + out
+                        w5["turns"] += 1
+            else:
+                session_start = 0.0
+                session_end = 0.0
+
+            # Auto-expire 5h offset once its 5h session has ended
+            raw_off5 = int(acc.get("offset5h") or 0)
+            off5_at = float(acc.get("offset5hAt") or 0.0)
+            if raw_off5 != 0 and off5_at <= 0.0:
+                off5_at = self._last_obs_epoch(aid, "5h")
+            eff_off5 = 0
+            if raw_off5 != 0:
+                valid_5h = False
+                if off5_at > 0.0 and off5_at >= reset_5h and (now - off5_at) < FIVE_H:
+                    if session_start > 0.0:
+                        if raw_off5 < 0:
+                            valid_5h = off5_at >= session_start
+                        else:
+                            valid_5h = off5_at >= session_start or (
+                                session_start - off5_at < FIVE_H
+                            )
+                    elif raw_off5 > 0:
+                        valid_5h = True
+                        session_end = off5_at + FIVE_H
+                if valid_5h:
+                    eff_off5 = raw_off5
+                else:
+                    acc["offset5h"] = 0
+                    acc["offset5hAt"] = 0.0
+                    cfg_dirty = True
+
+            # Auto-expire 7d offset once 7 days have passed
+            raw_off7 = int(acc.get("offset7d") or 0)
+            off7_at = float(acc.get("offset7dAt") or 0.0)
+            if raw_off7 != 0 and off7_at <= 0.0:
+                off7_at = self._last_obs_epoch(aid, "7d")
+            eff_off7 = 0
+            if raw_off7 != 0:
+                if off7_at > 0.0 and off7_at >= reset_7d and (now - off7_at) < SEVEN_D:
+                    eff_off7 = raw_off7
+                else:
+                    acc["offset7d"] = 0
+                    acc["offset7dAt"] = 0.0
+                    cfg_dirty = True
+
+            for win_key, lim_key, eff_off, span, default_lim in (
+                ("last5h", "limit5h", eff_off5, FIVE_H, self.DEFAULT_LIMIT_5H),
+                ("last7d", "limit7d", eff_off7, SEVEN_D, self.DEFAULT_LIMIT_7D),
+            ):
+                w = b[win_key]
+                weighted_used = int(
+                    round(
+                        self._weighted_tokens(
+                            w["inputTokens"],
+                            w["cacheReadTokens"],
+                            w["outputTokens"],
+                            w_tuple,
+                        )
+                    )
+                )
+                if is_weighted_cfg:
+                    limit = max(1, int(acc.get(lim_key) or default_lim))
+                    offset = eff_off
+                else:
+                    learned_lim = int((learned or {}).get(lim_key) or 0)
+                    limit = max(1, learned_lim if learned_lim > 0 else default_lim)
+                    offset = 0
+                effective_used = max(0, weighted_used + offset)
+                remain_pct = max(0.0, min(100.0, 100.0 - (effective_used / limit) * 100.0))
+                w["weightedTokens"] = weighted_used
+                w["effectiveUsed"] = effective_used
+                w["limit"] = limit
+                w["remainPct"] = round(remain_pct, 1)
+                if win_key == "last5h":
+                    w["sessionStartEpoch"] = session_start
+                    w["nextRollOffEpoch"] = session_end
+                else:
+                    w["nextRollOffEpoch"] = (w["oldestEpoch"] + span) if w["oldestEpoch"] else 0.0
+            result[aid] = b
+
+        if cfg_dirty:
+            self._save_accounts_cfg(self._accounts_cfg)
+        return result
+
+    def _compute_window_usage(self, now: float) -> dict[str, Any]:
+        """Compute rolling 5-hour and 7-day token usage (cached for 15s)."""
+        if self._window_cache and (now - self._window_cache[0]) < 15.0:
+            return self._window_cache[1]
+        cutoff_5h = now - 5 * 3600
+        cutoff_7d = now - 7 * 86400
+
+        # Full 7-day directory discovery only once on startup (or every 5 minutes)
+        if not self._window_cache or (now - self._window_cache[0]) >= 300.0:
+            if self.brain_dir.exists():
+                try:
+                    with os.scandir(self.brain_dir) as it:
+                        for entry in it:
+                            if not entry.is_dir():
+                                continue
+                            t_path = Path(entry.path) / ".system_generated" / "logs" / "transcript.jsonl"
+                            try:
+                                st = t_path.stat()
+                            except OSError:
+                                continue
+                            if st.st_mtime >= cutoff_7d:
+                                self._get_or_update_transcript(entry.name)
+                except OSError:
+                    pass
+
+        def _empty() -> dict[str, Any]:
+            return {
+                "inputTokens": 0,
+                "cacheReadTokens": 0,
+                "outputTokens": 0,
+                "totalTokens": 0,
+                "nonCacheTokens": 0,
+                "turns": 0,
+                "oldestEpoch": 0.0,
+            }
+
+        w5h = _empty()
+        w7d = _empty()
+
+        for ts in self._transcripts.values():
+            if ts.last_activity_epoch and ts.last_activity_epoch < cutoff_7d:
+                continue
+            for h in ts.history:
+                if _is_claude_model(h.get("model")):
+                    continue
+                ep = h.get("epoch") or _iso_to_epoch(h.get("at"))
+                if ep < cutoff_7d:
+                    continue
+                inp = h["input"]
+                cache = h["cache"]
+                out = h["output"]
+                tot = inp + cache + out
+                non_cache = inp + out
+
+                w7d["inputTokens"] += inp
+                w7d["cacheReadTokens"] += cache
+                w7d["outputTokens"] += out
+                w7d["totalTokens"] += tot
+                w7d["nonCacheTokens"] += non_cache
+                w7d["turns"] += 1
+                if not w7d["oldestEpoch"] or ep < w7d["oldestEpoch"]:
+                    w7d["oldestEpoch"] = ep
+
+                if ep >= cutoff_5h:
+                    w5h["inputTokens"] += inp
+                    w5h["cacheReadTokens"] += cache
+                    w5h["outputTokens"] += out
+                    w5h["totalTokens"] += tot
+                    w5h["nonCacheTokens"] += non_cache
+                    w5h["turns"] += 1
+                    if not w5h["oldestEpoch"] or ep < w5h["oldestEpoch"]:
+                        w5h["oldestEpoch"] = ep
+
+        w5h["nextRollOffEpoch"] = (w5h["oldestEpoch"] + 5 * 3600) if w5h["oldestEpoch"] else 0.0
+        w7d["nextRollOffEpoch"] = (w7d["oldestEpoch"] + 7 * 86400) if w7d["oldestEpoch"] else 0.0
+        learned = self._analyze_observations()
+        acc_windows = self._compute_account_windows(now, learned=learned)
+        active_id = self._accounts_cfg.get("activeAccountId", "acc-1")
+        accounts_list = []
+        for acc in self._accounts_cfg.get("accounts") or []:
+            aid = acc["id"]
+            aw = acc_windows.get(aid, {})
+            l5 = aw.get("last5h", {})
+            l7 = aw.get("last7d", {})
+            accounts_list.append(
+                {
+                    "id": aid,
+                    "name": acc["name"],
+                    "isActive": aid == active_id,
+                    "limit5h": l5.get("limit", acc.get("limit5h", self.DEFAULT_LIMIT_5H)),
+                    "limit7d": l7.get("limit", acc.get("limit7d", self.DEFAULT_LIMIT_7D)),
+                    "last5h": l5,
+                    "last7d": l7,
+                }
+            )
+        result = {
+            "last5h": w5h,
+            "last7d": w7d,
+            "activeAccountId": active_id,
+            "accounts": accounts_list,
+            "learning": learned,
+        }
+        self._window_cache = (now, result)
+        return result
+
+    def get_snapshot(
+        self, limit: int = 60, include_archived: bool = False
+    ) -> dict[str, Any]:
+        cache_key = (limit, include_archived)
+        now = time.time()
+        cached_snap = self._snapshot_cache.get(cache_key)
+        if cached_snap and (now - cached_snap[0]) < 1.0:
+            return cached_snap[1]
+
+        api_convs = self._list_api_conversations(
+            limit=limit, include_archived=include_archived
+        )
+
+        with self._lock:
+            now = time.time()
+            cached_snap = self._snapshot_cache.get(cache_key)
+            if cached_snap and (now - cached_snap[0]) < 1.0:
+                return cached_snap[1]
+            items: list[dict[str, Any]] = []
+            seen_ids: set[str] = set()
+            known_titles: dict[str, str] = {}
+
+            if api_convs:
+                for c in api_convs:
+                    cid = c.get("id", "")
+                    if not cid:
+                        continue
+                    seen_ids.add(cid)
+                    t_state = self._get_or_update_transcript(cid)
+                    metrics = t_state.to_metrics() if t_state else None
+
+                    ann = c.get("annotations") or {}
+                    meta = c.get("metadata") or {}
+                    st = c.get("state") or {}
+
+                    title = (
+                        ann.get("title")
+                        or _clean_title(st.get("summary", ""), 72)
+                        or (metrics["inferredTitle"] if metrics else "")
+                        or cid[:8]
+                    )
+                    known_titles[cid] = title
+                    run_state = st.get("runState", "RUN_STATE_IDLE")
+                    update_time = st.get("updateTime") or (
+                        metrics["lastActivityAt"] if metrics else meta.get("createTime", "")
+                    )
+                    update_epoch = max(
+                        _iso_to_epoch(update_time),
+                        metrics["lastActivityEpoch"] if metrics else 0.0,
+                    )
+
+                    root_id = meta.get("rootConversationId") or meta.get("parentConversationId") or ""
+                    api_is_child = bool(root_id and root_id != cid)
+                    api_child_kind = ""
+                    api_parent_id = root_id if api_is_child else ""
+                    api_parent_title = ""
+                    api_child_label = (metrics.get("childLabel", "") if metrics else "")
+                    if not api_is_child and t_state and t_state.user_messages == 0 and (t_state.parent_id_hint or t_state.detected_kind):
+                        api_is_child = True
+                        api_parent_id = t_state.parent_id_hint
+                        api_child_kind = t_state.detected_kind or "subagent"
+                    if api_is_child:
+                        if not api_child_kind:
+                            api_child_kind = (metrics.get("detectedKind", "") if metrics else "") or "subagent"
+                        if api_parent_id:
+                            api_parent_title = self._resolve_title_by_id(api_parent_id, known_titles)
+
+                    items.append(
+                        {
+                            "id": cid,
+                            "title": (api_child_label or title) if api_is_child else title,
+                            "summary": api_parent_title if api_is_child else _clean_title(st.get("summary", ""), 160),
+                            "runState": run_state,
+                            "stateSource": "api",
+                            "isChild": api_is_child,
+                            "childKind": api_child_kind,
+                            "childLabel": api_child_label if api_is_child else "",
+                            "parentId": api_parent_id,
+                            "parentTitle": api_parent_title,
+                            "pinned": bool(ann.get("pinned", False)),
+                            "starred": bool(ann.get("starred", False)),
+                            "archived": bool(ann.get("archived", False)),
+                            "tags": list(set((ann.get("tags") or []) + (meta.get("tags") or []))),
+                            "projectId": meta.get("projectId", ""),
+                            "createTime": meta.get("createTime", ""),
+                            "updateTime": update_time,
+                            "updateEpoch": update_epoch,
+                            "metrics": metrics,
+                        }
+                    )
+
+            # Ensure recent disk transcripts are loaded before building parent->child links
+            recent_disk_ids = self._discover_recent_disk_conversations(limit=max(100, limit))
+            for rcid in recent_disk_ids:
+                self._get_or_update_transcript(rcid)
+
+            # Build disk-based parent map from all loaded transcripts (works even in offline Disk Mode!)
+            # Pass 1 (authoritative): explicit parent_id_hint on child transcripts (no user_messages)
+            disk_parent_map: dict[str, str] = {}
+            for tid, ts_obj in self._transcripts.items():
+                if ts_obj.user_messages == 0 and ts_obj.parent_id_hint and ts_obj.parent_id_hint != tid:
+                    disk_parent_map[tid] = ts_obj.parent_id_hint
+            # Pass 2 (fallback): UUIDs referenced by parent chats (only if target is not a user chat)
+            for tid, ts_obj in self._transcripts.items():
+                if ts_obj.user_messages > 0 and ts_obj.spawned_child_ids:
+                    for child_u in ts_obj.spawned_child_ids:
+                        if child_u == tid or child_u in disk_parent_map:
+                            continue
+                        child_ts = self._transcripts.get(child_u)
+                        if child_ts is not None and child_ts.user_messages > 0:
+                            continue
+                        disk_parent_map[child_u] = tid
+
+            def _find_root_on_disk(cid_lookup: str) -> str:
+                cur = cid_lookup
+                visited: set[str] = {cur}
+                while cur in disk_parent_map:
+                    nxt = disk_parent_map[cur]
+                    if nxt in visited:
+                        break
+                    visited.add(nxt)
+                    cur = nxt
+                return cur if cur != cid_lookup else ""
+
+            # Also include any very recent local transcripts not returned by API
+            # (e.g. swarm workers, subagents, or all recent ones in standalone disk mode)
+            disk_limit = max(100, limit)
+            for cid in self._discover_recent_disk_conversations(limit=disk_limit):
+                if cid in seen_ids:
+                    continue
+                t_state = self._get_or_update_transcript(cid)
+                if not t_state:
+                    continue
+                seen_ids.add(cid)
+                metrics = t_state.to_metrics()
+                age = now - metrics["lastActivityEpoch"] if metrics["lastActivityEpoch"] else 999999
+
+                # Update disk_parent_map with newly loaded transcript hints
+                if t_state.user_messages == 0 and t_state.parent_id_hint and t_state.parent_id_hint != cid:
+                    disk_parent_map[cid] = t_state.parent_id_hint
+                if t_state.user_messages > 0 and t_state.spawned_child_ids:
+                    for child_u in t_state.spawned_child_ids:
+                        if child_u == cid or child_u in disk_parent_map:
+                            continue
+                        child_ts = self._transcripts.get(child_u)
+                        if child_ts is not None and child_ts.user_messages > 0:
+                            continue
+                        disk_parent_map[child_u] = cid
+
+                # Query GetConversation when API is healthy, or reuse cached metadata even on transient hiccups
+                if self._api_ok:
+                    api_child = self._get_conversation_api(
+                        cid, max_age=10.0 if age < 180 else 300.0
+                    )
+                else:
+                    cached_entry = self._conv_cache.get(cid)
+                    api_child = cached_entry[1] if cached_entry else None
+
+                is_child = False
+                parent_id = ""
+                parent_title = ""
+                child_kind = metrics.get("detectedKind", "")
+                child_label = metrics.get("childLabel", "")
+                state_source = "disk"
+
+                if api_child:
+                    c_meta = api_child.get("metadata") or {}
+                    c_st = api_child.get("state") or {}
+                    c_ann = api_child.get("annotations") or {}
+                    root_id = c_meta.get("rootConversationId") or c_meta.get("parentConversationId") or ""
+                    if root_id and root_id != cid:
+                        is_child = True
+                        parent_id = root_id
+                        parent_title = self._resolve_title_by_id(root_id, known_titles)
+                        if not child_kind:
+                            child_kind = "subagent"
+                    elif t_state.user_messages == 0:
+                        disk_root = _find_root_on_disk(cid)
+                        if disk_root:
+                            is_child = True
+                            parent_id = disk_root
+                            parent_title = self._resolve_title_by_id(disk_root, known_titles)
+                            if not child_kind:
+                                child_kind = "subagent"
+                        elif child_kind:
+                            is_child = True
+                    run_state = c_st.get("runState") or "RUN_STATE_IDLE"
+                    state_source = "api"
+                    update_time = c_st.get("updateTime") or metrics["lastActivityAt"]
+                    update_epoch = max(
+                        _iso_to_epoch(update_time),
+                        metrics["lastActivityEpoch"] or 0.0,
+                    )
+                    own_title = (
+                        c_ann.get("title")
+                        or _clean_title(c_st.get("summary", ""), 72)
+                        or metrics["inferredTitle"]
+                    )
+                else:
+                    if t_state.user_messages == 0:
+                        disk_root = _find_root_on_disk(cid)
+                        if disk_root:
+                            is_child = True
+                            parent_id = disk_root
+                            parent_title = self._resolve_title_by_id(disk_root, known_titles)
+                            if not child_kind:
+                                child_kind = "subagent"
+                        elif child_kind and not metrics["inferredTitle"]:
+                            is_child = True
+                    # Smart thinking/tool activity detection for Disk Mode:
+                    # A turn is finished when last step is PLANNER_RESPONSE with NO tool_calls,
+                    # or when a swarm worker called swarm_wait (sleeping on the board).
+                    step_type = metrics["lastStepType"]
+                    last_tools = metrics.get("lastTools") or []
+                    is_swarm_waiting = (
+                        step_type == "GENERIC"
+                        and metrics.get("lastStepStatus", "") in ("DONE", "")
+                        and "swarm_wait" in last_tools
+                    )
+                    if is_swarm_waiting:
+                        is_running = False
+                    else:
+                        in_progress_step = (
+                            step_type in ("USER_INPUT", "GENERIC", "SYSTEM_MESSAGE")
+                            or (step_type == "PLANNER_RESPONSE" and metrics.get("lastPlannerHadTools"))
+                            or metrics["lastStepStatus"] not in ("DONE", "")
+                        )
+                        is_running = (in_progress_step and age < 600.0) or (age < 12.0)
+                    run_state = "RUN_STATE_RUNNING" if is_running else "RUN_STATE_IDLE"
+                    update_time = metrics["lastActivityAt"]
+                    update_epoch = metrics["lastActivityEpoch"]
+                    own_title = metrics["inferredTitle"]
+
+                # Final fallback: check persistent known_parents cache and disk_root
+                if is_child and parent_id and parent_title:
+                    self._known_parents[cid] = (parent_id, parent_title)
+                elif is_child and not parent_title:
+                    if cid in self._known_parents:
+                        parent_id, parent_title = self._known_parents[cid]
+                    else:
+                        disk_root = _find_root_on_disk(cid)
+                        if disk_root:
+                            parent_id = disk_root
+                            parent_title = self._resolve_title_by_id(disk_root, known_titles)
+                            if parent_title:
+                                self._known_parents[cid] = (parent_id, parent_title)
+
+                if is_child:
+                    display_title = (
+                        child_label
+                        or own_title
+                        or ("Swarm İşçisi" if child_kind == "swarm" else "Alt Ajan")
+                    )
+                else:
+                    display_title = own_title or cid[:8]
+
+                items.append(
+                    {
+                        "id": cid,
+                        "title": display_title,
+                        "summary": parent_title if is_child else own_title,
+                        "runState": run_state,
+                        "stateSource": state_source,
+                        "isChild": is_child,
+                        "childKind": child_kind if is_child else "",
+                        "childLabel": child_label if is_child else "",
+                        "parentId": parent_id,
+                        "parentTitle": parent_title,
+                        "pinned": False,
+                        "starred": False,
+                        "archived": False,
+                        "tags": [],
+                        "projectId": "",
+                        "createTime": metrics["firstSeenAt"],
+                        "updateTime": update_time,
+                        "updateEpoch": update_epoch,
+                        "metrics": metrics,
+                    }
+                )
+
+            # Group children under their root main chats
+            priority = {
+                "RUN_STATE_RUNNING": 0,
+                "RUN_STATE_CANCELLING": 1,
+                "RUN_STATE_IDLE": 2,
+            }
+
+            item_by_id: dict[str, dict[str, Any]] = {x["id"]: x for x in items}
+            direct_parent_lookup: dict[str, str] = dict(disk_parent_map)
+            for x in items:
+                if x.get("isChild") and x.get("parentId"):
+                    direct_parent_lookup[x["id"]] = x["parentId"]
+
+            def _resolve_root_parent(cid_lookup: str) -> str:
+                cur = cid_lookup
+                visited: set[str] = {cur}
+                while cur in direct_parent_lookup:
+                    nxt = direct_parent_lookup[cur]
+                    if not nxt or nxt in visited:
+                        break
+                    visited.add(nxt)
+                    cur = nxt
+                return cur if cur != cid_lookup else ""
+
+            def _load_missing_parent(pid: str) -> dict[str, Any] | None:
+                p_ts = self._get_or_update_transcript(pid)
+                p_api = self._get_conversation_api(pid, max_age=300.0) if self._api_ok else None
+                if p_api is None:
+                    cached_p = self._conv_cache.get(pid)
+                    p_api = cached_p[1] if cached_p else None
+                if not p_ts and not p_api:
+                    return None
+                p_metrics = p_ts.to_metrics() if p_ts else None
+                p_ann = (p_api or {}).get("annotations") or {}
+                p_meta = (p_api or {}).get("metadata") or {}
+                p_st = (p_api or {}).get("state") or {}
+                p_title = (
+                    p_ann.get("title")
+                    or _clean_title(p_st.get("summary", ""), 72)
+                    or (p_metrics["inferredTitle"] if p_metrics else "")
+                    or known_titles.get(pid, "")
+                    or pid[:8]
+                )
+                known_titles[pid] = p_title
+                if p_api:
+                    p_run_state = p_st.get("runState") or "RUN_STATE_IDLE"
+                    p_src = "api"
+                    p_upd = p_st.get("updateTime") or (p_metrics["lastActivityAt"] if p_metrics else "")
+                    p_upd_ep = max(
+                        _iso_to_epoch(p_upd),
+                        p_metrics["lastActivityEpoch"] if p_metrics else 0.0,
+                    )
+                else:
+                    p_age = now - p_metrics["lastActivityEpoch"] if (p_metrics and p_metrics["lastActivityEpoch"]) else 999999
+                    p_step = p_metrics["lastStepType"] if p_metrics else ""
+                    p_tools = (p_metrics.get("lastTools") or []) if p_metrics else []
+                    p_swarm_wait = bool(
+                        p_metrics
+                        and p_step == "GENERIC"
+                        and p_metrics.get("lastStepStatus", "") in ("DONE", "")
+                        and "swarm_wait" in p_tools
+                    )
+                    if p_swarm_wait:
+                        p_run_state = "RUN_STATE_IDLE"
+                    else:
+                        p_in_prog = bool(
+                            p_metrics
+                            and (
+                                p_step in ("USER_INPUT", "GENERIC", "SYSTEM_MESSAGE")
+                                or (p_step == "PLANNER_RESPONSE" and p_metrics.get("lastPlannerHadTools"))
+                                or p_metrics["lastStepStatus"] not in ("DONE", "")
+                            )
+                        )
+                        p_run_state = "RUN_STATE_RUNNING" if ((p_in_prog and p_age < 600.0) or p_age < 12.0) else "RUN_STATE_IDLE"
+                    p_src = "disk"
+                    p_upd = p_metrics["lastActivityAt"] if p_metrics else ""
+                    p_upd_ep = p_metrics["lastActivityEpoch"] if p_metrics else 0.0
+                return {
+                    "id": pid,
+                    "title": p_title,
+                    "summary": _clean_title(p_st.get("summary", ""), 160) or (p_metrics["inferredTitle"] if p_metrics else ""),
+                    "runState": p_run_state,
+                    "stateSource": p_src,
+                    "isChild": False,
+                    "childKind": "",
+                    "childLabel": "",
+                    "parentId": "",
+                    "parentTitle": "",
+                    "pinned": bool(p_ann.get("pinned", False)),
+                    "starred": bool(p_ann.get("starred", False)),
+                    "archived": bool(p_ann.get("archived", False)),
+                    "tags": list(set((p_ann.get("tags") or []) + (p_meta.get("tags") or []))),
+                    "projectId": p_meta.get("projectId", ""),
+                    "createTime": p_meta.get("createTime", "") or (p_metrics["firstSeenAt"] if p_metrics else ""),
+                    "updateTime": p_upd,
+                    "updateEpoch": p_upd_ep,
+                    "metrics": p_metrics,
+                }
+
+            parents_by_id: dict[str, dict[str, Any]] = {}
+            children_by_parent: dict[str, list[dict[str, Any]]] = {}
+            unlinked_children: list[dict[str, Any]] = []
+
+            for x in items:
+                if not x.get("isChild"):
+                    parents_by_id[x["id"]] = x
+
+            for x in items:
+                if not x.get("isChild"):
+                    continue
+                root_pid = _resolve_root_parent(x["id"]) or x.get("parentId", "")
+                if root_pid and root_pid != x["id"]:
+                    if root_pid not in parents_by_id:
+                        existing_obj = item_by_id.get(root_pid)
+                        if existing_obj and not existing_obj.get("isChild"):
+                            parents_by_id[root_pid] = existing_obj
+                        else:
+                            loaded_parent = _load_missing_parent(root_pid)
+                            if loaded_parent:
+                                parents_by_id[root_pid] = loaded_parent
+                                item_by_id[root_pid] = loaded_parent
+                    if root_pid in parents_by_id:
+                        x["parentId"] = root_pid
+                        x["parentTitle"] = parents_by_id[root_pid]["title"]
+                        children_by_parent.setdefault(root_pid, []).append(x)
+                        continue
+                unlinked_children.append(x)
+
+            def _build_cumulative_sparkline(member_ids: list[str]) -> list[int]:
+                events: list[tuple[float, str, int]] = []
+                for mid in member_ids:
+                    ts_m = self._transcripts.get(mid)
+                    if not ts_m or not ts_m.history:
+                        continue
+                    for h in ts_m.history:
+                        ep = float(h.get("epoch") or _iso_to_epoch(h.get("at")) or 0.0)
+                        events.append((ep, mid, int(h.get("context") or 0)))
+                if not events:
+                    return []
+                events.sort(key=lambda e: e[0])
+                latest_ctx: dict[str, int] = {}
+                series: list[int] = []
+                for _, mid, ctx_val in events:
+                    latest_ctx[mid] = ctx_val
+                    series.append(sum(latest_ctx.values()))
+                if len(series) <= 24:
+                    return series
+                # Downsample evenly to 24 points keeping start and latest
+                n = len(series)
+                return [series[round(i * (n - 1) / 23)] for i in range(24)]
+
+            def _build_cumulative_metrics(parent: dict[str, Any], kids: list[dict[str, Any]]) -> dict[str, Any] | None:
+                members = [parent] + kids
+                valid_metrics = [m["metrics"] for m in members if m.get("metrics")]
+                if not valid_metrics:
+                    return None
+                if not kids:
+                    return parent.get("metrics")
+
+                cum_in = sum(m["totalInputTokens"] for m in valid_metrics)
+                cum_cache = sum(m["totalCacheReadTokens"] for m in valid_metrics)
+                cum_out = sum(m["totalOutputTokens"] for m in valid_metrics)
+                cum_ctx = sum(m["currentContextTokens"] for m in valid_metrics)
+                cum_turns = sum(m["plannerTurns"] for m in valid_metrics)
+                cum_steps = sum(m["stepCount"] for m in valid_metrics)
+                prompt = cum_in + cum_cache
+                hit = round((cum_cache / prompt) * 100.0, 1) if prompt > 0 else 0.0
+
+                models: list[str] = []
+                for mem in members:
+                    mod = (mem.get("metrics") or {}).get("model") or ""
+                    if mod and mod not in models:
+                        models.append(mod)
+
+                # Prefer currently running member with latest activity, else latest overall
+                best_mem = max(
+                    members,
+                    key=lambda mem: (
+                        1 if mem.get("runState") == "RUN_STATE_RUNNING" else 0,
+                        (mem.get("metrics") or {}).get("lastActivityEpoch") or mem.get("updateEpoch") or 0.0,
+                    ),
+                )
+                best_m = best_mem.get("metrics") or {}
+
+                latest_act_mem = max(
+                    members,
+                    key=lambda mem: (mem.get("metrics") or {}).get("lastActivityEpoch") or mem.get("updateEpoch") or 0.0,
+                )
+                latest_m = latest_act_mem.get("metrics") or {}
+
+                spark = _build_cumulative_sparkline([mem["id"] for mem in members])
+                pm = parent.get("metrics") or {}
+                return {
+                    "model": (pm.get("model") or "") or (models[0] if models else ""),
+                    "models": models,
+                    "totalInputTokens": cum_in,
+                    "totalCacheReadTokens": cum_cache,
+                    "totalOutputTokens": cum_out,
+                    "totalTokens": cum_in + cum_cache + cum_out,
+                    "currentContextTokens": cum_ctx,
+                    "cacheHitPct": hit,
+                    "plannerTurns": cum_turns,
+                    "stepCount": cum_steps,
+                    "lastTools": best_m.get("lastTools") or [],
+                    "lastStepType": best_m.get("lastStepType") or "",
+                    "lastStepStatus": best_m.get("lastStepStatus") or "",
+                    "lastPlannerHadTools": bool(best_m.get("lastPlannerHadTools")),
+                    "lastActivityAt": latest_m.get("lastActivityAt") or latest_act_mem.get("updateTime") or "",
+                    "lastActivityEpoch": latest_m.get("lastActivityEpoch") or latest_act_mem.get("updateEpoch") or 0.0,
+                    "sparkline": spark or pm.get("sparkline") or [],
+                }
+
+            top_items: list[dict[str, Any]] = list(parents_by_id.values()) + unlinked_children
+            all_flat: list[dict[str, Any]] = []
+            total_children_count = 0
+
+            for x in top_items:
+                kids = children_by_parent.get(x["id"], [])
+                root_ts = self._transcripts.get(x["id"])
+                if root_ts and (root_ts.killed_swarm_workers or root_ts.killed_child_ids):
+                    for ch in kids:
+                        if (
+                            ch["id"] in root_ts.killed_child_ids
+                            or (
+                                ch.get("childKind") == "swarm"
+                                and ch.get("childLabel") in root_ts.killed_swarm_workers
+                            )
+                        ):
+                            ch["isKilled"] = True
+                            ch["runState"] = "RUN_STATE_IDLE"
+                kids.sort(key=lambda ch: (priority.get(ch["runState"], 3), -ch["updateEpoch"]))
+                swarm_count = sum(1 for ch in kids if ch.get("childKind") == "swarm")
+                subagent_count = len(kids) - swarm_count
+                active_kids = sum(1 for ch in kids if ch["runState"] == "RUN_STATE_RUNNING")
+
+                x["children"] = kids
+                x["childrenCount"] = len(kids)
+                x["hasChildren"] = len(kids) > 0
+                x["swarmCount"] = swarm_count
+                x["subagentCount"] = subagent_count
+                x["activeChildrenCount"] = active_kids
+                x["cumulativeMetrics"] = _build_cumulative_metrics(x, kids)
+                x["effectiveUpdateEpoch"] = max(
+                    [x.get("updateEpoch") or 0.0] + [ch.get("updateEpoch") or 0.0 for ch in kids]
+                )
+                total_children_count += len(kids)
+                all_flat.append(x)
+                all_flat.extend(kids)
+
+            top_items.sort(
+                key=lambda x: (
+                    0
+                    if (x["runState"] == "RUN_STATE_RUNNING" or x["activeChildrenCount"] > 0)
+                    else (1 if x["runState"] == "RUN_STATE_CANCELLING" else 2),
+                    -x["effectiveUpdateEpoch"],
+                )
+            )
+
+            window_usage = self._compute_window_usage(now)
+
+            # Aggregate KPIs across all_flat (no double-counting)
+            running_items = [x for x in all_flat if x["runState"] == "RUN_STATE_RUNNING"]
+            cancelling_items = [
+                x for x in all_flat if x["runState"] == "RUN_STATE_CANCELLING"
+            ]
+
+            def _sum_metrics(subset: list[dict[str, Any]]) -> dict[str, Any]:
+                inp = sum((x["metrics"]["totalInputTokens"] if x["metrics"] else 0) for x in subset)
+                cache = sum((x["metrics"]["totalCacheReadTokens"] if x["metrics"] else 0) for x in subset)
+                out = sum((x["metrics"]["totalOutputTokens"] if x["metrics"] else 0) for x in subset)
+                ctx = sum((x["metrics"]["currentContextTokens"] if x["metrics"] else 0) for x in subset)
+                prompt = inp + cache
+                hit = round((cache / prompt) * 100.0, 1) if prompt > 0 else 0.0
+                return {
+                    "inputTokens": inp,
+                    "cacheReadTokens": cache,
+                    "outputTokens": out,
+                    "totalTokens": inp + cache + out,
+                    "contextTokens": ctx,
+                    "cacheHitPct": hit,
+                }
+
+            snap = {
+                "serverTime": datetime.now(timezone.utc).isoformat(),
+                "serverEpoch": now,
+                "mode": "hybrid" if self._api_ok else "disk",
+                "apiConnected": self._api_ok,
+                "apiError": "" if self._api_ok else self._api_error,
+                "zeroTokenVerified": True,
+                "summary": {
+                    "totalTracked": len(top_items),
+                    "totalChildren": total_children_count,
+                    "runningCount": len(running_items),
+                    "cancellingCount": len(cancelling_items),
+                    "idleCount": len(all_flat) - len(running_items) - len(cancelling_items),
+                    "activeTotals": _sum_metrics(running_items),
+                    "allTotals": _sum_metrics(all_flat),
+                },
+                "windowUsage": window_usage,
+                "conversations": top_items,
+            }
+            self._snapshot_cache[cache_key] = (time.time(), snap)
+            return snap
+
+    def get_conversation_detail(self, conv_id: str) -> dict[str, Any] | None:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{4,80}", conv_id):
+            return None
+        with self._lock:
+            t_state = self._get_or_update_transcript(conv_id)
+            if not t_state:
+                return None
+            return {
+                "id": conv_id,
+                "metrics": t_state.to_metrics(),
+                "history": t_state.history,
+            }
+
+
+def make_handler(engine: MonitorEngine):
+    index_path = APP_DIR / "index.html"
+
+    class MonitorHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            # Keep terminal quiet unless needed
+            return
+
+        def _send_json(self, obj: Any, status: int = 200) -> None:
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            qs = parse_qs(parsed.query)
+
+            if path in ("/", "/index.html"):
+                try:
+                    html = index_path.read_bytes()
+                except OSError:
+                    self.send_error(HTTPStatus.NOT_FOUND, "index.html not found")
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(html)
+                return
+
+            if path == "/api/snapshot":
+                limit = int((qs.get("limit") or ["60"])[0])
+                include_archived = (qs.get("include_archived") or ["0"])[0] == "1"
+                snap = engine.get_snapshot(
+                    limit=limit, include_archived=include_archived
+                )
+                self._send_json(snap)
+                return
+
+            if path.startswith("/api/conversation/"):
+                conv_id = path.split("/api/conversation/", 1)[1].strip("/")
+                detail = engine.get_conversation_detail(conv_id)
+                if detail is None:
+                    self._send_json({"error": "Conversation transcript not found"}, status=404)
+                else:
+                    self._send_json(detail)
+                return
+
+            if path == "/api/events":
+                limit = int((qs.get("limit") or ["60"])[0])
+                include_archived = (qs.get("include_archived") or ["0"])[0] == "1"
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive")
+                self.send_header("X-Accel-Buffering", "no")
+                self.end_headers()
+
+                last_sig = ""
+                last_ping = time.time()
+                try:
+                    while True:
+                        snap = engine.get_snapshot(
+                            limit=limit, include_archived=include_archived
+                        )
+                        # Build a cheap fingerprint excluding serverTime/serverEpoch
+                        wu = snap.get("windowUsage") or {}
+                        lr = wu.get("learning") or {}
+                        sig_payload = {
+                            "mode": snap["mode"],
+                            "summary": snap["summary"],
+                            "acc": [
+                                (
+                                    a["id"],
+                                    a["name"],
+                                    a["isActive"],
+                                    a["last5h"].get("remainPct"),
+                                    a["last7d"].get("remainPct"),
+                                )
+                                for a in (wu.get("accounts") or [])
+                            ],
+                            "learn": (
+                                lr.get("observationCount"),
+                                lr.get("pairCount"),
+                                lr.get("limit5h"),
+                                lr.get("limit7d"),
+                                lr.get("statusText"),
+                            ),
+                            "convs": [
+                                (
+                                    c["id"],
+                                    c["runState"],
+                                    c.get("effectiveUpdateEpoch", c["updateEpoch"]),
+                                    c.get("childrenCount", 0),
+                                    c.get("activeChildrenCount", 0),
+                                    c["cumulativeMetrics"]["totalTokens"] if c.get("cumulativeMetrics") else (c["metrics"]["totalTokens"] if c["metrics"] else 0),
+                                    c["cumulativeMetrics"]["stepCount"] if c.get("cumulativeMetrics") else (c["metrics"]["stepCount"] if c["metrics"] else 0),
+                                    [
+                                        (
+                                            ch["id"],
+                                            ch["runState"],
+                                            ch["metrics"]["totalTokens"] if ch.get("metrics") else 0,
+                                            ch["metrics"]["stepCount"] if ch.get("metrics") else 0,
+                                        )
+                                        for ch in (c.get("children") or [])
+                                    ],
+                                )
+                                for c in snap["conversations"]
+                            ],
+                        }
+                        sig = json.dumps(sig_payload, separators=(",", ":"))
+                        now = time.time()
+                        if sig != last_sig:
+                            last_sig = sig
+                            last_ping = now
+                            payload = json.dumps(snap, ensure_ascii=False)
+                            msg = f"event: snapshot\ndata: {payload}\n\n".encode("utf-8")
+                            self.wfile.write(msg)
+                            self.wfile.flush()
+                        elif now - last_ping >= 10.0:
+                            last_ping = now
+                            ping = f"event: ping\ndata: {{\"t\": {now:.3f}}}\n\n".encode("utf-8")
+                            self.wfile.write(ping)
+                            self.wfile.flush()
+                        time.sleep(1.5)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                    return
+
+            self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                payload = json.loads(raw.decode("utf-8", errors="replace"))
+            except Exception:
+                self._send_json({"error": "Invalid JSON"}, status=400)
+                return
+
+            if path == "/api/quota/sync":
+                res = engine.sync_quota(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/quota/reset":
+                res = engine.reset_quota(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/accounts/switch":
+                res = engine.switch_account(str(payload.get("accountId", "")))
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/accounts/update":
+                res = engine.update_account(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/accounts/calibrate":
+                res = engine.calibrate_account(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/accounts/apply-learned":
+                res = engine.apply_learned_limits(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/observations/add":
+                res = engine.add_observation(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/observations/delete":
+                res = engine.delete_observation(str(payload.get("id", "")))
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+
+            self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
+    return MonitorHandler
+
+
+def main() -> None:
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+    parser = argparse.ArgumentParser(description="Antigravity Zero-Token Live Monitor")
+    parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("PORT", "8765")),
+        help="Bind port (default: 8765)",
+    )
+    parser.add_argument(
+        "--brain-dir",
+        default=str(DEFAULT_BRAIN_DIR),
+        help="Path to Antigravity brain directory",
+    )
+    args = parser.parse_args()
+
+    engine = MonitorEngine(Path(args.brain_dir))
+    engine.start_warmup()
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
+    server.daemon_threads = True
+    mode = (
+        f"API + Disk ({engine.ls_address})"
+        if (engine.ls_address and engine.csrf_token)
+        else "Disk Modu (Bağımsız)"
+    )
+    print(f"[Antigravity Monitor] http://{args.host}:{args.port} | Mod: {mode} | 0 Token", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[Antigravity Monitor] Kapatılıyor...", flush=True)
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
