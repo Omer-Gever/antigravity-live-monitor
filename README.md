@@ -16,30 +16,29 @@ A zero-token, zero-dependency local web dashboard for monitoring **Google Antigr
   - Slide-over detail drawer with turn-by-turn token usage and context sparklines.
 - **4-Account Multi-Tier Quota Management:**
   - Track 5-hour and 7-day rolling windows across up to 4 independent Google accounts.
-  - Assign each account its own subscription plan (**Free**, **Google AI Pro 1×**, **Google AI Ultra 5×**, **Google AI Ultra 20×**, or **Custom**).
+  - Assign each account its own subscription plan (**Google AI Pro 1×**, **Google AI Ultra 5×**, **Google AI Ultra 20×**, or **Custom**).
   - One-click account switching (`Aktif Yap`), inline renaming (`✎`), inline plan switching, and quick window resets.
   - All personal account settings and observations are stored locally in `accounts.json` (git-ignored, auto-created on first run).
 - **Plan-Normalized Adaptive Quota Learning Engine:**
   - Record remaining `%` observations whenever you check your quota in Antigravity — from any account on any tier.
-  - Automatically normalizes token deltas by each account's plan multiplier to learn a shared **Google AI Pro (1×)** baseline, fits token weights (input / cache / output), and scales discovered 5h / 7d limits automatically for **Free (`0.2×`)**, **Ultra `5×`**, and **Ultra `20×`** accounts (leaving `Custom` accounts untouched).
+  - Automatically normalizes token deltas by each account's plan multiplier to learn a shared **Google AI Pro (1×)** baseline, fits token weights (input / cache / output), and scales discovered 5h / 7d limits automatically for **Ultra `5×`** and **Ultra `20×`** accounts (leaving `Custom` accounts untouched).
 - **Localhost Only:** Binds to `127.0.0.1` by default — nothing leaves your machine.
 
 ---
 
 ## Subscription Plan Tiers (v1.1)
 
-Each of the 4 account cards can independently be assigned a different Google AI subscription plan. For example, you can run **Account 1 on Pro `1×`**, **Account 2 on Ultra `5×`**, **Account 3 on Ultra `20×`**, and **Account 4 on Free** or **Custom** — all tracked side by side in the same dashboard.
+Each of the 4 account cards can independently be assigned a different Google AI subscription plan. For example, you can run **Account 1 on Pro `1×`**, **Account 2 on Ultra `5×`**, **Account 3 on Ultra `20×`**, and **Account 4 on Custom** — all tracked side by side in the same dashboard.
 
 | Plan | Plan ID | Multiplier | Description |
 | --- | --- | --- | --- |
-| **Free** | `free` | `0.2×` | Free / starter tier (`0.2×` of Pro baseline) |
 | **Google AI Pro** | `pro` | `1×` | Default baseline tier (`1×`) |
 | **Google AI Ultra 5×** | `ultra-5x` | `5×` | Google AI Ultra — 20 TB tier (`5×` Pro limit) |
 | **Google AI Ultra 20×** | `ultra-20x` | `20×` | Google AI Ultra — 30 TB tier (`20×` Pro limit) |
 | **Custom** | `custom` | Manual | Custom manual 5-hour and 7-day token limits |
 
 ### How Plan-Normalized Quota Learning Works
-1. Whenever you record a remaining `%` observation on any account, the learning engine divides the observed token usage delta by that account's plan multiplier (`0.2`, `1`, `5`, or `20`).
+1. Whenever you record a remaining `%` observation on any account, the learning engine divides the observed token usage delta by that account's plan multiplier (`1`, `5`, or `20`).
 2. All observations across your accounts contribute to a single, shared **Google AI Pro (`1×`) baseline** estimate (5h & 7d limits + best-fit token metric).
 3. When learned limits are applied (automatically or with one click), each non-custom account's 5h and 7d limits are automatically scaled to `Pro baseline × plan multiplier`, while **Custom** accounts keep their manual limits untouched.
 4. Switching an account's plan from its card immediately rescales its 5h / 7d limits proportionally to the new tier.
@@ -99,7 +98,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser.
 
 **Antigravity Live Monitor**, Antigravity üzerinde çalışan tüm sohbetleri, Swarm işçilerini, alt ajanları ve **4 farklı Google hesabının 5 saatlik / 7 günlük kota durumunu** sıfır token tüketimiyle canlı izleyen yerel web panelidir.
 
-- **Çok Katmanlı Abonelik Planları (v1.1):** Her hesap kartı bağımsız olarak **Free (`0.2×`)**, **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen kota motoru tüm gözlemleri Pro (`1×`) temeline normalize ederek diğer planların limitlerini otomatik ölçekler.
+- **Çok Katmanlı Abonelik Planları (v1.1):** Her hesap kartı bağımsız olarak **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen kota motoru tüm gözlemleri Pro (`1×`) temeline normalize ederek diğer planların limitlerini otomatik ölçekler.
 - **Kurulum:** `pip install` gerekmez; yalnızca Python 3 yeterlidir.
 - **Çalıştırma (Windows):** `start.bat` dosyasına çift tıklayın (durdurmak için `stop.bat`).
 - **Çalıştırma (macOS/Linux):** `./start.sh` veya `python3 server.py --port 8765`.

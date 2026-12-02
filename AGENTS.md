@@ -46,13 +46,12 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 
 ### C. 4 Hesaplı Kota Takibi, Abonelik Planları ve Öğrenen Limit Motoru
 - 4 ayrı hesap kartı yan yana gösterilir; her kartın adı kart üzerinden tek tıkla (`✎` veya isme tıklayarak) düzenlenebilir.
-- **Çok Katmanlı Abonelik Planı Desteği (v1.1 — `PLAN_TIERS`):** Her bir hesap bağımsız olarak farklı bir Google AI abonelik planına atanabilir (ör. Hesap 1 `Pro 1×`, Hesap 2 `Ultra 5×`, Hesap 3 `Ultra 20×`, Hesap 4 `Free` veya `Özel Limit`):
-  - **`free` (`Free`, `0.2×`):** Ücretsiz / başlangıç katmanı (`0.2×` Pro temeli)
+- **Çok Katmanlı Abonelik Planı Desteği (v1.1 — `PLAN_TIERS`):** Her bir hesap bağımsız olarak farklı bir Google AI abonelik planına atanabilir (ör. Hesap 1 `Pro 1×`, Hesap 2 `Ultra 5×`, Hesap 3 `Ultra 20×`, Hesap 4 `Özel Limit`):
   - **`pro` (`AI Pro (1×)`, `1×` — varsayılan):** Google AI Pro temel planı (`accounts.json` içinde `plan` alanı bulunmayan eski kayıtlar bellek içinde veri kaybı olmadan `pro` olarak yüklenir)
   - **`ultra-5x` (`AI Ultra (5×)`, `5×`):** Google AI Ultra — 20 TB katmanı (`5×` Pro sınırı)
   - **`ultra-20x` (`AI Ultra (20×)`, `20×`):** Google AI Ultra — 30 TB katmanı (`20×` Pro sınırı)
   - **`custom` (`Özel Limit`, manuel):** Kullanıcının belirlediği manuel 5 saatlik / 7 günlük limitler korunur
-- Özel olmayan bir plana (`free`, `pro`, `ultra-5x`, `ultra-20x`) geçildiğinde hesabın `limit5h` ve `limit7d` değerleri Pro (`1×`) temel limitine göre orantılı biçimde otomatik ölçeklenir; `custom` seçildiğinde mevcut limitler korunur.
+- Özel olmayan bir plana (`pro`, `ultra-5x`, `ultra-20x`) geçildiğinde hesabın `limit5h` ve `limit7d` değerleri Pro (`1×`) temel limitine göre orantılı biçimde otomatik ölçeklenir; `custom` seçildiğinde mevcut limitler korunur.
 - **Aktif Yap** tıklandığında zaman damgalı geçiş (`switches`) kaydedilir; her model turu oluştuğu andaki aktif hesaba yazılır.
 - **Plan-Normalize Öğrenen Kota Tahmin Motoru:** Kullanıcının ara ara girdiği kalan `%` gözlemlerindeki (`observations`) aynı hesap içi `Δ%` / `Δtoken` fark çiftleri ve tekil örnekler, gözlemin yapıldığı hesabın plan çarpanına bölünerek **ortak AI Pro (`1×`) temeline** normalize edilir. OLS regresyonu ile:
   - `Toplam Token (In+Cache+Out)`
@@ -82,7 +81,7 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 - `GET /api/events?limit=80` — Gerçek zamanlı SSE akışı (yalnızca değişiklik olduğunda veri gönderir)
 - `GET /api/conversation/<id>` — Seçili sohbetin tur bazlı token dökümü ve bağlam geçmişi
 - `POST /api/accounts/switch` — Aktif hesabı değiştirir (`{"accountId": "acc-2"}`)
-- `POST /api/accounts/update` — Hesap adı, abonelik planı (`plan`: `free` | `pro` | `ultra-5x` | `ultra-20x` | `custom`), limit veya kota bazını günceller; `custom` dışı bir plana geçildiğinde `limit5h`/`limit7d` değerlerini Pro (`1×`) temeline göre otomatik ölçekler (aynı istekte açıkça limit verilmişse verilen değerler kullanılır)
+- `POST /api/accounts/update` — Hesap adı, abonelik planı (`plan`: `pro` | `ultra-5x` | `ultra-20x` | `custom`), limit veya kota bazını günceller; `custom` dışı bir plana geçildiğinde `limit5h`/`limit7d` değerlerini Pro (`1×`) temeline göre otomatik ölçekler (aynı istekte açıkça limit verilmişse verilen değerler kullanılır)
 - `POST /api/accounts/calibrate` — Manuel 5s/7g sıfırlama veya yüzde kalibrasyonu
 - `POST /api/accounts/apply-learned` — Keşfedilen AI Pro (`1×`) temel metrik ve limitlerini her `custom` dışı hesabın plan çarpanıyla ölçekleyerek uygular (`custom` hesaplara dokunmaz)
 - `POST /api/observations/add` — Yeni kalan `%` gözlemi ekler ve plan-normalize öğrenme motorunu çalıştırır

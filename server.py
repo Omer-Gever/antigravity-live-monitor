@@ -35,13 +35,6 @@ ACCOUNTS_FILE = APP_DIR / "accounts.json"
 
 PLAN_TIERS: list[dict[str, Any]] = [
     {
-        "id": "free",
-        "label": "Free",
-        "shortLabel": "Free",
-        "multiplier": 0.2,
-        "description": "Ücretsiz / Başlangıç (0.2× Pro)",
-    },
-    {
         "id": "pro",
         "label": "AI Pro (1×)",
         "shortLabel": "Pro 1×",

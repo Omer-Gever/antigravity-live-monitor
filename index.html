@@ -329,11 +329,6 @@
       border: 1px solid rgba(245, 158, 11, 0.5);
       color: #fcd34d;
     }
-    .plan-select.plan-free {
-      background-color: rgba(148, 163, 184, 0.14);
-      border: 1px solid rgba(148, 163, 184, 0.34);
-      color: #cbd5e1;
-    }
     .plan-select.plan-custom {
       background-color: rgba(45, 212, 191, 0.16);
       border: 1px solid rgba(45, 212, 191, 0.45);
@@ -1140,7 +1135,7 @@
       <!-- Kompakt Model Durum Satırı & Katlanabilir Geçmiş -->
       <div class="model-status-row">
         <div class="model-status-left">
-          <span class="learn-base-badge" title="Öğrenilen limitler AI Pro (1×) tabanına normalize edilir ve her hesabın seçili planına göre (0.2× / 1× / 5× / 20×) otomatik ölçeklenir.">⚡ AI Pro (1×) Baz · Otomatik Ölçek (0.2× / 5× / 20×)</span>
+          <span class="learn-base-badge" title="Öğrenilen limitler AI Pro (1×) tabanına normalize edilir ve her hesabın seçili planına göre (1× / 5× / 20×) otomatik ölçeklenir.">⚡ AI Pro (1×) Baz · Otomatik Ölçek (1× / 5× / 20×)</span>
           <span id="modelStatusText">Otomatik ağırlık modeli hazırlanıyor…</span>
         </div>
         <button id="historyToggleBtn" class="history-toggle" type="button">Geçmiş (0)</button>
@@ -1227,7 +1222,6 @@
 
   <script>
     const DEFAULT_PLANS = [
-      { id: "free", label: "Google AI Free", shortLabel: "Free", multiplier: 0.2, description: "Ücretsiz plan (Pro bazının 0.2×'i)" },
       { id: "pro", label: "Google AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0, description: "Standart Pro plan (1× referans baz)" },
       { id: "ultra-5x", label: "Google AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0, description: "Ultra 5× planı (20 TB — Pro'nun 5 katı)" },
       { id: "ultra-20x", label: "Google AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0, description: "Ultra 20× planı (30 TB — Pro'nun 20 katı)" },
