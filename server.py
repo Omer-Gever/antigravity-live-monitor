@@ -2288,6 +2288,7 @@ class MonitorEngine:
 
 def make_handler(engine: MonitorEngine):
     index_path = APP_DIR / "index.html"
+    favicon_path = APP_DIR / "favicon.svg"
 
     class MonitorHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -2322,6 +2323,20 @@ def make_handler(engine: MonitorEngine):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(html)
+                return
+
+            if path in ("/favicon.svg", "/favicon.ico"):
+                try:
+                    svg = favicon_path.read_bytes()
+                except OSError:
+                    self.send_error(HTTPStatus.NOT_FOUND, "favicon.svg not found")
+                    return
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+                self.send_header("Content-Length", str(len(svg)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(svg)
                 return
 
             if path == "/api/snapshot":
