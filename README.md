@@ -81,6 +81,16 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser.
 
 ---
 
+## Offline / Reboot Catch-Up & Account-Switch Caveat
+
+- **Closing the tab:** `start.bat` / `start.sh` runs `server.py` silently in the background, so closing the browser tab does not stop monitoring until your machine shuts down or you run `stop.bat` / `stop.sh`.
+- **Reboots & closed server (retroactive catch-up):** No token data is lost even if the monitor server is not running. Antigravity itself writes every turn's timestamp and token counts to local `transcript.jsonl` files. The next time you launch the dashboard, `server.py` automatically scans the last 7 days of transcripts and reconstructs all conversation totals, 5-hour sessions, and 7-day quota windows retroactively (while preserving your accounts, plans, switches, and observations from `accounts.json`).
+- **⚠️ Important Exception — Switching Google Accounts While Closed:** Antigravity's local `transcript.jsonl` logs do **not** record which Google account was signed in. The monitor attributes each turn to whichever account was marked active (`Aktif Yap`) at that turn's timestamp:
+  - If you stay on the **same account** while the monitor is closed, everything catches up accurately when you reopen it.
+  - If you **switch to a different Google account** without clicking **`Aktif Yap`** in the dashboard at the time of the switch, any usage during that gap will be attributed to the previously active account. Click **`Aktif Yap`** when switching accounts (or use remaining `%` calibration afterward to adjust).
+
+---
+
 ## Project Structure
 
 | File | Description |
@@ -103,6 +113,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser.
 - **Çalıştırma (Windows):** `start.bat` dosyasına çift tıklayın (durdurmak için `stop.bat`).
 - **Çalıştırma (macOS/Linux):** `./start.sh` veya `python3 server.py --port 8765`.
 - **Tarayıcı Adresi:** [http://127.0.0.1:8765](http://127.0.0.1:8765)
+- **Kapalıyken Takip & Hesap Geçişi İstisnası:** Panel veya sunucu kapalıyken (ör. bilgisayar yeniden başlatıldığında) hiçbir token verisi kaybolmaz; Antigravity logları diske yazmaya devam ettiği için paneli tekrar açtığınızda son 7 günün verileri geriye dönük otomatik toparlanır. **⚠️ Tek istisna:** Antigravity yerel loglarında hangi Google hesabının aktif olduğu tutulmadığından, kapalıyken başka bir Google hesabına geçip panelden **`Aktif Yap`** demezseniz aradaki kullanımlar önceki aktif hesaba yazılır. Aynı hesapta kaldığınız sürece sorun oluşmaz; hesap değiştirirken **`Aktif Yap`** demeniz (veya sonradan kalan `%` kalibrasyonu yapmanız) yeterlidir.
 - **Gizlilik:** Tüm veriler yalnızca kendi bilgisayarınızda okunur; `accounts.json` ilk çalıştırmada otomatik oluşturulur ve dışarıya hiçbir veri gönderilmez.
 
 ---
