@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, urlparse
 APP_DIR = Path(__file__).resolve().parent
 DEFAULT_BRAIN_DIR = Path.home() / ".gemini" / "antigravity" / "brain"
 ACCOUNTS_FILE = APP_DIR / "accounts.json"
+TURNS_HISTORY_FILE = APP_DIR / "turns_history.jsonl"
 
 PLAN_TIERS: list[dict[str, Any]] = [
     {
@@ -64,6 +65,9 @@ PLAN_TIERS: list[dict[str, Any]] = [
     },
 ]
 PLAN_BY_ID: dict[str, dict[str, Any]] = {p["id"]: p for p in PLAN_TIERS}
+
+MAX_SWITCH_HISTORY = 5000
+MAX_OBSERVATION_HISTORY = 5000
 
 USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -143,6 +147,7 @@ class TranscriptState:
         "killed_swarm_workers",
         "killed_child_ids",
         "history",
+        "pending_ledger_turns",
     )
 
     def __init__(self, conv_id: str, path: Path) -> None:
@@ -177,6 +182,7 @@ class TranscriptState:
         self.killed_swarm_workers: set[str] = set()
         self.killed_child_ids: set[str] = set()
         self.history: list[dict[str, Any]] = []
+        self.pending_ledger_turns: list[dict[str, Any]] = []
 
     def reset(self) -> None:
         self.offset = 0
@@ -208,6 +214,7 @@ class TranscriptState:
         self.killed_swarm_workers = set()
         self.killed_child_ids = set()
         self.history = []
+        self.pending_ledger_turns = []
 
     def update(self) -> bool:
         """Read only newly appended lines from transcript.jsonl. Returns True if changed."""
@@ -385,11 +392,13 @@ class TranscriptState:
                                     if cid_k:
                                         self.killed_child_ids.add(str(cid_k).strip().strip('"'))
 
+                ep_turn = _iso_to_epoch(created_at)
+                step_idx = rec.get("step_index", self.step_count)
                 self.history.append(
                     {
-                        "step": rec.get("step_index", self.step_count),
+                        "step": step_idx,
                         "at": created_at,
-                        "epoch": _iso_to_epoch(created_at),
+                        "epoch": ep_turn,
                         "model": self.model,
                         "input": inp,
                         "cache": cache,
@@ -398,6 +407,19 @@ class TranscriptState:
                         "tools": tools,
                     }
                 )
+                if ctx > 0:
+                    self.pending_ledger_turns.append(
+                        {
+                            "ts": round(ep_turn, 2),
+                            "conv": self.conv_id,
+                            "turn": self.planner_turns,
+                            "step": step_idx,
+                            "model": self.model,
+                            "in": inp,
+                            "cache": cache,
+                            "out": out,
+                        }
+                    )
                 # Keep last 500 turns in memory per conversation for accurate 5h/7d windows
                 if len(self.history) > 500:
                     self.history = self.history[-500:]
@@ -498,6 +520,143 @@ class MonitorEngine:
         self._api_retry_after: float = 0.0
         self._last_scan_epoch = 0.0
         self._accounts_cfg: dict[str, Any] = self._load_accounts_cfg()
+        self._ledger_lock = threading.Lock()
+        self._ledger_max_turn: dict[str, int] = self._load_ledger_index()
+
+    def _load_ledger_index(self) -> dict[str, int]:
+        """Load per-conversation max recorded turn index from turns_history.jsonl."""
+        index: dict[str, int] = {}
+        if not TURNS_HISTORY_FILE.exists():
+            return index
+        try:
+            with TURNS_HISTORY_FILE.open("r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    cid = rec.get("conv")
+                    trn = rec.get("turn")
+                    if cid and isinstance(trn, int) and trn > index.get(cid, 0):
+                        index[cid] = trn
+        except OSError:
+            pass
+        return index
+
+    def _flush_ledger_turns(self, state: TranscriptState) -> int:
+        """Append unseen numeric turn records from state to turns_history.jsonl."""
+        pending = state.pending_ledger_turns
+        if not pending:
+            return 0
+        state.pending_ledger_turns = []
+        cid = state.conv_id
+        with self._ledger_lock:
+            prev_max = self._ledger_max_turn.get(cid, 0)
+            to_write: list[str] = []
+            new_max = prev_max
+            for item in pending:
+                trn = int(item.get("turn") or 0)
+                if trn <= prev_max:
+                    continue
+                rec = {
+                    "ts": item["ts"],
+                    "conv": cid,
+                    "turn": trn,
+                    "step": item["step"],
+                    "acc": self._account_for_epoch(float(item["ts"] or 0.0)),
+                    "model": item["model"],
+                    "in": item["in"],
+                    "cache": item["cache"],
+                    "out": item["out"],
+                }
+                to_write.append(json.dumps(rec, ensure_ascii=False, separators=(",", ":")))
+                if trn > new_max:
+                    new_max = trn
+            if not to_write:
+                return 0
+            try:
+                with TURNS_HISTORY_FILE.open("a", encoding="utf-8") as f:
+                    f.write("\n".join(to_write) + "\n")
+                self._ledger_max_turn[cid] = new_max
+                return len(to_write)
+            except OSError:
+                return 0
+
+    def backfill_turns_history(self) -> dict[str, Any]:
+        """Scan all transcript.jsonl files under brain_dir and append any unseen turns."""
+        collected: list[dict[str, Any]] = []
+        scanned_convs = 0
+        if self.brain_dir.exists():
+            try:
+                entries = list(os.scandir(self.brain_dir))
+            except OSError:
+                entries = []
+            for entry in entries:
+                if not entry.is_dir():
+                    continue
+                cid = entry.name
+                t_path = Path(entry.path) / ".system_generated" / "logs" / "transcript.jsonl"
+                if not t_path.exists():
+                    continue
+                scanned_convs += 1
+                st = TranscriptState(cid, t_path)
+                st.update()
+                prev_max = self._ledger_max_turn.get(cid, 0)
+                for item in st.pending_ledger_turns:
+                    trn = int(item.get("turn") or 0)
+                    if trn <= prev_max:
+                        continue
+                    collected.append(
+                        {
+                            "ts": item["ts"],
+                            "conv": cid,
+                            "turn": trn,
+                            "step": item["step"],
+                            "acc": self._account_for_epoch(float(item["ts"] or 0.0)),
+                            "model": item["model"],
+                            "in": item["in"],
+                            "cache": item["cache"],
+                            "out": item["out"],
+                        }
+                    )
+        collected.sort(key=lambda r: (float(r.get("ts") or 0.0), str(r.get("conv") or ""), int(r.get("turn") or 0)))
+        written = 0
+        if collected:
+            with self._ledger_lock:
+                lines = [
+                    json.dumps(rec, ensure_ascii=False, separators=(",", ":"))
+                    for rec in collected
+                ]
+                with TURNS_HISTORY_FILE.open("a", encoding="utf-8") as f:
+                    f.write("\n".join(lines) + "\n")
+                for rec in collected:
+                    cid = rec["conv"]
+                    trn = rec["turn"]
+                    if trn > self._ledger_max_turn.get(cid, 0):
+                        self._ledger_max_turn[cid] = trn
+                written = len(collected)
+
+        total_lines = 0
+        size_bytes = 0
+        if TURNS_HISTORY_FILE.exists():
+            try:
+                size_bytes = TURNS_HISTORY_FILE.stat().st_size
+                with TURNS_HISTORY_FILE.open("r", encoding="utf-8", errors="replace") as f:
+                    for ln in f:
+                        if ln.strip():
+                            total_lines += 1
+            except OSError:
+                pass
+        return {
+            "scannedConversations": scanned_convs,
+            "newTurnsWritten": written,
+            "totalTurnsInLedger": total_lines,
+            "fileSizeBytes": size_bytes,
+            "path": str(TURNS_HISTORY_FILE),
+        }
 
     def _invalidate_caches(self) -> None:
         self._window_cache = None
@@ -622,9 +781,9 @@ class MonitorEngine:
                 self._accounts_cfg.setdefault("switches", []).append(
                     {"accountId": account_id, "at": time.time()}
                 )
-                # Keep last 500 switches
-                if len(self._accounts_cfg["switches"]) > 500:
-                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-500:]
+                # Keep last MAX_SWITCH_HISTORY switches
+                if len(self._accounts_cfg["switches"]) > MAX_SWITCH_HISTORY:
+                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-MAX_SWITCH_HISTORY:]
                 self._save_accounts_cfg(self._accounts_cfg)
                 self._invalidate_caches()
             return {"ok": True, "activeAccountId": account_id}
@@ -787,8 +946,8 @@ class MonitorEngine:
                 self._accounts_cfg.setdefault("switches", []).append(
                     {"accountId": new_active_id, "at": time.time()}
                 )
-                if len(self._accounts_cfg["switches"]) > 500:
-                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-500:]
+                if len(self._accounts_cfg["switches"]) > MAX_SWITCH_HISTORY:
+                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-MAX_SWITCH_HISTORY:]
 
             self._save_accounts_cfg(self._accounts_cfg)
             self._invalidate_caches()
@@ -1235,8 +1394,8 @@ class MonitorEngine:
                 self._accounts_cfg.setdefault("observations", []).append(obs)
                 updated_wins.append(win)
 
-            if len(self._accounts_cfg["observations"]) > 400:
-                self._accounts_cfg["observations"] = self._accounts_cfg["observations"][-400:]
+            if len(self._accounts_cfg["observations"]) > MAX_OBSERVATION_HISTORY:
+                self._accounts_cfg["observations"] = self._accounts_cfg["observations"][-MAX_OBSERVATION_HISTORY:]
 
             # Run weighted optimizer automatically
             learned = self._analyze_observations()
@@ -1326,8 +1485,8 @@ class MonitorEngine:
                 }
                 self._accounts_cfg.setdefault("observations", []).append(obs)
 
-            if len(self._accounts_cfg["observations"]) > 400:
-                self._accounts_cfg["observations"] = self._accounts_cfg["observations"][-400:]
+            if len(self._accounts_cfg["observations"]) > MAX_OBSERVATION_HISTORY:
+                self._accounts_cfg["observations"] = self._accounts_cfg["observations"][-MAX_OBSERVATION_HISTORY:]
 
             learned = self._analyze_observations()
             self._apply_learned_to_cfg(learned)
@@ -1454,7 +1613,8 @@ class MonitorEngine:
         if state is None:
             state = TranscriptState(conv_id, t_path)
             self._transcripts[conv_id] = state
-        state.update()
+        if state.update():
+            self._flush_ledger_turns(state)
         return state
 
     def _discover_recent_disk_conversations(self, limit: int = 60) -> list[str]:
@@ -2634,9 +2794,18 @@ def main() -> None:
         default=str(DEFAULT_BRAIN_DIR),
         help="Path to Antigravity brain directory",
     )
+    parser.add_argument(
+        "--backfill-turns",
+        action="store_true",
+        help="Backfill all historical numeric turn metrics into turns_history.jsonl and exit",
+    )
     args = parser.parse_args()
 
     engine = MonitorEngine(Path(args.brain_dir))
+    if args.backfill_turns:
+        stats = engine.backfill_turns_history()
+        print(json.dumps(stats, ensure_ascii=False, indent=2), flush=True)
+        return
     engine.start_warmup()
     server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
     server.daemon_threads = True
