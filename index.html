@@ -846,7 +846,14 @@
     .filters {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
+    }
+    .filter-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 4px;
     }
     .btn {
       background: var(--bg-elev);
@@ -1205,7 +1212,7 @@
         <div id="kpiActiveTok" class="kpi-sub">Toplam: 0 token</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label"><span>Kümülatif Token (Listelenenler)</span></div>
+        <div class="kpi-label"><span id="kpiAllLabel">Kümülatif Token (Son 7 Gün)</span></div>
         <div id="kpiAllTotal" class="kpi-value">0</div>
         <div id="kpiAllBreakdown" class="kpi-sub">In: 0 • Cache: 0 • Out: 0</div>
       </div>
@@ -1266,9 +1273,12 @@
 
     <div class="toolbar">
       <div class="filters">
-        <button class="btn active" data-filter="all">Tümü</button>
+        <button class="btn" data-range="24h" title="Son 24 saat içinde aktif olan tüm sohbetler">Son 24 Saat</button>
+        <button class="btn active" data-range="7d" title="Son 7 gün içindeki tüm sohbetler (kota penceresiyle uyumlu)">Son 7 Gün</button>
+        <button class="btn" data-range="all" title="Tüm geçmiş sohbetler (7 günden eskiler ilk tıklamada diskten yüklenir)">Tümü</button>
+        <span class="filter-sep" aria-hidden="true"></span>
+        <button class="btn active" data-filter="all">Hepsi</button>
         <button class="btn" data-filter="running">Sadece Çalışanlar</button>
-        <button class="btn" data-filter="24h">Son 24 Saat</button>
         <button class="btn" data-filter="highctx">Yüksek Bağlam (&gt;100K)</button>
       </div>
       <div class="right-controls">
@@ -1351,6 +1361,8 @@
 
     const state = {
       snapshot: null,
+      range: "7d",
+      loadingRange: false,
       filter: "all",
       search: "",
       ctxLimit: 1000000,
@@ -1828,6 +1840,10 @@
 
       // KPIs
       const s = snap.summary;
+      const rangeLabels = { "24h": "Son 24 Saat", "7d": "Son 7 Gün", "all": "Tümü" };
+      const activeRange = snap.range || state.range || "7d";
+      const kpiAllLbl = $("kpiAllLabel");
+      if (kpiAllLbl) kpiAllLbl.textContent = `Kümülatif Token (${rangeLabels[activeRange] || "Listelenenler"})`;
       $("kpiRunning").textContent = s.runningCount;
       $("kpiRunningSub").textContent = `${s.idleCount} boşta • ${s.totalTracked} ana sohbet` + (s.totalChildren ? ` (+${s.totalChildren} alt ajan)` : "");
       $("kpiActiveCtx").textContent = fmtNum(s.activeTotals.contextTokens);
@@ -1839,20 +1855,15 @@
       renderQuota(snap);
 
       // Filter list
-      const nowSec = Date.now() / 1000;
       const q = state.search.trim().toLowerCase();
       const filtered = snap.conversations.filter((c) => {
         const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
-        const effEpoch = c.effectiveUpdateEpoch || c.updateEpoch || 0;
         if (
           state.filter === "running" &&
           c.runState !== "RUN_STATE_RUNNING" &&
           c.runState !== "RUN_STATE_CANCELLING" &&
           (c.activeChildrenCount || 0) === 0
         ) {
-          return false;
-        }
-        if (state.filter === "24h" && (nowSec - effEpoch) > 86400) {
           return false;
         }
         if (state.filter === "highctx" && (!effM || effM.currentContextTokens < 100000)) {
@@ -2143,14 +2154,20 @@
       $("drawerBackdrop").classList.remove("open");
     }
 
-    async function fetchOnce() {
+    async function fetchOnce(targetRange = state.range) {
+      const reqRange = targetRange || "7d";
       try {
-        const res = await fetch("/api/snapshot?limit=80");
+        const res = await fetch(`/api/snapshot?range=${encodeURIComponent(reqRange)}`);
         if (!res.ok) return;
-        state.snapshot = await res.json();
+        const data = await res.json();
+        if (reqRange !== state.range) return;
+        state.loadingRange = false;
+        state.snapshot = data;
         render();
         if (state.selectedId) openDrawer(state.selectedId);
-      } catch (_) {}
+      } catch (_) {
+        if (reqRange === state.range) state.loadingRange = false;
+      }
     }
 
     function connectSSE() {
@@ -2160,13 +2177,17 @@
       }
       if (state.paused) return;
 
+      const streamRange = state.range || "7d";
       const sseBadge = $("sseBadge");
-      const es = new EventSource("/api/events?limit=80");
+      const es = new EventSource(`/api/events?range=${encodeURIComponent(streamRange)}`);
       state.eventSource = es;
 
       es.addEventListener("snapshot", (ev) => {
         try {
-          state.snapshot = JSON.parse(ev.data);
+          const parsed = JSON.parse(ev.data);
+          if (parsed.range && parsed.range !== state.range) return;
+          state.loadingRange = false;
+          state.snapshot = parsed;
           sseBadge.className = "pill";
           sseBadge.innerHTML = `<span class="dot live"></span> Canlı Akış`;
           render();
@@ -2198,9 +2219,34 @@
       }
     });
 
-    document.querySelectorAll(".filters .btn").forEach((btn) => {
+    document.querySelectorAll(".filters .btn[data-range]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const nextRange = btn.dataset.range;
+        if (!nextRange || nextRange === state.range) return;
+        document.querySelectorAll(".filters .btn[data-range]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.range = nextRange;
+        state.loadingRange = true;
+        const loadMsg = (nextRange === "all" && !state.snapshot?.allLoaded)
+          ? "Tüm geçmiş sohbetler diskten yükleniyor… (ilk seferde birkaç saniye sürebilir)"
+          : "Sohbetler yükleniyor…";
+        const loadingHtml = `<tr><td colspan="8" class="empty-state">${loadMsg}</td></tr>`;
+        state.lastTableHtml = loadingHtml;
+        $("convBody").innerHTML = loadingHtml;
+        if (state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        }
+        await fetchOnce(nextRange);
+        if (!state.paused && state.range === nextRange) {
+          connectSSE();
+        }
+      });
+    });
+
+    document.querySelectorAll(".filters .btn[data-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".filters .btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".filters .btn[data-filter]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.filter = btn.dataset.filter;
         render();
@@ -2228,7 +2274,7 @@
       }
     });
 
-    $("refreshBtn").addEventListener("click", fetchOnce);
+    $("refreshBtn").addEventListener("click", () => fetchOnce());
     $("drawerBackdrop").addEventListener("click", closeDrawer);
     $("drawerClose").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
@@ -2330,7 +2376,7 @@
     });
 
     // Keep relative timestamps ticking smoothly
-    setInterval(() => { if (state.snapshot && !state.paused) render(); }, 5000);
+    setInterval(() => { if (state.snapshot && !state.paused && !state.loadingRange) render(); }, 5000);
 
     // Let SSE drive initial load; fallback to one-shot fetch only if no snapshot arrives within 1500ms
     connectSSE();

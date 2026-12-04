@@ -512,9 +512,11 @@ class MonitorEngine:
         self._last_api_convs: tuple[float, list[dict[str, Any]]] | None = None
         self._known_parents: dict[str, tuple[str, str]] = {}
         self._window_cache: tuple[float, dict[str, Any]] | None = None
-        self._snapshot_cache: dict[tuple[int, bool], tuple[float, dict[str, Any]]] = {}
+        self._snapshot_cache: dict[tuple[str, int, bool], tuple[float, dict[str, Any]]] = {}
         self._last_dir_scan: float = 0.0
+        self._disk_entries: list[tuple[float, str]] = []
         self._recent_disk_ids: list[str] = []
+        self._all_loaded: bool = False
         self._api_ok = False
         self._api_error = ""
         self._api_retry_after: float = 0.0
@@ -1617,11 +1619,18 @@ class MonitorEngine:
             self._flush_ledger_turns(state)
         return state
 
-    def _discover_recent_disk_conversations(self, limit: int = 60) -> list[str]:
-        """Fast directory scan sorted by transcript.jsonl mtime (cached for 8s)."""
-        now = time.time()
-        if self._recent_disk_ids and (now - self._last_dir_scan) < 8.0:
-            return self._recent_disk_ids[:limit]
+    VALID_RANGES = ("24h", "7d", "all")
+
+    @classmethod
+    def _normalize_range(cls, raw: str | None) -> str:
+        val = str(raw or "").strip().lower()
+        return val if val in cls.VALID_RANGES else "7d"
+
+    def _scan_disk_entries(self, now: float | None = None) -> list[tuple[float, str]]:
+        """Scan brain_dir transcript.jsonl mtimes, sorted newest-first (cached for 8s)."""
+        ts_now = now if now is not None else time.time()
+        if self._disk_entries and (ts_now - self._last_dir_scan) < 8.0:
+            return self._disk_entries
         if not self.brain_dir.exists():
             return []
         entries: list[tuple[float, str]] = []
@@ -1637,11 +1646,57 @@ class MonitorEngine:
                     except OSError:
                         continue
         except OSError:
-            return []
+            return self._disk_entries
         entries.sort(key=lambda x: x[0], reverse=True)
+        self._disk_entries = entries
         self._recent_disk_ids = [cid for _, cid in entries[:150]]
-        self._last_dir_scan = now
-        return self._recent_disk_ids[:limit]
+        self._last_dir_scan = ts_now
+        return entries
+
+    def _discover_recent_disk_conversations(self, limit: int = 60) -> list[str]:
+        """Fast directory scan sorted by transcript.jsonl mtime (cached for 8s)."""
+        entries = self._scan_disk_entries()
+        return [cid for _, cid in entries[:limit]]
+
+    def _discover_disk_conversations_by_range(
+        self, range_key: str, now: float
+    ) -> list[str]:
+        """Return all disk conversation IDs within the selected time window (no count cap)."""
+        entries = self._scan_disk_entries(now)
+        if range_key == "all":
+            return [cid for _, cid in entries]
+        cutoff = (now - 86400.0) if range_key == "24h" else (now - 7 * 86400.0)
+        ids: list[str] = []
+        for mtime, cid in entries:
+            if mtime < cutoff:
+                break
+            ids.append(cid)
+        return ids
+
+    def _preload_missing_transcripts(self, conv_ids: list[str]) -> None:
+        """Parse unseen transcript.jsonl files outside self._lock so concurrent requests stay responsive."""
+        with self._lock:
+            missing = [cid for cid in conv_ids if cid not in self._transcripts]
+        if not missing:
+            return
+        loaded: list[TranscriptState] = []
+        for cid in missing:
+            t_path = self.brain_dir / cid / ".system_generated" / "logs" / "transcript.jsonl"
+            if not t_path.exists():
+                continue
+            st = TranscriptState(cid, t_path)
+            st.update()
+            loaded.append(st)
+        if not loaded:
+            return
+        with self._lock:
+            for st in loaded:
+                existing = self._transcripts.get(st.conv_id)
+                if existing is None:
+                    self._transcripts[st.conv_id] = st
+                    self._flush_ledger_turns(st)
+                elif existing.update():
+                    self._flush_ledger_turns(existing)
 
     def _last_obs_epoch(self, account_id: str, window: str) -> float:
         """Fallback timestamp for legacy offsets without offset5hAt/offset7dAt."""
@@ -1961,23 +2016,39 @@ class MonitorEngine:
         return result
 
     def get_snapshot(
-        self, limit: int = 60, include_archived: bool = False
+        self,
+        limit: int = 60,
+        include_archived: bool = False,
+        range_key: str = "7d",
     ) -> dict[str, Any]:
-        cache_key = (limit, include_archived)
+        range_key = self._normalize_range(range_key)
+        cache_key = (range_key, limit, include_archived)
+        cache_ttl = 2.0 if range_key == "all" else 1.0
         now = time.time()
         cached_snap = self._snapshot_cache.get(cache_key)
-        if cached_snap and (now - cached_snap[0]) < 1.0:
+        if cached_snap and (now - cached_snap[0]) < cache_ttl:
             return cached_snap[1]
 
         api_convs = self._list_api_conversations(
             limit=limit, include_archived=include_archived
         )
 
+        # Lazy-load unseen disk transcripts for the requested window outside self._lock
+        disk_ids_for_range = self._discover_disk_conversations_by_range(range_key, now)
+        self._preload_missing_transcripts(disk_ids_for_range)
+        if range_key == "all":
+            self._all_loaded = True
+
         with self._lock:
             now = time.time()
             cached_snap = self._snapshot_cache.get(cache_key)
-            if cached_snap and (now - cached_snap[0]) < 1.0:
+            if cached_snap and (now - cached_snap[0]) < cache_ttl:
                 return cached_snap[1]
+            cutoff_epoch = (
+                (now - 86400.0)
+                if range_key == "24h"
+                else ((now - 7 * 86400.0) if range_key == "7d" else 0.0)
+            )
             items: list[dict[str, Any]] = []
             seen_ids: set[str] = set()
             known_titles: dict[str, str] = {}
@@ -2051,9 +2122,8 @@ class MonitorEngine:
                         }
                     )
 
-            # Ensure recent disk transcripts are loaded before building parent->child links
-            recent_disk_ids = self._discover_recent_disk_conversations(limit=max(100, limit))
-            for rcid in recent_disk_ids:
+            # Ensure disk transcripts in the selected time window are up-to-date before building links
+            for rcid in disk_ids_for_range:
                 self._get_or_update_transcript(rcid)
 
             # Build disk-based parent map from all loaded transcripts (works even in offline Disk Mode!)
@@ -2084,10 +2154,8 @@ class MonitorEngine:
                     cur = nxt
                 return cur if cur != cid_lookup else ""
 
-            # Also include any very recent local transcripts not returned by API
-            # (e.g. swarm workers, subagents, or all recent ones in standalone disk mode)
-            disk_limit = max(100, limit)
-            for cid in self._discover_recent_disk_conversations(limit=disk_limit):
+            # Include all disk transcripts within the requested time window not already returned by API
+            for cid in disk_ids_for_range:
                 if cid in seen_ids:
                     continue
                 t_state = self._get_or_update_transcript(cid)
@@ -2109,8 +2177,8 @@ class MonitorEngine:
                             continue
                         disk_parent_map[child_u] = cid
 
-                # Query GetConversation when API is healthy, or reuse cached metadata even on transient hiccups
-                if self._api_ok:
+                # Query GetConversation only for recently active items (<2h) to avoid API storms on 7d/all
+                if self._api_ok and age < 7200.0:
                     api_child = self._get_conversation_api(
                         cid, max_age=10.0 if age < 180 else 300.0
                     )
@@ -2452,11 +2520,12 @@ class MonitorEngine:
                     "sparkline": spark or pm.get("sparkline") or [],
                 }
 
-            top_items: list[dict[str, Any]] = list(parents_by_id.values()) + unlinked_children
+            raw_top_items: list[dict[str, Any]] = list(parents_by_id.values()) + unlinked_children
+            top_items: list[dict[str, Any]] = []
             all_flat: list[dict[str, Any]] = []
             total_children_count = 0
 
-            for x in top_items:
+            for x in raw_top_items:
                 kids = children_by_parent.get(x["id"], [])
                 root_ts = self._transcripts.get(x["id"])
                 if root_ts and (root_ts.killed_swarm_workers or root_ts.killed_child_ids):
@@ -2474,6 +2543,15 @@ class MonitorEngine:
                 swarm_count = sum(1 for ch in kids if ch.get("childKind") == "swarm")
                 subagent_count = len(kids) - swarm_count
                 active_kids = sum(1 for ch in kids if ch["runState"] == "RUN_STATE_RUNNING")
+                eff_epoch = max(
+                    [x.get("updateEpoch") or 0.0] + [ch.get("updateEpoch") or 0.0 for ch in kids]
+                )
+                is_live = (
+                    x["runState"] in ("RUN_STATE_RUNNING", "RUN_STATE_CANCELLING")
+                    or active_kids > 0
+                )
+                if cutoff_epoch > 0.0 and not is_live and eff_epoch < cutoff_epoch:
+                    continue
 
                 x["children"] = kids
                 x["childrenCount"] = len(kids)
@@ -2482,10 +2560,9 @@ class MonitorEngine:
                 x["subagentCount"] = subagent_count
                 x["activeChildrenCount"] = active_kids
                 x["cumulativeMetrics"] = _build_cumulative_metrics(x, kids)
-                x["effectiveUpdateEpoch"] = max(
-                    [x.get("updateEpoch") or 0.0] + [ch.get("updateEpoch") or 0.0 for ch in kids]
-                )
+                x["effectiveUpdateEpoch"] = eff_epoch
                 total_children_count += len(kids)
+                top_items.append(x)
                 all_flat.append(x)
                 all_flat.extend(kids)
 
@@ -2529,6 +2606,8 @@ class MonitorEngine:
                 "apiConnected": self._api_ok,
                 "apiError": "" if self._api_ok else self._api_error,
                 "zeroTokenVerified": True,
+                "range": range_key,
+                "allLoaded": self._all_loaded,
                 "plans": PLAN_TIERS,
                 "summary": {
                     "totalTracked": len(top_items),
@@ -2615,8 +2694,11 @@ def make_handler(engine: MonitorEngine):
             if path == "/api/snapshot":
                 limit = int((qs.get("limit") or ["60"])[0])
                 include_archived = (qs.get("include_archived") or ["0"])[0] == "1"
+                range_key = engine._normalize_range((qs.get("range") or ["7d"])[0])
                 snap = engine.get_snapshot(
-                    limit=limit, include_archived=include_archived
+                    limit=limit,
+                    include_archived=include_archived,
+                    range_key=range_key,
                 )
                 self._send_json(snap)
                 return
@@ -2633,6 +2715,7 @@ def make_handler(engine: MonitorEngine):
             if path == "/api/events":
                 limit = int((qs.get("limit") or ["60"])[0])
                 include_archived = (qs.get("include_archived") or ["0"])[0] == "1"
+                range_key = engine._normalize_range((qs.get("range") or ["7d"])[0])
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")
@@ -2645,13 +2728,16 @@ def make_handler(engine: MonitorEngine):
                 try:
                     while True:
                         snap = engine.get_snapshot(
-                            limit=limit, include_archived=include_archived
+                            limit=limit,
+                            include_archived=include_archived,
+                            range_key=range_key,
                         )
                         # Build a cheap fingerprint excluding serverTime/serverEpoch
                         wu = snap.get("windowUsage") or {}
                         lr = wu.get("learning") or {}
                         sig_payload = {
                             "mode": snap["mode"],
+                            "range": snap.get("range"),
                             "summary": snap["summary"],
                             "acc": [
                                 (
