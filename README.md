@@ -1,6 +1,6 @@
 # Antigravity Live Monitor
 
-A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and multi-account quota windows in real time — featuring **9 radically distinct built-in UI architectures** with instant `Alt+1`..`Alt+9` live switching.
+A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and multi-account quota windows in real time — featuring **17 radically distinct built-in UI architectures** with instant in-app switching (`Görünüm` menu & `Alt+1`..`Alt+9`).
 
 ![Antigravity Live Monitor — 02 Linear Graphite (Default Theme)](docs/screenshots/02-linear-graphite.png)
 
@@ -11,11 +11,10 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 ## Features
 
 - **Zero Token Consumption:** Never calls any LLM API. Reads only local `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` files via incremental byte-offset tailing (and optionally the local Antigravity `ConversationService` when `ANTIGRAVITY_LS_ADDRESS` & `ANTIGRAVITY_CSRF_TOKEN` are set).
-- **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 9 frontend themes (`themes/01-*.html` .. `09-classic.html`) and the shared switcher (`themes/theme-switcher.js`) are 100% offline-ready without external CDNs or build steps.
-- **9 Built-in Live UI Themes & Instant Architecture Switcher:**
-  - Ships with **9 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, and Classic Dark).
+- **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 17 frontend themes (`themes/01-*.html` .. `17-amiga-workstation.html`) and the shared switcher (`themes/theme-switcher.js`) are 100% offline-ready without external CDNs or build steps.
+- **17 Built-in Live UI Themes & Instant Architecture Switcher:**
+  - Ships with **17 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, Classic Dark, Japanese Washi & Hanko ledger, 1969 Apollo FIDO CRT console, Edward Tufte academic monograph, 1926 Dessau Bauhaus poster grid, 1-bit E-Ink Carta display, industrial SCADA busbar HMI, Paris atelier two-tone folio, and 1991 NeXTSTEP multi-window workstation).
   - Switch live at any moment via the chameleon top-bar **`Görünüm`** menu, **`Alt+1`..`Alt+9`** keyboard hotkeys, or `/?theme=<id>`. Your choice persists automatically across restarts via `POST /api/ui/theme` (`accounts.json` + cookie + `localStorage`).
-  - Compare any two live themes side-by-side (`2-up`) in the built-in **`/drafts` Comparison Gallery**.
 - **Live Conversation, Swarm & Subagent Tree:**
   - Detects active states (`Düşünüyor…`, `Araç çalışıyor…`, `ALT AJAN (N)`).
   - Groups Swarm workers (`@role`) and subagents under their parent conversation with cumulative token stats (`Σ`) and expandable per-agent breakdown rows.
@@ -32,7 +31,7 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 
 ---
 
-## 9 Built-in Live UI Themes & Architecture Switcher
+## 17 Built-in Live UI Themes & Architecture Switcher
 
 Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE stream, expandable `ANA` / `SWARM` / `ALT AJAN` process tree, multi-account calibration engine, and turn inspector — while offering a completely different spatial workflow and typographic craft:
 
@@ -47,6 +46,14 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | **07** | `07-macos-native` | **Masaüstü Sistem Monitörü** | Dark / Light | `Alt+7` | Locked `100vh` 3-pane desktop utility: left source/account sidebar, zebra process tree, bottom-docked 3-column inspector |
 | **08** | `08-solarized-cockpit` | **Sıcak Obsidyen & Bakır** | Dark | `Alt+8` | Volcanic stone `#161412` & burnished copper `#D97742`, unified top instrument ribbon & horizontal accordion account bay |
 | **09** | `09-classic` | **Klasik Koyu (Orijinal)** | Dark | `Alt+9` | Classic dark single-page KPI & multi-account card dashboard |
+| **10** | `10-japanese-washi` | **Japon Washi & Hanko** | Light | Menu | Unbleached Washi hemp `#F3EFE6`, `64px` vertical spine index, single vermilion `[AKTİF]` Hanko stamp & dotted ledger rules |
+| **11** | `11-nasa-apollo-fido` | **1969 Apollo FIDO Konsolu** | Dark | Menu | CRT olive-slate `#0A100D` reticle grid, `+` crosshair double frames, live `MET` timer & dual-scale SVG reticle gauges |
+| **12** | `12-tufte-sparkline` | **Edward Tufte Monografi** | Light | Menu | Book paper `#FCFBF8`, zero KPI boxes, inline word-sized sparklines, right academic margin sidenotes & LaTeX `booktabs` table |
+| **13** | `13-bauhaus-atelier` | **1926 Dessau Bauhaus** | Light | Menu | Museum gypsum `#EFECE4`, `3px` black structural bars, `90°` rotated vertical section bands & geometric SVG state glyphs |
+| **14** | `14-eink-carta` | **E-Ink Carta 1300** | Monochrome | Menu | Zero color hues (`#ECEAE2`..`#191918`), zero CSS transitions, 1-bit pixel-dithered checkerboard meters & 2×2 e-paper grid |
+| **15** | `15-scada-isometric` | **Endüstriyel SCADA HMI** | Dark | Menu | ISA-101 control-room grey `#2B2E33`, live clickable SVG power-busbar mimic diagram (`Q01..QN` breakers) & docked faceplates |
+| **16** | `16-french-atelier-zine` | **Paris Mimarlık Atölyesi** | Two-Tone | Menu | Split horizon: botanical pine `#111C18` conservatory with apothecary `LOT` burettes over warm linen `#F4F0E8` brass-ruled ledger |
+| **17** | `17-amiga-workstation` | **1991 NeXTSTEP İş İstasyonu** | Platinum | Menu | `2px` X11 stipple desktop, `1px` chiseled 3D Motif/NeXT bevel tiled windows & recessed black phosphor-green LED gauges |
 
 ### Visual Theme Showcase
 
@@ -57,17 +64,18 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | ![04 Teenage Engineering](docs/screenshots/04-teenage-engineering.png) | ![05 Nordic Daylight](docs/screenshots/05-nordic-daylight.png) | ![06 Brutalist Mono](docs/screenshots/06-brutalist-mono.png) |
 | **07 · Desktop System Monitor (`07-macos-native`)** | **08 · Obsidian & Copper Cockpit (`08-solarized-cockpit`)** | **09 · Classic Dark (`09-classic`)** |
 | ![07 Desktop System Monitor](docs/screenshots/07-macos-native.png) | ![08 Solarized Cockpit](docs/screenshots/08-solarized-cockpit.png) | ![09 Classic Dark](docs/screenshots/09-classic.png) |
-
-#### Side-by-Side Live Comparison Gallery (`/drafts`)
-Open [`http://127.0.0.1:8765/drafts`](http://127.0.0.1:8765/drafts) to preview themes in full-viewport mode, compare any **two live themes side-by-side (`Yan Yana (2'li)`)**, browse the architectural spec catalog, or press `[H]` to collapse the switcher bar:
-
-![Side-by-Side Theme Comparison Gallery](docs/screenshots/gallery-comparison.png)
+| **10 · Japanese Washi (`10-japanese-washi`)** | **11 · Apollo 1969 FIDO (`11-nasa-apollo-fido`)** | **12 · Edward Tufte (`12-tufte-sparkline`)** |
+| ![10 Japanese Washi](docs/screenshots/10-japanese-washi.png) | ![11 Apollo FIDO](docs/screenshots/11-nasa-apollo-fido.png) | ![12 Edward Tufte](docs/screenshots/12-tufte-sparkline.png) |
+| **13 · Dessau Bauhaus (`13-bauhaus-atelier`)** | **14 · E-Ink Carta (`14-eink-carta`)** | **15 · Industrial SCADA (`15-scada-isometric`)** |
+| ![13 Dessau Bauhaus](docs/screenshots/13-bauhaus-atelier.png) | ![14 E-Ink Carta](docs/screenshots/14-eink-carta.png) | ![15 Industrial SCADA](docs/screenshots/15-scada-isometric.png) |
+| **16 · Paris Atelier (`16-french-atelier-zine`)** | **17 · NeXTSTEP Workstation (`17-amiga-workstation`)** | **Side-by-Side Comparison (`/drafts`)** |
+| ![16 Paris Atelier](docs/screenshots/16-french-atelier-zine.png) | ![17 NeXTSTEP Workstation](docs/screenshots/17-amiga-workstation.png) | ![Comparison Gallery](docs/screenshots/gallery-comparison.png) |
 
 ### Switching & Persisting Themes
-- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** in the header of any theme.
-- **Keyboard Shortcuts:** Press **`Alt+1`** through **`Alt+9`** from anywhere in the dashboard.
-- **Direct URL / Query Override:** Open `http://127.0.0.1:8765/?theme=01-swiss-editorial` (or `?theme=1` .. `?theme=9`).
-- **REST API:** `POST /api/ui/theme` with `{"theme": "03-bloomberg-terminal"}` (persists `"uiTheme"` in `accounts.json` without touching accounts or observations).
+- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** in the header of any theme to pick from all **17** themes directly.
+- **Keyboard Shortcuts:** Press **`Alt+1`** through **`Alt+9`** for quick switching across themes `01`..`09`.
+- **Direct URL / Query Override:** Open `http://127.0.0.1:8765/?theme=10-japanese-washi` (or `?theme=1` .. `?theme=17`).
+- **REST API:** `POST /api/ui/theme` with `{"theme": "15-scada-isometric"}` (persists `"uiTheme"` in `accounts.json` without touching accounts or observations).
 
 ---
 
@@ -141,11 +149,11 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 | File / Folder | Description |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 9-theme router, multi-account tracker & quota learning engine |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 17-theme router, multi-account tracker & quota learning engine |
 | `index.html` | Root offline-capable entry UI (`02-linear-graphite` + `./themes/theme-switcher.js` for direct `file://` usage) |
-| `themes/` | All 9 built-in production UI architectures (`01-swiss-editorial.html` .. `09-classic.html`) and zero-dependency chameleon switcher (`themes/theme-switcher.js`) |
+| `themes/` | All 17 built-in production UI architectures (`01-swiss-editorial.html` .. `17-amiga-workstation.html`) and zero-dependency chameleon switcher (`themes/theme-switcher.js`) |
 | `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
-| `docs/screenshots/` | Anonymized `1440×900` screenshots of all 9 built-in themes and the comparison gallery |
+| `docs/screenshots/` | Anonymized `1440×900` screenshots of all 17 built-in themes and the comparison gallery |
 | `start.bat` / `stop.bat` | Windows background launcher and stopper |
 | `start.sh` / `stop.sh` | macOS / Linux background launcher and stopper |
 | `accounts.json` | Auto-generated locally on first run (git-ignored) to store account profiles, active `uiTheme`, switch history, and quota observations |
@@ -157,7 +165,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 **Antigravity Live Monitor**, Antigravity üzerinde çalışan tüm sohbetleri, Swarm işçilerini, alt ajanları ve **1–16 farklı Google hesabının 5 saatlik / 7 günlük kota durumunu** sıfır token tüketimiyle canlı izleyen yerel web panelidir.
 
-- **9 Yerleşik Canlı Arayüz Teması ve Anında Geçiş (`Alt+1`..`Alt+9`):** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 9 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır ve `09` Klasik Koyu. Üst çubuktaki **`Görünüm`** menüsünden veya **`Alt+1`..`Alt+9`** kısayollarıyla anında geçiş yapabilir; [`/drafts`](http://127.0.0.1:8765/drafts) galerisinde iki temayı canlı verilerle **yan yana (`2'li`)** karşılaştırabilirsiniz. Seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
+- **17 Yerleşik Canlı Arayüz Teması ve Tek Liste Seçici:** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 17 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır, `09` Klasik Koyu, `10` Japon Washi & Hanko, `11` 1969 Apollo FIDO Konsolu, `12` Edward Tufte Monografi, `13` 1926 Dessau Bauhaus, `14` E-Ink Carta 1300, `15` Endüstriyel SCADA HMI, `16` Paris Mimarlık Atölyesi ve `17` 1991 NeXTSTEP İş İstasyonu. Üst çubuktaki **`Görünüm`** menüsünden (veya `Alt+1`..`Alt+9` kısayollarıyla) anında geçiş yapabilirsiniz; seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
 - **Çok Katmanlı Abonelik Planları (v1.1):** Her hesap kartı bağımsız olarak **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen kota motoru tüm gözlemleri Pro (`1×`) temeline normalize ederek diğer planların limitlerini otomatik ölçekler.
 - **Kurulum:** `pip install` gerekmez; yalnızca Python 3 yeterlidir.
 - **Çalıştırma (Windows):** `start.bat` dosyasına çift tıklayın (durdurmak için `stop.bat`).

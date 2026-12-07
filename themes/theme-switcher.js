@@ -76,6 +76,70 @@
       shortLabel: "09 Klasik",
       label: "Klasik Koyu (Orijinal)",
       swatches: ["#0F172A", "#10B981"]
+    },
+    {
+      id: "10-japanese-washi",
+      num: "10",
+      key: null,
+      shortLabel: "10 Washi",
+      label: "Japon Washi & Hanko",
+      swatches: ["#F3EFE6", "#B8332A"]
+    },
+    {
+      id: "11-nasa-apollo-fido",
+      num: "11",
+      key: null,
+      shortLabel: "11 Apollo",
+      label: "1969 Apollo FIDO Konsolu",
+      swatches: ["#0A100D", "#D2F5E3"]
+    },
+    {
+      id: "12-tufte-sparkline",
+      num: "12",
+      key: null,
+      shortLabel: "12 Tufte",
+      label: "Edward Tufte Monografi",
+      swatches: ["#FCFBF8", "#9E1B1B"]
+    },
+    {
+      id: "13-bauhaus-atelier",
+      num: "13",
+      key: null,
+      shortLabel: "13 Bauhaus",
+      label: "1926 Dessau Bauhaus",
+      swatches: ["#EFECE4", "#C92A2A"]
+    },
+    {
+      id: "14-eink-carta",
+      num: "14",
+      key: null,
+      shortLabel: "14 E-Ink",
+      label: "E-Ink Carta 1300",
+      swatches: ["#ECEAE2", "#191918"]
+    },
+    {
+      id: "15-scada-isometric",
+      num: "15",
+      key: null,
+      shortLabel: "15 SCADA",
+      label: "Endüstriyel SCADA HMI",
+      swatches: ["#2B2E33", "#4DA3FF"]
+    },
+    {
+      id: "16-french-atelier-zine",
+      num: "16",
+      key: null,
+      shortLabel: "16 Atölye",
+      label: "Paris Mimarlık Atölyesi",
+      swatches: ["#111C18", "#9C8253"]
+    },
+    {
+      id: "17-amiga-workstation",
+      num: "17",
+      key: null,
+      shortLabel: "17 NeXTSTEP",
+      label: "1991 NeXTSTEP İş İstasyonu",
+      swatches: ["#AEAEAE", "#007F66"]
     }
   ];
 
@@ -214,6 +278,126 @@
       shadow: "none",
       mono: false,
       upper: false
+    },
+    "10-japanese-washi": {
+      bg: "#FAF8F3",
+      hover: "#EBE5D8",
+      menuBg: "#FAF8F3",
+      fg: "#1C1B19",
+      muted: "#6B665D",
+      border: "1px solid #C8C2B6",
+      menuBorder: "1px solid #1C1B19",
+      accent: "#B8332A",
+      activeBg: "#EFEAE0",
+      radius: "0px",
+      shadow: "none",
+      mono: false,
+      upper: false
+    },
+    "11-nasa-apollo-fido": {
+      bg: "#0A100D",
+      hover: "#14221B",
+      menuBg: "#0A100D",
+      fg: "#D2F5E3",
+      muted: "#6FA38A",
+      border: "1px solid #2B4A3B",
+      menuBorder: "1px solid #D2F5E3",
+      accent: "#E5B842",
+      activeBg: "#14241C",
+      radius: "0px",
+      shadow: "none",
+      mono: true,
+      upper: true
+    },
+    "12-tufte-sparkline": {
+      bg: "#FCFBF8",
+      hover: "#F1EFE8",
+      menuBg: "#FCFBF8",
+      fg: "#111111",
+      muted: "#555555",
+      border: "1px solid #CCCCCC",
+      menuBorder: "1px solid #111111",
+      accent: "#9E1B1B",
+      activeBg: "#F1EFE8",
+      radius: "0px",
+      shadow: "none",
+      mono: false,
+      upper: false
+    },
+    "13-bauhaus-atelier": {
+      bg: "#F7F5EE",
+      hover: "#E6E1D5",
+      menuBg: "#F7F5EE",
+      fg: "#121212",
+      muted: "#52504A",
+      border: "2px solid #121212",
+      menuBorder: "2px solid #121212",
+      accent: "#C92A2A",
+      activeBg: "#E6E1D5",
+      radius: "0px",
+      shadow: "none",
+      mono: false,
+      upper: true
+    },
+    "14-eink-carta": {
+      bg: "#ECEAE2",
+      hover: "#DFDCD2",
+      menuBg: "#ECEAE2",
+      fg: "#191918",
+      muted: "#5C5A55",
+      border: "1px solid #191918",
+      menuBorder: "2px solid #191918",
+      accent: "#191918",
+      activeBg: "#DFDCD2",
+      radius: "0px",
+      shadow: "none",
+      mono: true,
+      upper: true
+    },
+    "15-scada-isometric": {
+      bg: "#34383E",
+      hover: "#3F444C",
+      menuBg: "#2B2E33",
+      fg: "#E6E8EB",
+      muted: "#9BA1A8",
+      border: "1px solid #4A4F57",
+      menuBorder: "1px solid #5B616B",
+      accent: "#4DA3FF",
+      activeBg: "#222529",
+      radius: "2px",
+      shadow: "none",
+      mono: true,
+      upper: true
+    },
+    "16-french-atelier-zine": {
+      bg: "#16241F",
+      hover: "#1F312B",
+      menuBg: "#111C18",
+      fg: "#F4F0E8",
+      muted: "#A6B5AA",
+      border: "1px solid #9C8253",
+      menuBorder: "1px solid #9C8253",
+      accent: "#9C8253",
+      activeBg: "#1C2E28",
+      radius: "0px",
+      shadow: "none",
+      mono: false,
+      upper: false
+    },
+    "17-amiga-workstation": {
+      bg: "#CCCCCC",
+      hover: "#DCDCDC",
+      menuBg: "#CCCCCC",
+      fg: "#111111",
+      muted: "#444444",
+      border: "1px solid #555555",
+      menuBorder: "2px solid #222222",
+      accent: "#007F66",
+      activeBg: "#B6B6B6",
+      radius: "0px",
+      shadow: "inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #555555",
+      mono: true,
+      upper: false
     }
   };
 
@@ -340,7 +524,7 @@
       ".ag-ts-swatch{display:inline-flex;width:11px;height:11px;border:1px solid rgba(128,128,128,0.45);overflow:hidden;flex:0 0 auto;}",
       ".ag-ts-swatch i{flex:1 1 50%;height:100%;display:block;}",
       ".ag-ts-caret{width:9px;height:9px;flex:0 0 auto;opacity:0.8;}",
-      ".ag-ts-menu{position:fixed;z-index:2147483000;width:286px;padding:5px;display:none;flex-direction:column;gap:2px;font-size:12px;line-height:1.3;}",
+      ".ag-ts-menu{position:fixed;z-index:2147483000;width:296px;max-height:min(78vh,540px);overflow-y:auto;padding:5px;display:none;flex-direction:column;gap:2px;font-size:12px;line-height:1.3;}",
       ".ag-ts-menu.is-open{display:flex;}",
       ".ag-ts-head{display:flex;align-items:center;justify-content:space-between;padding:4px 7px 6px;font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;border-bottom:1px solid rgba(128,128,128,0.22);margin-bottom:2px;}",
       ".ag-ts-item{appearance:none;border:0;background:transparent;color:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 7px;text-align:left;cursor:pointer;font-family:inherit;font-size:12px;}",
@@ -448,7 +632,7 @@
     var head = document.createElement("div");
     head.className = "ag-ts-head";
     var hLeft = document.createElement("span");
-    hLeft.textContent = "Arayüz Görünümü (9 Tema)";
+    hLeft.textContent = "Arayüz Görünümü (" + THEMES.length + " Tema)";
     var hRight = document.createElement("span");
     hRight.textContent = "Alt+1..9";
     head.appendChild(hLeft);
@@ -488,7 +672,7 @@
 
       var kbd = document.createElement("span");
       kbd.className = "ag-ts-kbd";
-      kbd.textContent = t.id === currentId ? "AKTİF" : "Alt+" + t.key;
+      kbd.textContent = t.id === currentId ? "AKTİF" : (t.key ? "Alt+" + t.key : "");
 
       item.appendChild(left);
       item.appendChild(kbd);
@@ -514,27 +698,10 @@
       menu.appendChild(item);
     });
 
-    var foot = document.createElement("div");
-    foot.className = "ag-ts-foot";
-
-    var gal1 = document.createElement("a");
-    gal1.className = "ag-ts-link";
-    gal1.href = resolveGalleryUrl("drafts");
-    gal1.textContent = "Galeri (1–8)";
-
-    var gal2 = document.createElement("a");
-    gal2.className = "ag-ts-link";
-    gal2.href = resolveGalleryUrl("drafts-v2");
-    gal2.textContent = "2. Dalga (10–17)";
-
-    foot.appendChild(gal1);
-    foot.appendChild(gal2);
-    menu.appendChild(foot);
-
     // Mount in DOM preserving existing IDs
     var oldBack =
       document.getElementById("backToDrafts") ||
-      document.querySelector('header a[href="/drafts"], header a[href="./index.html"]');
+      document.querySelector('a[href="/drafts"], a[href="/drafts-v2"], header a[href="./index.html"], .top-bar a[href="./index.html"], .bezel-right a[href="./index.html"], .desk-right a[href="./index.html"]');
 
     if (oldBack && oldBack.parentNode) {
       oldBack.parentNode.insertBefore(host, oldBack);
@@ -564,13 +731,11 @@
         items[i].style.background = isCur ? cfg.activeBg : "transparent";
         items[i].style.borderLeft = isCur ? "2px solid " + cfg.accent : "2px solid transparent";
       }
-      gal1.style.borderRadius = cfg.radius;
-      gal2.style.borderRadius = cfg.radius;
     }
 
     function positionMenu() {
       var rect = btn.getBoundingClientRect();
-      var menuWidth = 286;
+      var menuWidth = 296;
       var left = rect.left;
       if (left + menuWidth > window.innerWidth - 8) {
         left = Math.max(8, window.innerWidth - menuWidth - 8);

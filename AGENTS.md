@@ -58,9 +58,9 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 - **Aktif Yap** tıklandığında zaman damgalı geçiş (`switches`) kaydedilir; her model turu oluştuğu andaki aktif hesaba yazılır.
 - **Plan-Normalize Öğrenen Kota Tahmin Motoru:** Kullanıcının ara ara girdiği kalan `%` gözlemlerindeki (`observations`) aynı hesap içi `Δ%` / `Δtoken` fark çiftleri ve tekil örnekler, gözlemin yapıldığı hesabın plan çarpanına bölünerek **ortak AI Pro (`1×`) temeline** normalize edilir. OLS / ağırlıklı regresyon ile token ağırlıkları ve **keşfedilen AI Pro (`1×`) %100 temel limiti** hesaplanır. Öğrenilen limitler uygulandığında her `custom` dışı hesabın limitleri `round(pro_base_limit * plan_multiplier)` ile kendi planına göre otomatik ölçeklenir; `custom` hesaplara dokunulmaz.
 
-### D. 9 Yerleşik Canlı Arayüz Teması ve Mimari Geçiş Motoru (`UI_THEMES`)
-Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbirinden farklı** 9 yerleşik üretim arayüzü içerir (varsayılan: `02-linear-graphite`):
-1. **`01-swiss-editorial` (`01 · İsviçre Editoryal (Kağıt)`, açık):** Arşiv kağıdı `#F6F4EF`, serif başlık, kartız yatay cetvelli KPI şeridi ve 20 bölmeli fiziksel kota cetvelleri.
+### D. 17 Yerleşik Canlı Arayüz Teması ve Mimari Geçiş Motoru (`UI_THEMES`)
+Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbirinden farklı** 17 yerleşik üretim arayüzü içerir (varsayılan: `02-linear-graphite`):
+1. **`01-swiss-editorial` (`01 · İsviçre Editoryal (Kağıt)`, açık):** Arşiv kağıdı `#F6F4EF`, serif başlık, kartsız yatay cetvelli KPI şeridi ve 20 bölmeli fiziksel kota cetvelleri.
 2. **`02-linear-graphite` (`02 · Grafit Mühendislik`, koyu — varsayılan):** Mat nötr grafit `#0D0D0E`, 40px üst komut çubuğu ve açılır/kapanır sol kota rayı + tam boy telemetri tablosu.
 3. **`03-bloomberg-terminal` (`03 · Borsa & Telemetri Terminali`, koyu):** `#050505` zemin, `0px` keskin köşeler, %100 tabular monospace, ASCII blok barlar ve sağa kenetli denetçi paneli.
 4. **`04-teenage-engineering` (`04 · Endüstriyel Donanım (TE)`, açık):** Eloksallı sıcak alüminyum `#E4E2DD` şasi, `MOD-01..04` donanım yuvaları, `#FF4F00` mekanik tuşlar ve 20 segmentli LCD barlar.
@@ -69,9 +69,16 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 7. **`07-macos-native` (`07 · Masaüstü Sistem Monitörü`, koyu/açık):** `100vh` kilitli 3 bölmeli masaüstü uygulaması (sol kaynak/hesap kenar çubuğu, orta süreç ağacı, alta kenetli 3 sütunlu tur denetçisi).
 8. **`08-solarized-cockpit` (`08 · Sıcak Obsidyen & Bakır`, koyu):** Volkanik taş `#161412` ve yanık bakır `#D97742` gece kokpiti, yatay akordeon hesap şeridi ve geniş defter tablosu.
 9. **`09-classic` (`09 · Klasik Koyu (Orijinal)`, koyu):** Orijinal koyu panel düzeni.
+10. **`10-japanese-washi` (`10 · Japon Washi & Hanko`, açık):** Kenevir Washi `#F3EFE6`, `64px` dikey sol sırt indeksi, yalnızca aktif hesapta kırmızı kare `[AKTİF]` Hanko mührü ve noktalı cetveller.
+11. **`11-nasa-apollo-fido` (`11 · 1969 Apollo FIDO Konsolu`, koyu):** Vektör CRT `#0A100D`, `+` nişangâhlı çift çerçeveler, canlı `MET` sayacı ve çift ölçekli SVG retikül kadranları.
+12. **`12-tufte-sparkline` (`12 · Edward Tufte Monografi`, açık):** Kitap kağıdı `#FCFBF8`, kutusuz metin içi sparkline'lar, sağ kenar notları (OLS regresyon) ve dikey çizgisiz `booktabs` tablo.
+13. **`13-bauhaus-atelier` (`13 · 1926 Dessau Bauhaus`, açık):** Müze alçısı `#EFECE4`, `3px` siyah taşıyıcı kirişler, `90°` dikey bölüm bantları ve geometrik SVG durum glifleri.
+14. **`14-eink-carta` (`14 · E-Ink Carta 1300`, monokrom):** Sıfır renk tonu (`#ECEAE2`..`#191918`), sıfır CSS animasyonu ve 1-bit dama/halftone piksel dither göstergeler.
+15. **`15-scada-isometric` (`15 · Endüstriyel SCADA HMI`, koyu):** ISA-101 gri `#2B2E33`, üstte tıklanabilir kesici şalterli canlı SVG enerji barası mimik diyagramı ve kenetli kontrol yüzleri.
+16. **`16-french-atelier-zine` (`16 · Paris Mimarlık Atölyesi`, çift ton):** Koyu çam `#111C18` konservatuvar + eczacı `LOT` büretleri ve keten krem `#F4F0E8` pirinç çizgili sicil tablosu.
+17. **`17-amiga-workstation` (`17 · 1991 NeXTSTEP İş İstasyonu`, platin):** `2px` X11 stipple masaüstü, yontulmuş `1px` 3B bevel döşeli pencereler ve fosfor-yeşil gömülü LED göstergeler.
 
-- **Bukalemun Tema Seçici (`themes/theme-switcher.js`):** 9 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾`), **`Alt+1`..`Alt+9`** klavye kısayollarıyla anında geçiş yapar, seçimi `POST /api/ui/theme` + `Cookie: ag_theme` + `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
-- **Karşılaştırma Galerisi (`/drafts`):** Tekli tam ekran önizleme, **2'li yan yana canlı karşılaştırma (`Yan Yana (2'li)`)**, 8'li mimari katalog ve `[H]` ile gizlenebilir üst çubuk sunar.
+- **Bukalemun Tema Seçici (`themes/theme-switcher.js`):** 17 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾`), tek açılır listeden tüm `01`..`17` temalarına geçiş sağlar (`Alt+1`..`Alt+9` hızlı kısayollarıyla), seçimi `POST /api/ui/theme` + `Cookie: ag_theme` + `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
 
 ---
 
@@ -79,9 +86,9 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 
 | Dosya / Klasör | Görev |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 9-tema yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
-| `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 9 tema arası geçiş sağlar) |
-| `themes/` | 9 yerleşik üretim teması (`01-swiss-editorial.html` .. `09-classic.html`) ve paylaşımlı sıfır-bağımlılık bukalemun seçici (`themes/theme-switcher.js`) |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 17-tema yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
+| `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 17 tema arası geçiş sağlar) |
+| `themes/` | 17 yerleşik üretim teması (`01-swiss-editorial.html` .. `17-amiga-workstation.html`) ve paylaşımlı sıfır-bağımlılık bukalemun seçici (`themes/theme-switcher.js`) |
 | `drafts/` | Yan yana canlı tasarım karşılaştırma galerisi (`drafts/index.html` ve referans şablonlar) |
 | `docs/screenshots/` | İzole/anonimleştirilmiş örnek verilerle üretilmiş `1440×900` tema ve galeri ekran görüntüleri |
 | `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` tercihi, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
@@ -96,10 +103,10 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 ## 4. Yerel API Uç Noktaları ve CLI Seçenekleri (`http://127.0.0.1:8765`)
 
 ### HTTP / SSE Uç Noktaları
-- `GET /` (veya `GET /?theme=<01..09|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
+- `GET /` (veya `GET /?theme=<01..17|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
 - `GET /themes/<id>.html` ve `GET /themes/theme-switcher.js` — Tema dosyalarını ve bukalemun tema seçici betiğini güvenli `pathlib` doğrulamasıyla sunar
 - `GET /drafts` — Tekli / 2'li yan yana canlı arayüz karşılaştırma galerisi (`drafts/index.html`)
-- `GET /api/ui/themes` — Mevcut aktif `uiTheme` kimliğini ve 9 yerleşik temanın meta verisini döndürür
+- `GET /api/ui/themes` — Mevcut aktif `uiTheme` kimliğini ve 17 yerleşik temanın meta verisini döndürür
 - `POST /api/ui/theme` — Aktif arayüz temasını değiştirir (`{"theme": "01-swiss-editorial"}`), `accounts.json` içine diğer alanlara dokunmadan kaydeder ve `Set-Cookie: ag_theme=<id>` ayarlar
 - `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası ve Pro (`1×`) temelli öğrenme motoru sonuçları
 - `GET /api/events?limit=60&range=7d` — Gerçek zamanlı SSE akışı (yalnızca fark imzası değiştiğinde veri gönderir)

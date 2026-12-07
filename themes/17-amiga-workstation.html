@@ -1,0 +1,2794 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity — NeXTSTEP / Motif Mühendislik İş İstasyonu</title>
+  <style>
+    :root {
+      /* 1991 NeXTSTEP 3.0 & SunOS Motif Precision Bevel Palette */
+      --pewter-dark: #AEAEAE;
+      --platinum: #CCCCCC;
+      --platinum-light: #DFDFDF;
+      --well-bg: #F2F2F2;
+      --well-alt: #E5E5E5;
+      --well-child: #DCDCDC;
+      --well-input: #FFFFFF;
+
+      --titlebar-active: #222222;
+      --titlebar-inactive: #3B3B3B;
+      --titlebar-text: #FFFFFF;
+
+      --hi: #FFFFFF;
+      --sh: #555555;
+      --frame-black: #000000;
+
+      --ink: #111111;
+      --ink-sec: #3A3A3A;
+      --ink-muted: #585858;
+
+      /* Recessed Black Digital Multi-Segment LED & Oscilloscope Gauges */
+      --crt-black: #0A0F0D;
+      --crt-grid: #152B25;
+      --phosphor-dim: #004739;
+      --phosphor: #007F66;
+      --phosphor-bright: #2CE6B8;
+      --led-amber: #D99B1E;
+      --led-red: #D13426;
+
+      --font-ui: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+      --font-mono: ui-monospace, "Cascadia Mono", "Lucida Console", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      line-height: 1.32;
+      color: var(--ink);
+      /* Classic 1991 X11 / NeXTSTEP 2px root stipple */
+      background-color: #828282;
+      background-image: repeating-conic-gradient(#7C7C7C 0% 25%, #8E8E8E 0% 50%);
+      background-size: 2px 2px;
+      -webkit-font-smoothing: none;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Authentic 1px Chiseled 3D Motif / NeXT Bevel Primitives */
+    .bevel-raised {
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+    }
+
+    .bevel-recessed {
+      background: var(--well-bg);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+    }
+
+    /* Authentic Chiseled Scrollbars */
+    ::-webkit-scrollbar {
+      width: 15px;
+      height: 15px;
+      background: var(--pewter-dark);
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--pewter-dark);
+      border-left: 1px solid var(--sh);
+      border-top: 1px solid var(--sh);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--frame-black);
+      border-bottom: 1px solid var(--frame-black);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--platinum-light);
+    }
+
+    /* Push-Buttons & Depressed Latches */
+    .nx-btn {
+      height: 22px;
+      padding: 0 8px;
+      background: var(--platinum);
+      color: var(--ink);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+      outline: 1px solid var(--frame-black);
+      outline-offset: -1px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      text-decoration: none;
+      user-select: none;
+    }
+    .nx-btn:hover {
+      background: var(--platinum-light);
+    }
+    .nx-btn:active,
+    .nx-btn.latched {
+      background: var(--pewter-dark);
+      border-top: 1px solid var(--frame-black);
+      border-left: 1px solid var(--frame-black);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+    }
+    .nx-btn.latched-dark {
+      background: var(--titlebar-active);
+      color: var(--hi);
+      border-top: 1px solid var(--frame-black);
+      border-left: 1px solid var(--frame-black);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+    }
+    .nx-btn.danger {
+      color: #8A1109;
+    }
+    .nx-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .nx-input, .nx-select {
+      height: 22px;
+      padding: 0 6px;
+      background: var(--well-input);
+      color: var(--ink);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      outline: none;
+    }
+    .nx-select {
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* =======================================================================
+       DESKTOP SHELL & TOP WORKSTATION MENU BAR
+       ======================================================================= */
+    .workstation-screen {
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .wm-menubar {
+      height: 30px;
+      flex-shrink: 0;
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-bottom: 1px solid var(--frame-black);
+      box-shadow: inset 0 -1px 0 var(--sh);
+      padding: 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+
+    .wm-left, .wm-center, .wm-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .host-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      background: var(--crt-black);
+      color: var(--phosphor-bright);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      height: 22px;
+      white-space: nowrap;
+    }
+
+    .led-lamp {
+      width: 7px;
+      height: 7px;
+      background: var(--phosphor-dim);
+      border: 1px solid #000000;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .led-lamp.ok { background: var(--phosphor-bright); }
+    .led-lamp.warn { background: var(--led-amber); }
+    .led-lamp.err { background: var(--led-red); }
+
+    .wm-title {
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* =======================================================================
+       TILED MULTI-WINDOW WORKSTATION DESKTOP
+       ======================================================================= */
+    .wm-desktop {
+      flex: 1;
+      min-height: 0;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow: hidden;
+    }
+
+    /* Generic NeXTSTEP Window Chrome */
+    .nx-window {
+      border: 1px solid var(--frame-black);
+      background: var(--pewter-dark);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .nx-win-inner {
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+      background: var(--platinum);
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .nx-titlebar {
+      height: 22px;
+      flex-shrink: 0;
+      background: var(--titlebar-active);
+      color: var(--titlebar-text);
+      border-bottom: 1px solid var(--frame-black);
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      user-select: none;
+    }
+
+    .nx-tb-btn {
+      width: 14px;
+      height: 14px;
+      background: var(--platinum);
+      color: var(--ink);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 12px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .nx-tb-btn:active {
+      background: var(--pewter-dark);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+    }
+
+    .nx-tb-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+      flex: 1;
+    }
+
+    .nx-tb-meta {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #CCCCCC;
+      white-space: nowrap;
+    }
+
+    /* Classic NeXT 5px Bottom Resize Bar with Corner Notches */
+    .nx-resizebar {
+      height: 5px;
+      flex-shrink: 0;
+      background: var(--pewter-dark);
+      border-top: 1px solid var(--sh);
+      display: flex;
+      justify-content: space-between;
+    }
+    .nx-resizebar::before,
+    .nx-resizebar::after {
+      content: "";
+      width: 18px;
+      height: 100%;
+      border-right: 1px solid var(--sh);
+      border-left: 1px solid var(--hi);
+    }
+
+    /* =======================================================================
+       WINDOW 1: [ Telemetri Özeti ] — Recessed Black Multi-Segment Gauges
+       ======================================================================= */
+    .win-summary {
+      flex-shrink: 0;
+    }
+    .win-summary.shaded .summary-body,
+    .win-summary.shaded .nx-resizebar {
+      display: none;
+    }
+
+    .summary-body {
+      padding: 5px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      background: var(--platinum);
+    }
+
+    .led-gauge-box {
+      background: var(--crt-black);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .lg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .lg-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #88B8AD;
+      text-transform: uppercase;
+    }
+    .lg-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--phosphor-bright);
+    }
+
+    /* Multi-segment discrete phosphor bar */
+    .seg-meter {
+      display: grid;
+      grid-template-columns: repeat(20, 1fr);
+      gap: 2px;
+      height: 7px;
+      padding: 1px;
+      background: #050807;
+      border: 1px solid #18302A;
+    }
+    .seg-cell {
+      background: #10241F;
+    }
+    .seg-cell.on { background: var(--phosphor); }
+    .seg-cell.on-hi { background: var(--phosphor-bright); }
+    .seg-cell.warn { background: var(--led-amber); }
+    .seg-cell.crit { background: var(--led-red); }
+
+    .lg-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #7DA89E;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* =======================================================================
+       LOWER TILED WORKSPACE: WINDOW 2 (LEFT) + WINDOWS 3 & 4 (RIGHT)
+       ======================================================================= */
+    .wm-tiled-main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 316px minmax(0, 1fr);
+      gap: 5px;
+      overflow: hidden;
+    }
+    .wm-tiled-main.hide-accounts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .wm-tiled-main.hide-accounts .win-accounts {
+      display: none;
+    }
+
+    .wm-right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* =======================================================================
+       WINDOW 2: [ Hesap Kota Yöneticisi ]
+       ======================================================================= */
+    .acc-toolbar {
+      padding: 4px 5px;
+      border-bottom: 1px solid var(--sh);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      background: var(--platinum);
+      flex-shrink: 0;
+    }
+
+    .add-acc-panel {
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px;
+      background: var(--pewter-dark);
+      border-bottom: 1px solid var(--sh);
+      flex-shrink: 0;
+    }
+    .add-acc-panel.open {
+      display: flex;
+    }
+
+    .acc-scroll-well {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      margin: 4px 5px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .nx-acc-card {
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+      outline: 1px solid var(--frame-black);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .nx-acc-card.active {
+      background: var(--platinum-light);
+      box-shadow: inset 3px 0 0 var(--phosphor);
+      padding-left: 9px;
+    }
+
+    .nx-acc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .nx-acc-title {
+      font-weight: 700;
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .nx-acc-title:hover {
+      text-decoration: underline;
+    }
+
+    .nx-mini-btn {
+      height: 18px;
+      padding: 0 5px;
+      font-size: 10px;
+    }
+
+    .nx-acc-mid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .nx-led-well {
+      background: var(--crt-black);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      padding: 4px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nx-led-row {
+      display: grid;
+      grid-template-columns: 22px 1fr 38px;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--phosphor-bright);
+    }
+
+    .nx-acc-foot {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--ink-sec);
+    }
+
+    .nx-subbox {
+      background: var(--well-bg);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 10.5px;
+    }
+
+    /* Calibration Sub-Frame inside Window 2 */
+    .cal-frame {
+      flex-shrink: 0;
+      border-top: 1px solid var(--frame-black);
+      box-shadow: inset 0 1px 0 var(--hi);
+      padding: 6px;
+      background: var(--platinum);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 4px;
+    }
+    .cal-resets {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .ols-readout {
+      background: var(--crt-black);
+      color: var(--phosphor-bright);
+      padding: 3px 6px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      line-height: 1.3;
+    }
+    .obs-well {
+      display: none;
+      max-height: 96px;
+      overflow-y: auto;
+      padding: 3px;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .obs-well.open {
+      display: flex;
+    }
+    .obs-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 4px;
+      background: var(--well-input);
+      border-bottom: 1px solid var(--pewter-dark);
+      font-size: 10px;
+    }
+
+    /* =======================================================================
+       WINDOW 3: [ Süreç & Sohbet Listesi ] — Zero Horizontal Overflow
+       ======================================================================= */
+    .win-procs {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .proc-filterbar {
+      padding: 4px 6px;
+      border-bottom: 1px solid var(--sh);
+      background: var(--platinum);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .proc-well {
+      flex: 1;
+      min-height: 0;
+      margin: 4px 5px;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    table.motif-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+
+    col.mc-state { width: 112px; }
+    col.mc-title { width: 27%; }
+    col.mc-tree  { width: 122px; }
+    col.mc-model { width: 16%; }
+    col.mc-ctx   { width: 124px; }
+    col.mc-tok   { width: 164px; }
+    col.mc-cache { width: 62px; }
+    col.mc-spark { width: 76px; }
+
+    table.motif-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      height: 23px;
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--frame-black);
+      padding: 0 7px;
+      text-align: left;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+    }
+    table.motif-table thead th.num,
+    table.motif-table tbody td.num {
+      text-align: right;
+    }
+
+    table.motif-table tbody tr {
+      height: 36px;
+      background: var(--well-bg);
+      border-bottom: 1px solid #C6C6C6;
+      cursor: pointer;
+    }
+    table.motif-table tbody tr:nth-child(even) {
+      background: var(--well-alt);
+    }
+    table.motif-table tbody tr.child-proc {
+      background: var(--well-child);
+      height: 32px;
+    }
+    table.motif-table tbody tr:hover {
+      background: #D2DFDC;
+    }
+    table.motif-table tbody tr.selected {
+      background: var(--titlebar-active);
+      color: #FFFFFF;
+    }
+    table.motif-table tbody tr.selected .sub-txt {
+      color: #CCCCCC;
+    }
+    table.motif-table tbody tr.selected .motif-tag {
+      background: #383838;
+      color: #FFFFFF;
+      border-color: #888888;
+    }
+
+    table.motif-table tbody td {
+      padding: 3px 7px;
+      vertical-align: middle;
+      border-right: 1px solid #CCCCCC;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    table.motif-table tbody td:last-child { border-right: none; }
+
+    .proc-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .sub-txt {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--ink-muted);
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tree-expander {
+      width: 15px;
+      height: 15px;
+      background: var(--platinum);
+      color: var(--ink);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+      outline: 1px solid var(--frame-black);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 12px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .proc-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .proc-name {
+      font-weight: 700;
+      font-size: 11.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .motif-tag {
+      display: inline-block;
+      padding: 1px 4px;
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-left: 1px solid var(--hi);
+      border-right: 1px solid var(--sh);
+      border-bottom: 1px solid var(--sh);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-right: 3px;
+    }
+    .motif-tag.swarm {
+      background: #0A0F0D;
+      color: var(--phosphor-bright);
+      border-color: var(--sh);
+    }
+    .motif-tag.ana {
+      background: #222222;
+      color: #FFFFFF;
+    }
+
+    /* Recessed Black Bar inside Process Cells */
+    .cell-ctx-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      margin-bottom: 2px;
+    }
+    .cell-meter {
+      height: 6px;
+      background: var(--crt-black);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      overflow: hidden;
+    }
+    .cell-meter-fill {
+      height: 100%;
+      background: var(--phosphor-bright);
+    }
+    .cell-meter-fill.warn { background: var(--led-amber); }
+    .cell-meter-fill.crit { background: var(--led-red); }
+
+    /* =======================================================================
+       WINDOW 4: [ Tur Denetçisi ] — Toggleable Workstation Inspector Window
+       ======================================================================= */
+    .win-inspector {
+      height: 238px;
+      flex-shrink: 0;
+    }
+    .win-inspector.shaded {
+      height: auto;
+    }
+    .win-inspector.shaded .insp-bays,
+    .win-inspector.shaded .nx-resizebar {
+      display: none;
+    }
+    .win-inspector.closed {
+      display: none;
+    }
+
+    .insp-bays {
+      flex: 1;
+      min-height: 0;
+      padding: 5px;
+      display: grid;
+      grid-template-columns: 296px 268px minmax(0, 1fr);
+      gap: 5px;
+      overflow: hidden;
+    }
+
+    .insp-bay {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .bay-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      color: var(--ink);
+    }
+
+    .reg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .reg-box {
+      background: var(--crt-black);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      padding: 4px 6px;
+    }
+    .reg-box .rk {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: #7DA89E;
+      text-transform: uppercase;
+    }
+    .reg-box .rv {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--phosphor-bright);
+    }
+
+    .mem-map-box {
+      background: var(--well-bg);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      padding: 6px 7px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+    }
+    .mem-bar {
+      height: 10px;
+      background: var(--crt-black);
+      border-top: 1px solid var(--sh);
+      border-left: 1px solid var(--sh);
+      border-right: 1px solid var(--hi);
+      border-bottom: 1px solid var(--hi);
+      display: flex;
+      overflow: hidden;
+    }
+    .mem-instr {
+      height: 100%;
+      background: #3E8E7E;
+      border-right: 1px solid #000000;
+    }
+    .mem-conv {
+      height: 100%;
+      background: var(--phosphor-bright);
+    }
+    .mem-conv.warn { background: var(--led-amber); }
+    .mem-conv.crit { background: var(--led-red); }
+
+    .turn-well {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .turn-motif-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+    .turn-motif-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--platinum);
+      border-top: 1px solid var(--hi);
+      border-bottom: 1px solid var(--frame-black);
+      border-right: 1px solid var(--sh);
+      padding: 3px 6px;
+      text-align: right;
+      font-weight: 700;
+    }
+    .turn-motif-table thead th:nth-child(1),
+    .turn-motif-table thead th:nth-child(2),
+    .turn-motif-table thead th:nth-child(7),
+    .turn-motif-table tbody td:nth-child(1),
+    .turn-motif-table tbody td:nth-child(2),
+    .turn-motif-table tbody td:nth-child(7) {
+      text-align: left;
+    }
+    .turn-motif-table tbody td {
+      padding: 3px 6px;
+      border-bottom: 1px solid #CCCCCC;
+      border-right: 1px solid #DADADA;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .empty-well {
+      padding: 28px 14px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    @media (max-width: 1080px) {
+      .summary-body {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .wm-tiled-main {
+        grid-template-columns: 270px minmax(0, 1fr);
+      }
+      .insp-bays {
+        grid-template-columns: 260px minmax(0, 1fr);
+      }
+      .insp-bay:nth-child(2) {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workstation-screen">
+    <!-- ===================================================================
+         TOP NeXTSTEP / MOTIF WORKSPACE MANAGER BAR
+         =================================================================== -->
+    <header class="wm-menubar">
+      <div class="wm-left">
+        <a id="galleryBackLink" href="./index.html" class="nx-btn" title="2. Dalga Taslak Galerisine Dön">← 2. Dalga Galeri</a>
+        <span class="wm-title">NeXT // Antigravity İş İstasyonu 3.0</span>
+        <div class="host-badge">
+          <span id="connLed" class="led-lamp ok"></span>
+          <span id="modeReadout">BAĞLANIYOR</span>
+          <span>|</span>
+          <span id="clockReadout">--:--:--</span>
+        </div>
+      </div>
+
+      <div class="wm-center">
+        <button id="winBtnSummary" class="nx-btn latched" type="button" title="Telemetri Özeti penceresini göster/küçült">[1] Özet</button>
+        <button id="winBtnAccounts" class="nx-btn latched" type="button" title="Hesap Kota Yöneticisi penceresini göster/gizle">[2] Kotalar</button>
+        <button id="winBtnInspector" class="nx-btn latched" type="button" title="Tur Denetçisi penceresini aç/kapat">[3] Tur Denetçisi</button>
+      </div>
+
+      <div class="wm-right">
+        <div style="display:inline-flex;gap:2px" role="group" aria-label="Zaman Aralığı">
+          <button class="nx-btn range-latch" data-range="24h" type="button">24S</button>
+          <button class="nx-btn range-latch latched-dark" data-range="7d" type="button">7G</button>
+          <button class="nx-btn range-latch" data-range="all" type="button">TÜMÜ</button>
+        </div>
+        <button id="pauseBtn" class="nx-btn" type="button">Duraklat</button>
+        <button id="refreshBtn" class="nx-btn" type="button">Yenile</button>
+      </div>
+    </header>
+
+    <!-- ===================================================================
+         TILED MULTI-WINDOW WORKSTATION DESKTOP
+         =================================================================== -->
+    <div class="wm-desktop">
+
+      <!-- WINDOW 1: [ Telemetri Özeti ] -->
+      <section id="winSummary" class="nx-window win-summary">
+        <div class="nx-win-inner">
+          <div class="nx-titlebar">
+            <button id="shadeSummaryBtn" class="nx-tb-btn" type="button" title="Pencereyi daralt/genişlet">-</button>
+            <div class="nx-tb-label">[ Telemetri Özeti ]</div>
+            <span id="summaryWinMeta" class="nx-tb-meta">YEREL SİSTEM TELEMETRİSİ</span>
+          </div>
+
+          <div class="summary-body">
+            <div class="led-gauge-box">
+              <div class="lg-top">
+                <span class="lg-label">Aktif Süreçler</span>
+                <span id="kpiRunning" class="lg-val">0</span>
+              </div>
+              <div id="meterRunning" class="seg-meter"></div>
+              <div id="kpiRunningSub" class="lg-sub">0 izlenen · 0 boşta</div>
+            </div>
+
+            <div class="led-gauge-box">
+              <div class="lg-top">
+                <span class="lg-label">Anlık Bağlam</span>
+                <span id="kpiActiveCtx" class="lg-val">0</span>
+              </div>
+              <div id="meterCtx" class="seg-meter"></div>
+              <div id="kpiActiveCtxSub" class="lg-sub">Aktif toplam: 0 token</div>
+            </div>
+
+            <div class="led-gauge-box">
+              <div class="lg-top">
+                <span id="kpiRangeLbl" class="lg-label">7G Kümülatif</span>
+                <span id="kpiAllTotal" class="lg-val">0</span>
+              </div>
+              <div id="meterTotal" class="seg-meter"></div>
+              <div id="kpiTotalSub" class="lg-sub">G:0 · Ö:0 · Ç:0</div>
+            </div>
+
+            <div class="led-gauge-box">
+              <div class="lg-top">
+                <span class="lg-label">Önbellek Verimi</span>
+                <span id="kpiCacheHit" class="lg-val">0%</span>
+              </div>
+              <div id="meterCache" class="seg-meter"></div>
+              <div id="kpiCacheSub" class="lg-sub">OLS Pro 1× bazı hesaplanıyor…</div>
+            </div>
+          </div>
+
+          <div class="nx-resizebar"></div>
+        </div>
+      </section>
+
+      <!-- LOWER TILED DESKTOP: WINDOW 2 + RIGHT STACK (WINDOW 3 & WINDOW 4) -->
+      <div id="tiledMain" class="wm-tiled-main">
+
+        <!-- WINDOW 2: [ Hesap Kota Yöneticisi ] -->
+        <aside id="winAccounts" class="nx-window win-accounts">
+          <div class="nx-win-inner">
+            <div class="nx-titlebar">
+              <button id="hideAccountsBtn" class="nx-tb-btn" type="button" title="Pencereyi gizle">x</button>
+              <div class="nx-tb-label">[ Hesap Kota Yöneticisi ]</div>
+              <span id="accWinCount" class="nx-tb-meta">0/16</span>
+            </div>
+
+            <div class="acc-toolbar">
+              <button id="toggleAddAccBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button">+ Hesap Ekle</button>
+              <button id="applyLearnedBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button" title="Keşfedilen AI Pro (1×) baz limitlerini uygula">Öğrenileni Uygula</button>
+            </div>
+
+            <div id="addAccBox" class="add-acc-panel">
+              <input id="newAccName" class="nx-input" type="text" maxlength="40" placeholder="Hesap profil adı…" />
+              <select id="newAccPlan" class="nx-select"></select>
+              <div style="display:flex;gap:4px">
+                <button id="confirmAddAccBtn" class="nx-btn" style="flex:1;height:20px" type="button">Oluştur</button>
+                <button id="cancelAddAccBtn" class="nx-btn" style="flex:1;height:20px" type="button">İptal</button>
+              </div>
+            </div>
+
+            <div id="accountsWell" class="acc-scroll-well bevel-recessed"></div>
+
+            <!-- Calibration & OLS Sub-Panel -->
+            <div class="cal-frame">
+              <div class="cal-head">
+                <span>Kalibrasyon &amp; OLS Gözlemi</span>
+                <button id="obsToggleBtn" class="nx-btn nx-mini-btn" type="button">Kayıtlar (0)</button>
+              </div>
+              <select id="syncAccSelect" class="nx-select" style="width:100%" aria-label="Kalibre edilecek hesap"></select>
+              <div class="cal-grid">
+                <input id="syncPct5h" class="nx-input" style="width:100%" type="number" min="0" max="100" step="0.5" placeholder="5s %" aria-label="5 saatlik kalan yüzde" />
+                <input id="syncPct7d" class="nx-input" style="width:100%" type="number" min="0" max="100" step="0.5" placeholder="7g %" aria-label="7 günlük kalan yüzde" />
+                <button id="syncQuotaBtn" class="nx-btn" type="button">Kaydet</button>
+              </div>
+              <div class="cal-resets">
+                <button id="reset5hBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button">5s Sıfırla (%100)</button>
+                <button id="reset7dBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button">7g Sıfırla (%100)</button>
+              </div>
+              <div id="olsReadoutText" class="ols-readout">Pro 1× baz bekleniyor…</div>
+              <div id="obsListWell" class="obs-well bevel-recessed"></div>
+            </div>
+
+            <div class="nx-resizebar"></div>
+          </div>
+        </aside>
+
+        <!-- RIGHT WORKSTATION COLUMN: WINDOW 3 & WINDOW 4 -->
+        <div class="wm-right-stack">
+
+          <!-- WINDOW 3: [ Süreç & Sohbet Listesi ] -->
+          <main class="nx-window win-procs">
+            <div class="nx-win-inner">
+              <div class="nx-titlebar">
+                <span class="nx-tb-meta" style="padding-left:3px">PID/UUID</span>
+                <div class="nx-tb-label">[ Süreç &amp; Sohbet Listesi ]</div>
+                <span id="procWinCount" class="nx-tb-meta">0 SÜREÇ</span>
+              </div>
+
+              <div class="proc-filterbar">
+                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                  <button class="nx-btn filter-latch latched-dark" data-filter="all" type="button">Tümü (<span id="cntAll">0</span>)</button>
+                  <button class="nx-btn filter-latch" data-filter="running" type="button">Çalışan (<span id="cntRun">0</span>)</button>
+                  <button class="nx-btn filter-latch" data-filter="highctx" type="button">&gt;100K Bağlam (<span id="cntHigh">0</span>)</button>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:5px">
+                  <input id="searchInput" class="nx-input" style="width:195px" type="search" placeholder="Süreç, UUID, model, araç…" aria-label="Süreç ara" />
+                  <select id="ctxLimitSelect" class="nx-select" title="Bağlam referans tavanı" aria-label="Bağlam tavanı">
+                    <option value="auto" selected>Tavan: Oto</option>
+                    <option value="200000">Tavan: 200K</option>
+                    <option value="512000">Tavan: 512K</option>
+                    <option value="1000000">Tavan: 1M</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="proc-well bevel-recessed">
+                <table class="motif-table">
+                  <colgroup>
+                    <col class="mc-state" />
+                    <col class="mc-title" />
+                    <col class="mc-tree" />
+                    <col class="mc-model" />
+                    <col class="mc-ctx" />
+                    <col class="mc-tok" />
+                    <col class="mc-cache" />
+                    <col class="mc-spark" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Durum</th>
+                      <th>Süreç / Sohbet Başlığı</th>
+                      <th>Alt Ajanlar</th>
+                      <th>Model &amp; Son Araç</th>
+                      <th>Anlık Bağlam</th>
+                      <th>Kümülatif Token</th>
+                      <th class="num">Önb.</th>
+                      <th>Eğilim</th>
+                    </tr>
+                  </thead>
+                  <tbody id="convBody">
+                    <tr><td colspan="8" class="empty-well">Süreç tablosu yükleniyor…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="nx-resizebar"></div>
+            </div>
+          </main>
+
+          <!-- WINDOW 4: [ Tur Denetçisi ] -->
+          <section id="winInspector" class="nx-window win-inspector">
+            <div class="nx-win-inner">
+              <div class="nx-titlebar">
+                <button id="shadeInspectorBtn" class="nx-tb-btn" type="button" title="Tur Denetçisini daralt/genişlet">-</button>
+                <div id="inspWinTitle" class="nx-tb-label">[ Tur Denetçisi ] — İncelemek için bir süreç seçin</div>
+                <button id="closeInspectorBtn" class="nx-tb-btn" type="button" title="Tur Denetçisi penceresini kapat">x</button>
+              </div>
+
+              <div class="insp-bays">
+                <!-- Bay 1: Telemetry Registers & Memory Map -->
+                <div class="insp-bay">
+                  <div class="bay-label">
+                    <span>Bireysel Yazmaçlar</span>
+                    <span id="inspModelTag" class="mono"></span>
+                  </div>
+                  <div id="inspRegs" class="reg-grid">
+                    <div class="reg-box"><div class="rk">Bağlam</div><div class="rv">—</div></div>
+                    <div class="reg-box"><div class="rk">Toplam</div><div class="rv">—</div></div>
+                    <div class="reg-box"><div class="rk">Önbellek</div><div class="rv">—</div></div>
+                    <div class="reg-box"><div class="rk">Girdi</div><div class="rv">—</div></div>
+                    <div class="reg-box"><div class="rk">Okunan</div><div class="rv">—</div></div>
+                    <div class="reg-box"><div class="rk">Çıktı</div><div class="rv">—</div></div>
+                  </div>
+                  <div class="mem-map-box">
+                    <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700">
+                      <span>BAĞLAM BELLEK HARİTASI</span>
+                      <span id="inspCtxCap" class="mono">—</span>
+                    </div>
+                    <div class="mem-bar">
+                      <div id="segInstr" class="mem-instr" style="width:0%"></div>
+                      <div id="segConv" class="mem-conv" style="width:0%"></div>
+                    </div>
+                    <div id="inspCtxLegend" class="mono" style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--ink-sec)">
+                      <span>Talimat: —</span>
+                      <span>Sohbet: —</span>
+                      <span>Boş: —</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Bay 2: Recessed Black Phosphor Oscilloscope -->
+                <div class="insp-bay">
+                  <div class="bay-label">
+                    <span>Osiloskop: Bağlam Büyümesi</span>
+                    <span id="inspChartRange" class="mono"></span>
+                  </div>
+                  <div id="inspChart" style="flex:1;min-height:0;display:flex">
+                    <div class="led-gauge-box" style="flex:1;justify-content:center;align-items:center">
+                      <span class="mono" style="color:#7DA89E;font-size:11px">SÜREÇ SEÇİLMEDİ</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Bay 3: Turn-by-Turn Recessed Log -->
+                <div class="insp-bay">
+                  <div class="bay-label">
+                    <span>Tur Bazlı Telemetri Dökümü</span>
+                    <span id="inspUuidTag" class="mono" style="color:var(--ink-muted)"></span>
+                  </div>
+                  <div class="turn-well bevel-recessed">
+                    <table class="turn-motif-table mono">
+                      <thead>
+                        <tr>
+                          <th>Tur</th>
+                          <th>Saat</th>
+                          <th>Girdi</th>
+                          <th>Önbellek</th>
+                          <th>Çıktı</th>
+                          <th>Bağlam</th>
+                          <th>Araç Çağrıları</th>
+                        </tr>
+                      </thead>
+                      <tbody id="inspHistory">
+                        <tr><td colspan="7" class="empty-well">Tur dökümü için tablodan bir satıra tıklayın.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="nx-resizebar"></div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULT_PLANS = [
+        { id: "pro", label: "AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0 },
+        { id: "ultra-5x", label: "AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0 },
+        { id: "ultra-20x", label: "AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0 },
+        { id: "custom", label: "Özel Limit", shortLabel: "Özel", multiplier: null }
+      ];
+
+      function buildDemoSnapshot() {
+        const nowSec = Math.floor(Date.now() / 1000);
+        return {
+          demo: true,
+          mode: "disk",
+          range: "7d",
+          serverTime: new Date().toISOString(),
+          plans: DEFAULT_PLANS,
+          summary: {
+            runningCount: 2,
+            idleCount: 3,
+            totalTracked: 5,
+            totalChildren: 4,
+            activeTotals: { contextTokens: 458600, totalTokens: 7040200 },
+            allTotals: {
+              totalTokens: 31240000,
+              inputTokens: 3410000,
+              cacheReadTokens: 26210000,
+              outputTokens: 1620000,
+              cacheHitPct: 88
+            }
+          },
+          windowUsage: {
+            activeAccountId: "acc-1",
+            plans: DEFAULT_PLANS,
+            accounts: [
+              {
+                id: "acc-1",
+                name: "NeXT_Ana_Muhendis",
+                isActive: true,
+                plan: "ultra-5x",
+                planLabel: "AI Ultra (5×)",
+                planShortLabel: "Ultra 5×",
+                planMultiplier: 5.0,
+                limit5h: 75000000,
+                limit7d: 550000000,
+                last5h: { remainPct: 76.5, effectiveUsed: 17625000, limit: 75000000, nextRollOffEpoch: nowSec + 7800 },
+                last7d: { remainPct: 84.8, effectiveUsed: 83600000, limit: 550000000, turns: 208 }
+              },
+              {
+                id: "acc-2",
+                name: "SunOS_Yedek_Pro",
+                isActive: false,
+                plan: "pro",
+                planLabel: "AI Pro (1×)",
+                planShortLabel: "Pro 1×",
+                planMultiplier: 1.0,
+                limit5h: 15000000,
+                limit7d: 110000000,
+                last5h: { remainPct: 28.5, effectiveUsed: 10725000, limit: 15000000, nextRollOffEpoch: nowSec + 3900 },
+                last7d: { remainPct: 62.0, effectiveUsed: 41800000, limit: 110000000, turns: 92 }
+              },
+              {
+                id: "acc-3",
+                name: "IRIX_Kurumsal_20x",
+                isActive: false,
+                plan: "ultra-20x",
+                planLabel: "AI Ultra (20×)",
+                planShortLabel: "Ultra 20×",
+                planMultiplier: 20.0,
+                limit5h: 300000000,
+                limit7d: 2200000000,
+                last5h: { remainPct: 95.0, effectiveUsed: 15000000, limit: 300000000, nextRollOffEpoch: nowSec + 14100 },
+                last7d: { remainPct: 96.8, effectiveUsed: 70400000, limit: 2200000000, turns: 118 }
+              },
+              {
+                id: "acc-4",
+                name: "Lab_Ozel_Kota",
+                isActive: false,
+                plan: "custom",
+                planLabel: "Özel Limit",
+                planShortLabel: "Özel",
+                planMultiplier: null,
+                limit5h: 45000000,
+                limit7d: 260000000,
+                last5h: { remainPct: 100.0, effectiveUsed: 0, limit: 45000000, nextRollOffEpoch: 0 },
+                last7d: { remainPct: 90.5, effectiveUsed: 24700000, limit: 260000000, turns: 31 }
+              }
+            ],
+            learning: {
+              observationCount: 11,
+              limit5h: 15000000,
+              limit7d: 110000000,
+              consistencyPct: 95,
+              statusText: "AI Pro (1×) baz: 5s ~ 15.00M · 7g ~ 110.00M (11 gözlem, uyum %95)",
+              recent: [
+                { id: "obs-1", accountName: "NeXT_Ana_Muhendis", window: "5h", remainPct: 76.5, at: nowSec - 740 },
+                { id: "obs-2", accountName: "SunOS_Yedek_Pro", window: "5h", remainPct: 28.5, at: nowSec - 3400 },
+                { id: "obs-3", accountName: "NeXT_Ana_Muhendis", window: "7d", remainPct: 85.0, at: nowSec - 6900 }
+              ]
+            }
+          },
+          conversations: [
+            {
+              id: "c4a8de16-d984-4c0b-9b2d-17f9265fd981",
+              title: "NeXTSTEP / Motif Pencere Yöneticisi ve 2. Dalga Arayüz Mimarisi",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 8,
+              effectiveUpdateEpoch: nowSec - 3,
+              hasChildren: true,
+              swarmCount: 3,
+              subagentCount: 0,
+              activeChildrenCount: 2,
+              metrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 102400,
+                contextWindowLimit: 1000000,
+                estInstructionsTokens: 23200,
+                totalTokens: 1580000,
+                totalInputTokens: 178000,
+                totalCacheReadTokens: 1316000,
+                totalOutputTokens: 86000,
+                plannerTurns: 19,
+                stepCount: 58,
+                cacheHitPct: 88,
+                lastStepType: "PLANNER_RESPONSE",
+                lastPlannerHadTools: true,
+                lastTools: ["swarm", "read_board"],
+                sparkline: [31000, 46000, 59000, 72000, 84000, 93000, 102400]
+              },
+              cumulativeMetrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 318400,
+                contextWindowLimit: 4000000,
+                totalTokens: 5180000,
+                totalInputTokens: 576000,
+                totalCacheReadTokens: 4294000,
+                totalOutputTokens: 310000,
+                plannerTurns: 65,
+                stepCount: 192,
+                cacheHitPct: 88,
+                lastStepType: "PLANNER_RESPONSE",
+                lastPlannerHadTools: true,
+                lastTools: ["write_file", "read_file"],
+                sparkline: [68000, 118000, 169000, 212000, 256000, 289000, 318400]
+              },
+              children: [
+                {
+                  id: "f16a4021-88c1-44e9-901a-8b10e4a92c16",
+                  isChild: true,
+                  childKind: "swarm",
+                  childLabel: "@wave2-d",
+                  title: "1991 NeXTSTEP İş İstasyonu ve Fransız Fanzin Folyosu",
+                  runState: "RUN_STATE_RUNNING",
+                  updateEpoch: nowSec - 3,
+                  metrics: {
+                    model: "gemini-2.5-pro",
+                    currentContextTokens: 84200,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 21400,
+                    totalTokens: 1420000,
+                    totalInputTokens: 156000,
+                    totalCacheReadTokens: 1176000,
+                    totalOutputTokens: 88000,
+                    plannerTurns: 17,
+                    stepCount: 49,
+                    cacheHitPct: 88,
+                    lastStepType: "PLANNER_RESPONSE",
+                    lastPlannerHadTools: true,
+                    lastTools: ["write_file"],
+                    sparkline: [25000, 39000, 52000, 64000, 74000, 84200]
+                  }
+                },
+                {
+                  id: "a10b9932-11f4-4c88-b291-09c45d1287aa",
+                  isChild: true,
+                  childKind: "swarm",
+                  childLabel: "@wave2-c",
+                  title: "E-Ink Carta Okuyucu ve Endüstriyel SCADA Mimik Diyagramı",
+                  runState: "RUN_STATE_RUNNING",
+                  updateEpoch: nowSec - 12,
+                  metrics: {
+                    model: "gemini-2.5-pro",
+                    currentContextTokens: 73600,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 21400,
+                    totalTokens: 1210000,
+                    totalInputTokens: 134000,
+                    totalCacheReadTokens: 1002000,
+                    totalOutputTokens: 74000,
+                    plannerTurns: 16,
+                    stepCount: 45,
+                    cacheHitPct: 88,
+                    lastStepType: "PLANNER_RESPONSE",
+                    lastPlannerHadTools: false,
+                    lastTools: ["write_file"],
+                    sparkline: [22000, 34000, 47000, 58000, 73600]
+                  }
+                },
+                {
+                  id: "d891e404-77a2-419b-830c-5519b7a310ef",
+                  isChild: true,
+                  childKind: "swarm",
+                  childLabel: "@wave2-verifier",
+                  title: "Sözdizimi ve Anti-AI Kalite Kapısı İşçisi",
+                  runState: "RUN_STATE_IDLE",
+                  updateEpoch: nowSec - 95,
+                  metrics: {
+                    model: "gemini-2.5-pro",
+                    currentContextTokens: 58200,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 21000,
+                    totalTokens: 970000,
+                    totalInputTokens: 108000,
+                    totalCacheReadTokens: 800000,
+                    totalOutputTokens: 62000,
+                    plannerTurns: 13,
+                    stepCount: 40,
+                    cacheHitPct: 88,
+                    lastTools: ["swarm_wait"],
+                    sparkline: [21000, 31000, 42000, 50000, 58200]
+                  }
+                }
+              ]
+            },
+            {
+              id: "9d22f0a4-7b11-48d3-9a6c-4501bc928311",
+              title: "Artımlı transcript.jsonl Byte-Offset Okuyucu Optimizasyonu",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 24,
+              effectiveUpdateEpoch: nowSec - 24,
+              hasChildren: true,
+              swarmCount: 0,
+              subagentCount: 1,
+              activeChildrenCount: 0,
+              metrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 140200,
+                contextWindowLimit: 1000000,
+                estInstructionsTokens: 19800,
+                totalTokens: 1860200,
+                totalInputTokens: 205000,
+                totalCacheReadTokens: 1555200,
+                totalOutputTokens: 100000,
+                plannerTurns: 23,
+                stepCount: 71,
+                cacheHitPct: 88,
+                lastStepType: "PLANNER_RESPONSE",
+                lastPlannerHadTools: false,
+                lastTools: ["run_command", "read_file"],
+                sparkline: [36000, 59000, 82000, 104000, 123000, 140200]
+              },
+              cumulativeMetrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 186400,
+                contextWindowLimit: 2000000,
+                totalTokens: 2420200,
+                totalInputTokens: 265000,
+                totalCacheReadTokens: 2025200,
+                totalOutputTokens: 130000,
+                plannerTurns: 31,
+                stepCount: 93,
+                cacheHitPct: 88,
+                lastTools: ["run_command", "read_file"],
+                sparkline: [46000, 78000, 108000, 139000, 165000, 186400]
+              },
+              children: [
+                {
+                  id: "1b77c3d9-6e45-4c02-98a1-3349f0019a77",
+                  isChild: true,
+                  childKind: "subagent",
+                  childLabel: "code-explorer",
+                  title: "Dosya değişim imzası ve mtime_ns doğrulaması",
+                  runState: "RUN_STATE_IDLE",
+                  updateEpoch: nowSec - 410,
+                  metrics: {
+                    model: "gemini-2.5-flash",
+                    currentContextTokens: 46200,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 16000,
+                    totalTokens: 560000,
+                    totalInputTokens: 60000,
+                    totalCacheReadTokens: 470000,
+                    totalOutputTokens: 30000,
+                    plannerTurns: 8,
+                    stepCount: 22,
+                    cacheHitPct: 89,
+                    lastTools: ["read_file"],
+                    sparkline: [18000, 26000, 35000, 46200]
+                  }
+                }
+              ]
+            },
+            {
+              id: "4e19b7a2-0c38-4b11-8e77-78123a904f55",
+              title: "Plan-Normalize OLS Kota Tahmin Motoru Kalibrasyonu",
+              runState: "RUN_STATE_IDLE",
+              updateEpoch: nowSec - 3700,
+              effectiveUpdateEpoch: nowSec - 3700,
+              hasChildren: false,
+              swarmCount: 0,
+              subagentCount: 0,
+              activeChildrenCount: 0,
+              metrics: {
+                model: "claude-sonnet-4-5",
+                currentContextTokens: 158400,
+                contextWindowLimit: 200000,
+                estInstructionsTokens: 18500,
+                totalTokens: 9120000,
+                totalInputTokens: 930000,
+                totalCacheReadTokens: 7770000,
+                totalOutputTokens: 420000,
+                plannerTurns: 45,
+                stepCount: 136,
+                cacheHitPct: 89,
+                lastTools: ["edit_file"],
+                sparkline: [48000, 76000, 102000, 124000, 143000, 158400]
+              }
+            },
+            {
+              id: "6a80d11c-92f4-4d05-b310-6198c002e188",
+              title: "Windows Başlatıcı Betiği (start.bat) Port Kontrolü",
+              runState: "RUN_STATE_IDLE",
+              updateEpoch: nowSec - 18200,
+              effectiveUpdateEpoch: nowSec - 18200,
+              hasChildren: false,
+              swarmCount: 0,
+              subagentCount: 0,
+              activeChildrenCount: 0,
+              metrics: {
+                model: "gemini-2.5-flash",
+                currentContextTokens: 34800,
+                contextWindowLimit: 1000000,
+                estInstructionsTokens: 17200,
+                totalTokens: 410000,
+                totalInputTokens: 52000,
+                totalCacheReadTokens: 328000,
+                totalOutputTokens: 30000,
+                plannerTurns: 7,
+                stepCount: 19,
+                cacheHitPct: 86,
+                lastTools: ["write_file"],
+                sparkline: [17200, 22400, 28900, 34800]
+              }
+            }
+          ]
+        };
+      }
+
+      function buildDemoHistory(m) {
+        const pts = (m && m.sparkline && m.sparkline.length) ? m.sparkline : [22000, 38000, 54000, 71000];
+        const now = Date.now();
+        return pts.map((ctx, idx) => ({
+          step: (idx + 1) * 3,
+          at: new Date(now - (pts.length - idx) * 95000).toISOString(),
+          input: Math.round(ctx * 0.14),
+          cache: Math.round(ctx * 0.86),
+          output: 1850 + idx * 420,
+          context: ctx,
+          tools: idx === pts.length - 1 ? ((m && m.lastTools) || ["read_file"]) : ["read_file", "edit_file"]
+        }));
+      }
+
+      const state = {
+        snapshot: null,
+        isOfflineDemo: false,
+        range: "7d",
+        filter: "all",
+        search: "",
+        ctxLimit: "auto",
+        paused: false,
+        eventSource: null,
+        selectedId: null,
+        expandedIds: new Set(["c4a8de16-d984-4c0b-9b2d-17f9265fd981"]),
+        summaryShaded: false,
+        accountsVisible: true,
+        inspectorShaded: false,
+        inspectorClosed: false,
+        obsOpen: false,
+        addAccOpen: false,
+        editingLimitAccId: null,
+        confirmDeleteAccId: null,
+        renamingAccId: null,
+        lastActiveAccId: null
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      if (window.location.protocol.startsWith("http") && !window.location.pathname.includes("/drafts-v2/")) {
+        $("galleryBackLink").setAttribute("href", "/drafts-v2");
+      }
+
+      function esc(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtNum(n) {
+        if (n == null || isNaN(n)) return "0";
+        const v = Number(n);
+        if (v >= 1_000_000_000) return (v / 1_000_000_000).toFixed(2) + "B";
+        if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + "M";
+        if (v >= 1_000) return (v / 1_000).toFixed(1) + "K";
+        return String(Math.round(v));
+      }
+
+      function fmtExact(n) {
+        return Number(n || 0).toLocaleString("tr-TR");
+      }
+
+      function fmtRelative(epochSec) {
+        if (!epochSec) return "bilinmiyor";
+        const diff = Math.max(0, Math.floor(Date.now() / 1000 - epochSec));
+        if (diff < 5) return "az önce";
+        if (diff < 60) return diff + " sn önce";
+        if (diff < 3600) return Math.floor(diff / 60) + " dk önce";
+        if (diff < 86400) return Math.floor(diff / 3600) + " sa önce";
+        return Math.floor(diff / 86400) + " gün önce";
+      }
+
+      function fmtCountdown(targetEpoch) {
+        if (!targetEpoch) return "hazır";
+        const diff = Math.max(0, Math.floor(targetEpoch - Date.now() / 1000));
+        if (diff <= 0) return "sıfırlanıyor";
+        const h = Math.floor(diff / 3600);
+        const m = Math.floor((diff % 3600) / 60);
+        return h > 0 ? (h + "s " + m + "dk") : (m + "dk");
+      }
+
+      function parseTokenLimit(raw) {
+        const cleaned = String(raw || "").trim().replace(/[\s_]/g, "");
+        if (!cleaned) return null;
+        const m = cleaned.match(/^(\d+(?:[.,]\d+)*)([kmb])?$/i);
+        if (!m) return null;
+        let numStr = m[1];
+        const suffix = (m[2] || "").toLowerCase();
+        if (!suffix && /^\d{1,3}(\.\d{3})+$/.test(numStr)) {
+          numStr = numStr.replace(/\./g, "");
+        } else {
+          numStr = numStr.replace(",", ".");
+        }
+        const base = parseFloat(numStr);
+        if (isNaN(base) || base <= 0) return null;
+        const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+        return Math.round(base * mult);
+      }
+
+      function fmtLimitInput(n) {
+        const v = Number(n || 0);
+        if (!v) return "";
+        if (v >= 1_000_000 && v % 100_000 === 0) return Number((v / 1_000_000).toFixed(2)) + "M";
+        if (v >= 1_000 && v % 1_000 === 0) return Math.round(v / 1_000) + "K";
+        return String(Math.round(v));
+      }
+
+      function getPlans(snap) {
+        if (Array.isArray(snap && snap.plans) && snap.plans.length) return snap.plans;
+        if (Array.isArray(snap && snap.windowUsage && snap.windowUsage.plans) && snap.windowUsage.plans.length) {
+          return snap.windowUsage.plans;
+        }
+        return DEFAULT_PLANS;
+      }
+
+      function buildSegmentHtml(pct, count, mode) {
+        const total = count || 20;
+        const clamped = Math.max(0, Math.min(100, Number(pct || 0)));
+        const lit = Math.round((clamped / 100) * total);
+        let cls = "on";
+        if (mode === "quota") {
+          cls = clamped <= 15 ? "crit" : clamped <= 35 ? "warn" : "on-hi";
+        } else if (mode === "load") {
+          cls = clamped >= 80 ? "crit" : clamped >= 55 ? "warn" : "on-hi";
+        } else {
+          cls = "on-hi";
+        }
+        let out = "";
+        for (let i = 0; i < total; i++) {
+          out += '<span class="seg-cell ' + (i < lit ? cls : "") + '"></span>';
+        }
+        return out;
+      }
+
+      async function postJson(url, body) {
+        if (!state.isOfflineDemo) {
+          try {
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body || {})
+            });
+            if (res.ok) {
+              await fetchOnce();
+              return true;
+            }
+          } catch (_) {
+            // Fall through to local offline simulation
+          }
+        }
+        applyDemoMutation(url, body || {});
+        render(true);
+        return true;
+      }
+
+      function applyDemoMutation(url, body) {
+        const wu = state.snapshot && state.snapshot.windowUsage;
+        if (!wu) return;
+        const plans = getPlans(state.snapshot);
+        const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
+        const base5 = (wu.learning && wu.learning.limit5h) || 15000000;
+        const base7 = (wu.learning && wu.learning.limit7d) || 110000000;
+
+        if (url === "/api/accounts/switch") {
+          wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
+          wu.activeAccountId = body.accountId;
+        } else if (url === "/api/accounts/add") {
+          if (wu.accounts.length >= 16) return;
+          const p = planMap[body.plan] || planMap.pro;
+          const mult = p.multiplier || 1;
+          const id = "acc-" + Date.now();
+          const l5 = Math.round(base5 * mult);
+          const l7 = Math.round(base7 * mult);
+          wu.accounts.push({
+            id,
+            name: body.name || ("Istasyon_" + (wu.accounts.length + 1)),
+            isActive: false,
+            plan: p.id,
+            planLabel: p.label,
+            planShortLabel: p.shortLabel,
+            planMultiplier: p.multiplier,
+            limit5h: l5,
+            limit7d: l7,
+            last5h: { remainPct: 100, effectiveUsed: 0, limit: l5, nextRollOffEpoch: 0 },
+            last7d: { remainPct: 100, effectiveUsed: 0, limit: l7, turns: 0 }
+          });
+        } else if (url === "/api/accounts/delete") {
+          if (wu.accounts.length <= 1) return;
+          const target = wu.accounts.find((a) => a.id === body.accountId);
+          const wasActive = target && target.isActive;
+          wu.accounts = wu.accounts.filter((a) => a.id !== body.accountId);
+          if (wasActive && wu.accounts[0]) {
+            wu.accounts[0].isActive = true;
+            wu.activeAccountId = wu.accounts[0].id;
+          }
+        } else if (url === "/api/accounts/update") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.name) acc.name = body.name;
+          if (body.plan && planMap[body.plan]) {
+            const p = planMap[body.plan];
+            acc.plan = p.id;
+            acc.planLabel = p.label;
+            acc.planShortLabel = p.shortLabel;
+            acc.planMultiplier = p.multiplier;
+            if (p.multiplier) {
+              acc.limit5h = Math.round(base5 * p.multiplier);
+              acc.limit7d = Math.round(base7 * p.multiplier);
+            }
+          }
+          if (body.limit5h) acc.limit5h = body.limit5h;
+          if (body.limit7d) acc.limit7d = body.limit7d;
+          acc.last5h.limit = acc.limit5h;
+          acc.last7d.limit = acc.limit7d;
+        } else if (url === "/api/accounts/apply-learned") {
+          wu.accounts.forEach((acc) => {
+            if (acc.plan !== "custom" && acc.planMultiplier) {
+              acc.limit5h = Math.round(base5 * acc.planMultiplier);
+              acc.limit7d = Math.round(base7 * acc.planMultiplier);
+              acc.last5h.limit = acc.limit5h;
+              acc.last7d.limit = acc.limit7d;
+            }
+          });
+        } else if (url === "/api/quota/sync") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (body.remainPct5h != null) {
+            acc.last5h.remainPct = body.remainPct5h;
+            acc.last5h.effectiveUsed = Math.round(acc.limit5h * (1 - body.remainPct5h / 100));
+            wu.learning.recent.unshift({ id: "obs-" + Date.now(), accountName: acc.name, window: "5h", remainPct: body.remainPct5h, at: nowSec });
+          }
+          if (body.remainPct7d != null) {
+            acc.last7d.remainPct = body.remainPct7d;
+            acc.last7d.effectiveUsed = Math.round(acc.limit7d * (1 - body.remainPct7d / 100));
+            wu.learning.recent.unshift({ id: "obs-" + (Date.now() + 1), accountName: acc.name, window: "7d", remainPct: body.remainPct7d, at: nowSec });
+          }
+        } else if (url === "/api/quota/reset") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
+          if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+        } else if (url === "/api/observations/delete") {
+          wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
+        }
+      }
+
+      function renderPhosphorSpark(values) {
+        if (!values || values.length < 2) {
+          return '<span class="mono sub-txt">—</span>';
+        }
+        const w = 62, h = 18, pad = 2;
+        const max = Math.max(...values, 1);
+        const min = Math.min(...values, 0);
+        const span = Math.max(max - min, 1);
+        const pts = values.map((v, i) => {
+          const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((v - min) / span) * (h - pad * 2);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+        return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;background:#0A0F0D;border-top:1px solid #555555;border-left:1px solid #555555;border-right:1px solid #FFFFFF;border-bottom:1px solid #FFFFFF">' +
+          '<line x1="0" y1="' + (h / 2) + '" x2="' + w + '" y2="' + (h / 2) + '" stroke="#152B25" stroke-width="1" />' +
+          '<polyline fill="none" stroke="#2CE6B8" stroke-width="1.3" points="' + pts + '" />' +
+        '</svg>';
+      }
+
+      function renderAccountsWindow(snap, force) {
+        const wu = snap.windowUsage;
+        if (!wu || !wu.accounts) return;
+
+        $("accWinCount").textContent = wu.accounts.length + "/16";
+        $("toggleAddAccBtn").disabled = wu.accounts.length >= 16;
+
+        const plans = getPlans(snap);
+        const newPlanSel = $("newAccPlan");
+        if (!newPlanSel.options.length) {
+          newPlanSel.innerHTML = plans.map((p) =>
+            '<option value="' + esc(p.id) + '">' + esc(p.label || p.shortLabel) + '</option>'
+          ).join("");
+        }
+
+        const wellEl = $("accountsWell");
+        const activeEl = document.activeElement;
+        const busy = !force && (
+          Boolean(state.confirmDeleteAccId) ||
+          Boolean(state.renamingAccId) ||
+          (activeEl && wellEl.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT"))
+        );
+
+        if (!busy) {
+          const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
+          const canDelete = wu.accounts.length > 1;
+
+          wellEl.innerHTML = wu.accounts.map((acc) => {
+            const w5 = acc.last5h || {};
+            const w7 = acc.last7d || {};
+            const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
+            const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
+
+            const planId = planById[acc.plan] ? acc.plan : "pro";
+            const isCustom = planId === "custom";
+            const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
+            const isConfirmDel = canDelete && state.confirmDeleteAccId === acc.id;
+            const isRenaming = state.renamingAccId === acc.id;
+
+            const planOpts = plans.map((p) =>
+              '<option value="' + esc(p.id) + '" ' + (p.id === planId ? "selected" : "") + '>' + esc(p.shortLabel || p.label) + '</option>'
+            ).join("");
+
+            const topHtml = isRenaming
+              ? '<div style="display:flex;gap:4px;width:100%">' +
+                  '<input class="nx-input" style="flex:1;height:19px" data-rename-inp="' + esc(acc.id) + '" type="text" value="' + esc(acc.name) + '" maxlength="40" />' +
+                  '<button class="nx-btn nx-mini-btn" data-act="save-rename" data-acc="' + esc(acc.id) + '" type="button">OK</button>' +
+                '</div>'
+              : '<div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1">' +
+                  '<span class="led-lamp ' + (acc.isActive ? "ok" : "") + '"></span>' +
+                  '<span class="nx-acc-title" data-act="start-rename" data-acc="' + esc(acc.id) + '" title="Yeniden adlandırmak için tıklayın">' + esc(acc.name) + '</span>' +
+                '</div>' +
+                '<div style="display:flex;gap:3px;flex-shrink:0">' +
+                  (acc.isActive
+                    ? '<span class="nx-btn nx-mini-btn latched-dark" style="cursor:default">AKTİF</span>'
+                    : '<button class="nx-btn nx-mini-btn" data-act="switch" data-acc="' + esc(acc.id) + '" type="button">Seç</button>') +
+                  (canDelete
+                    ? '<button class="nx-btn nx-mini-btn danger" data-act="ask-del" data-acc="' + esc(acc.id) + '" type="button" title="Hesabı kaldır">x</button>'
+                    : '') +
+                '</div>';
+
+            const confirmHtml = isConfirmDel
+              ? '<div class="nx-subbox">' +
+                  '<span>Bu hesap profili kaldırılsın mı?</span>' +
+                  '<div style="display:flex;gap:4px">' +
+                    '<button class="nx-btn nx-mini-btn danger" style="flex:1" data-act="confirm-del" data-acc="' + esc(acc.id) + '" type="button">Sil</button>' +
+                    '<button class="nx-btn nx-mini-btn" style="flex:1" data-act="cancel-del" data-acc="' + esc(acc.id) + '" type="button">İptal</button>' +
+                  '</div>' +
+                '</div>'
+              : '';
+
+            const customHtml = isEditingLimits
+              ? '<div class="nx-subbox" data-limit-box="' + esc(acc.id) + '">' +
+                  '<div style="display:flex;align-items:center;gap:4px">' +
+                    '<span class="mono" style="width:20px">5s</span>' +
+                    '<input class="nx-input" style="flex:1;height:19px" data-lim5 type="text" value="' + esc(fmtLimitInput(w5.limit || acc.limit5h)) + '" placeholder="45M" />' +
+                    '<span class="mono" style="width:20px">7g</span>' +
+                    '<input class="nx-input" style="flex:1;height:19px" data-lim7 type="text" value="' + esc(fmtLimitInput(w7.limit || acc.limit7d)) + '" placeholder="260M" />' +
+                  '</div>' +
+                  '<button class="nx-btn nx-mini-btn" data-act="save-limits" data-acc="' + esc(acc.id) + '" type="button">Limitleri Uygula</button>' +
+                '</div>'
+              : '';
+
+            return '<div class="nx-acc-card ' + (acc.isActive ? "active" : "") + '">' +
+              '<div class="nx-acc-head">' + topHtml + '</div>' +
+              confirmHtml +
+              '<div class="nx-acc-mid">' +
+                '<select class="nx-select" style="height:19px;font-size:10.5px" data-plan-sel="' + esc(acc.id) + '" aria-label="Abonelik planı">' + planOpts + '</select>' +
+                (isCustom
+                  ? '<button class="nx-btn nx-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" type="button">' + (isEditingLimits ? "Kapat" : "Limitler") + '</button>'
+                  : '<span class="mono" style="font-size:10px;color:var(--ink-sec)">' + fmtNum(w5.limit || acc.limit5h) + ' / 5s</span>') +
+              '</div>' +
+              customHtml +
+              '<div class="nx-led-well">' +
+                '<div class="nx-led-row">' +
+                  '<span>5S</span>' +
+                  '<div class="seg-meter" style="grid-template-columns:repeat(16,1fr)">' + buildSegmentHtml(p5, 16, "quota") + '</div>' +
+                  '<span style="text-align:right">' + p5.toFixed(0) + '%</span>' +
+                '</div>' +
+                '<div class="nx-led-row">' +
+                  '<span>7G</span>' +
+                  '<div class="seg-meter" style="grid-template-columns:repeat(16,1fr)">' + buildSegmentHtml(p7, 16, "quota") + '</div>' +
+                  '<span style="text-align:right">' + p7.toFixed(0) + '%</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="nx-acc-foot">' +
+                '<span>5s: ' + fmtCountdown(w5.nextRollOffEpoch) + '</span>' +
+                '<span>7g: ' + fmtExact(w7.turns || 0) + ' tur</span>' +
+              '</div>' +
+            '</div>';
+          }).join("");
+
+          wellEl.querySelectorAll("[data-plan-sel]").forEach((sel) => {
+            sel.addEventListener("change", async () => {
+              const accId = sel.dataset.planSel;
+              const plan = sel.value;
+              if (plan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
+              await postJson("/api/accounts/update", { accountId: accId, plan });
+            });
+          });
+
+          wellEl.querySelectorAll("[data-rename-inp]").forEach((inp) => {
+            inp.focus();
+            inp.select();
+            inp.addEventListener("keydown", async (ev) => {
+              if (ev.key === "Enter") {
+                const name = inp.value.trim();
+                const accId = inp.dataset.renameInp;
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderAccountsWindow(state.snapshot, true);
+              } else if (ev.key === "Escape") {
+                state.renamingAccId = null;
+                renderAccountsWindow(state.snapshot, true);
+              }
+            });
+          });
+
+          wellEl.querySelectorAll("[data-act]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const act = btn.dataset.act;
+              const accId = btn.dataset.acc;
+              if (act === "switch") {
+                await postJson("/api/accounts/switch", { accountId: accId });
+              } else if (act === "start-rename") {
+                state.renamingAccId = accId;
+                renderAccountsWindow(state.snapshot, true);
+              } else if (act === "save-rename") {
+                const inp = wellEl.querySelector('[data-rename-inp="' + CSS.escape(accId) + '"]');
+                const name = inp ? inp.value.trim() : "";
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderAccountsWindow(state.snapshot, true);
+              } else if (act === "ask-del") {
+                state.confirmDeleteAccId = accId;
+                renderAccountsWindow(state.snapshot, true);
+              } else if (act === "cancel-del") {
+                state.confirmDeleteAccId = null;
+                renderAccountsWindow(state.snapshot, true);
+              } else if (act === "confirm-del") {
+                state.confirmDeleteAccId = null;
+                await postJson("/api/accounts/delete", { accountId: accId });
+              } else if (act === "toggle-limits") {
+                state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+                renderAccountsWindow(state.snapshot, true);
+              } else if (act === "save-limits") {
+                const box = wellEl.querySelector('[data-limit-box="' + CSS.escape(accId) + '"]');
+                const l5 = parseTokenLimit(box && box.querySelector("[data-lim5]") ? box.querySelector("[data-lim5]").value : "");
+                const l7 = parseTokenLimit(box && box.querySelector("[data-lim7]") ? box.querySelector("[data-lim7]").value : "");
+                if (!l5 && !l7) return;
+                const payload = { accountId: accId, plan: "custom" };
+                if (l5) payload.limit5h = l5;
+                if (l7) payload.limit7d = l7;
+                state.editingLimitAccId = null;
+                await postJson("/api/accounts/update", payload);
+              }
+            });
+          });
+        }
+
+        const syncSel = $("syncAccSelect");
+        const prevVal = syncSel.value;
+        const activeChanged = wu.activeAccountId && wu.activeAccountId !== state.lastActiveAccId;
+        state.lastActiveAccId = wu.activeAccountId || state.lastActiveAccId;
+
+        if (document.activeElement !== syncSel) {
+          syncSel.innerHTML = wu.accounts.map((a) =>
+            '<option value="' + esc(a.id) + '">' + esc(a.name) + ' (' + esc(a.planShortLabel || "Pro 1×") + ')' + (a.isActive ? " *AKTİF*" : "") + '</option>'
+          ).join("");
+          if (activeChanged && wu.accounts.some((a) => a.id === wu.activeAccountId)) {
+            syncSel.value = wu.activeAccountId;
+          } else if (prevVal && wu.accounts.some((a) => a.id === prevVal)) {
+            syncSel.value = prevVal;
+          } else if (wu.activeAccountId) {
+            syncSel.value = wu.activeAccountId;
+          }
+        }
+
+        const learn = wu.learning || {};
+        const statusStr = learn.statusText ||
+          ("Pro 1× baz (" + (learn.observationCount || 0) + " gözlem): 5s ~ " + fmtNum(learn.limit5h || 0) + " · 7g ~ " + fmtNum(learn.limit7d || 0));
+        $("olsReadoutText").textContent = statusStr;
+        $("kpiCacheSub").textContent = statusStr;
+
+        const recents = learn.recent || [];
+        $("obsToggleBtn").textContent = "Kayıtlar (" + recents.length + ")";
+        const obsWell = $("obsListWell");
+        obsWell.classList.toggle("open", state.obsOpen);
+        obsWell.innerHTML = recents.length
+          ? recents.slice(0, 14).map((o) => {
+              const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+              return '<div class="obs-line mono">' +
+                '<span>' + esc(o.accountName) + ' ' + (o.window === "5h" ? "5s" : "7g") + ' <strong>%' + o.remainPct + '</strong> (' + t + ')</span>' +
+                '<button class="nx-btn nx-mini-btn danger" style="height:16px;padding:0 4px" data-del-obs="' + esc(o.id) + '" type="button">x</button>' +
+              '</div>';
+            }).join("")
+          : '<div class="mono" style="font-size:10px;padding:4px;color:var(--ink-muted)">Gözlem kaydı bulunmuyor.</div>';
+
+        obsWell.querySelectorAll("[data-del-obs]").forEach((b) => {
+          b.addEventListener("click", () => postJson("/api/observations/delete", { id: b.dataset.delObs }));
+        });
+      }
+
+      function resolveCtxLimit(m, mult, isCum) {
+        const safeMult = Math.max(1, Number(mult) || 1);
+        if (state.ctxLimit === "auto") {
+          if (isCum && m && m.contextWindowLimit) return Number(m.contextWindowLimit);
+          return Number((m && m.contextWindowLimit) || 512000) * safeMult;
+        }
+        return Number(state.ctxLimit) * safeMult;
+      }
+
+      function render(forceAccounts) {
+        const snap = state.snapshot;
+        if (!snap) return;
+
+        const led = $("connLed");
+        const modeTxt = $("modeReadout");
+        if (state.paused) {
+          led.className = "led-lamp warn";
+          modeTxt.textContent = "DURAKLATILDI";
+        } else if (snap.demo) {
+          led.className = "led-lamp warn";
+          modeTxt.textContent = "ÇEVRİMDIŞI DEMO";
+        } else if (snap.mode === "hybrid") {
+          led.className = "led-lamp ok";
+          modeTxt.textContent = "API + DİSK";
+        } else {
+          led.className = "led-lamp warn";
+          modeTxt.textContent = "DİSK MODU";
+        }
+        $("clockReadout").textContent = new Date(snap.serverTime || Date.now()).toLocaleTimeString("tr-TR");
+
+        const s = snap.summary;
+        const rMap = { "24h": "24S Kümülatif", "7d": "7G Kümülatif", "all": "Tüm Zamanlar" };
+        $("kpiRangeLbl").textContent = rMap[snap.range || state.range] || "Kümülatif";
+        $("kpiRunning").textContent = s.runningCount + " AKTİF";
+        $("kpiRunningSub").textContent = s.totalTracked + " ana süreç · " + s.idleCount + " boşta" + (s.totalChildren ? (" · +" + s.totalChildren + " alt ajan") : "");
+        $("kpiActiveCtx").textContent = fmtNum(s.activeTotals.contextTokens);
+        $("kpiActiveCtxSub").textContent = "Aktif toplam: " + fmtNum(s.activeTotals.totalTokens) + " tok";
+        $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
+        $("kpiTotalSub").textContent = "G:" + fmtNum(s.allTotals.inputTokens) + " · Ö:" + fmtNum(s.allTotals.cacheReadTokens) + " · Ç:" + fmtNum(s.allTotals.outputTokens);
+        $("kpiCacheHit").textContent = s.allTotals.cacheHitPct + "%";
+        $("summaryWinMeta").textContent = "TOPLAM İZLENEN: " + s.totalTracked + " ANA + " + (s.totalChildren || 0) + " İŞÇİ";
+
+        // Update 20-segment black LED meters in Window 1
+        const runPct = s.totalTracked > 0 ? Math.min(100, (s.runningCount / s.totalTracked) * 100) : 0;
+        const ctxPct = Math.min(100, (Number(s.activeTotals.contextTokens || 0) / 1000000) * 100);
+        const totPct = Math.min(100, (Number(s.allTotals.totalTokens || 0) / 60000000) * 100);
+        $("meterRunning").innerHTML = buildSegmentHtml(runPct, 20, "normal");
+        $("meterCtx").innerHTML = buildSegmentHtml(ctxPct, 20, "load");
+        $("meterTotal").innerHTML = buildSegmentHtml(totPct, 20, "normal");
+        $("meterCache").innerHTML = buildSegmentHtml(s.allTotals.cacheHitPct || 0, 20, "normal");
+
+        renderAccountsWindow(snap, Boolean(forceAccounts));
+
+        const convs = snap.conversations || [];
+        const runConvs = convs.filter((c) => c.runState === "RUN_STATE_RUNNING" || c.runState === "RUN_STATE_CANCELLING" || (c.activeChildrenCount || 0) > 0);
+        const highConvs = convs.filter((c) => {
+          const em = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          return em && em.currentContextTokens >= 100000;
+        });
+        $("cntAll").textContent = String(convs.length);
+        $("cntRun").textContent = String(runConvs.length);
+        $("cntHigh").textContent = String(highConvs.length);
+
+        const q = state.search.trim().toLowerCase();
+        const filtered = convs.filter((c) => {
+          const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          if (state.filter === "running" && c.runState !== "RUN_STATE_RUNNING" && c.runState !== "RUN_STATE_CANCELLING" && (c.activeChildrenCount || 0) === 0) {
+            return false;
+          }
+          if (state.filter === "highctx" && (!effM || effM.currentContextTokens < 100000)) {
+            return false;
+          }
+          if (q) {
+            const kidHay = (c.children || []).flatMap((ch) => [ch.title, ch.childLabel, ch.id, (ch.metrics && ch.metrics.model) || "", ...((ch.metrics && ch.metrics.lastTools) || [])]);
+            const hay = [c.title, c.id, (c.metrics && c.metrics.model) || "", ...((c.metrics && c.metrics.lastTools) || []), ...kidHay].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        $("procWinCount").textContent = filtered.length + " ANA SÜREÇ";
+
+        const tbody = $("convBody");
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-well">Seçili filtre veya arama ölçütüne uygun süreç bulunamadı.</td></tr>';
+          return;
+        }
+
+        function buildStatusTd(runState, m, activeKids, isKilled) {
+          if (runState === "RUN_STATE_RUNNING") {
+            const phase = m ? (m.lastStepType === "PLANNER_RESPONSE" && m.lastPlannerHadTools ? "Araç çalışıyor…" : "Düşünüyor…") : "Aktif";
+            return '<span class="proc-state"><span class="led-lamp ok"></span>ÇALIŞIYOR</span><span class="sub-txt">' + phase + '</span>';
+          }
+          if (runState === "RUN_STATE_CANCELLING") {
+            return '<span class="proc-state"><span class="led-lamp warn"></span>İPTAL</span>';
+          }
+          if (activeKids > 0) {
+            return '<span class="proc-state"><span class="led-lamp ok"></span>ALT AJAN (' + activeKids + ')</span><span class="sub-txt">İşçi aktif</span>';
+          }
+          if (isKilled) {
+            return '<span class="proc-state"><span class="led-lamp"></span>KAPATILDI</span>';
+          }
+          return '<span class="proc-state"><span class="led-lamp"></span>BOŞTA</span>';
+        }
+
+        function buildCells(m, isCum, mult) {
+          const ctx = m ? m.currentContextTokens : 0;
+          const cap = resolveCtxLimit(m, mult, isCum);
+          const pct = cap > 0 ? Math.min(100, Math.round((ctx / cap) * 100)) : 0;
+          const fillCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
+          const sigma = isCum ? " Σ" : "";
+          const modelStr = (m && m.model) ? esc(m.model) : "—";
+          const toolStr = (m && m.lastTools && m.lastTools.length) ? esc(m.lastTools.slice(0, 2).join(", ")) : "";
+
+          return {
+            modelTd: '<div class="mono" style="font-size:11px;font-weight:700">' + modelStr + '</div>' +
+                     (toolStr ? '<span class="sub-txt">' + toolStr + '</span>' : ''),
+            ctxTd: '<div class="cell-ctx-top mono"><span><strong>' + fmtNum(ctx) + sigma + '</strong></span><span class="sub-txt" style="display:inline">%' + pct + '</span></div>' +
+                   '<div class="cell-meter"><div class="cell-meter-fill ' + fillCls + '" style="width:' + pct + '%"></div></div>',
+            tokTd: m
+              ? '<div class="mono" style="font-weight:700">' + fmtNum(m.totalTokens) + sigma + ' <span class="sub-txt" style="display:inline">(' + m.plannerTurns + 't)</span></div>' +
+                '<span class="sub-txt">G:' + fmtNum(m.totalInputTokens) + ' Ö:' + fmtNum(m.totalCacheReadTokens) + ' Ç:' + fmtNum(m.totalOutputTokens) + '</span>'
+              : '<span class="sub-txt">—</span>',
+            cacheTd: m ? '<span class="mono" style="font-weight:700">%' + m.cacheHitPct + '</span>' : '—',
+            sparkTd: renderPhosphorSpark(m && m.sparkline)
+          };
+        }
+
+        tbody.innerHTML = filtered.map((c) => {
+          const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
+          const isExp = hasKids && state.expandedIds.has(c.id);
+          const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          const isSel = !hasKids && state.selectedId === c.id;
+          const mult = hasKids ? (1 + c.children.length) : 1;
+          const cells = buildCells(m, hasKids, mult);
+          const effEpoch = c.effectiveUpdateEpoch || c.updateEpoch;
+
+          const expBtn = hasKids
+            ? '<button class="tree-expander" data-disc="' + esc(c.id) + '" type="button" aria-label="Alt süreç ağacını aç veya kapat">' + (isExp ? "-" : "+") + '</button>'
+            : '';
+
+          const treeTd = hasKids
+            ? (c.swarmCount > 0 ? '<span class="motif-tag swarm">' + c.swarmCount + ' Swarm</span>' : '') +
+              (c.subagentCount > 0 ? '<span class="motif-tag">' + c.subagentCount + ' Alt</span>' : '')
+            : '<span class="sub-txt">Tekil</span>';
+
+          const mainTr = '<tr class="' + (isSel ? "selected" : "") + '" data-row-id="' + esc(c.id) + '" data-has-kids="' + (hasKids ? "1" : "0") + '">' +
+            '<td>' + buildStatusTd(c.runState, m, hasKids ? (c.activeChildrenCount || 0) : 0, false) + '</td>' +
+            '<td>' +
+              '<div class="proc-title-row">' + expBtn + '<span class="proc-name" title="' + esc(c.title) + '">' + esc(c.title) + '</span></div>' +
+              '<span class="sub-txt">' + esc(c.id.slice(0, 8)) + ' · ' + fmtRelative(effEpoch) + (m ? (' · ' + m.stepCount + ' adım') : '') + '</span>' +
+            '</td>' +
+            '<td>' + treeTd + '</td>' +
+            '<td>' + cells.modelTd + '</td>' +
+            '<td>' + cells.ctxTd + '</td>' +
+            '<td>' + cells.tokTd + '</td>' +
+            '<td class="num">' + cells.cacheTd + '</td>' +
+            '<td>' + cells.sparkTd + '</td>' +
+          '</tr>';
+
+          if (!isExp) return mainTr;
+
+          const ownSel = state.selectedId === c.id;
+          const ownCells = buildCells(c.metrics, false, 1);
+          const ownTr = '<tr class="child-proc ' + (ownSel ? "selected" : "") + '" data-inspect-id="' + esc(c.id) + '">' +
+            '<td>' + buildStatusTd(c.runState, c.metrics, 0, false) + '</td>' +
+            '<td style="padding-left:22px">' +
+              '<div class="proc-title-row"><span class="mono sub-txt">├─</span><span class="motif-tag ana">ANA</span><span class="proc-name">Ana Sohbet (Kendi)</span></div>' +
+              '<span class="sub-txt">' + esc(c.id.slice(0, 8)) + ' · ' + fmtRelative(c.updateEpoch) + '</span>' +
+            '</td>' +
+            '<td><span class="sub-txt">Koordinatör</span></td>' +
+            '<td>' + ownCells.modelTd + '</td>' +
+            '<td>' + ownCells.ctxTd + '</td>' +
+            '<td>' + ownCells.tokTd + '</td>' +
+            '<td class="num">' + ownCells.cacheTd + '</td>' +
+            '<td>' + ownCells.sparkTd + '</td>' +
+          '</tr>';
+
+          const childTrs = c.children.map((ch, idx) => {
+            const branch = idx === c.children.length - 1 ? "└─" : "├─";
+            const isSwarm = ch.childKind === "swarm";
+            const kSel = state.selectedId === ch.id;
+            const kCells = buildCells(ch.metrics, false, 1);
+            const kTitle = ch.childLabel || ch.title || ch.id.slice(0, 8);
+            return '<tr class="child-proc ' + (kSel ? "selected" : "") + '" data-inspect-id="' + esc(ch.id) + '">' +
+              '<td>' + buildStatusTd(ch.runState, ch.metrics, 0, Boolean(ch.isKilled)) + '</td>' +
+              '<td style="padding-left:22px">' +
+                '<div class="proc-title-row">' +
+                  '<span class="mono sub-txt">' + branch + '</span>' +
+                  '<span class="motif-tag ' + (isSwarm ? "swarm" : "") + '">' + (isSwarm ? "SWARM" : "ALT AJAN") + '</span>' +
+                  '<span class="proc-name" title="' + esc(kTitle) + '">' + esc(kTitle) + '</span>' +
+                '</div>' +
+                '<span class="sub-txt">' + esc(ch.id.slice(0, 8)) + ' · ' + fmtRelative(ch.updateEpoch) + '</span>' +
+              '</td>' +
+              '<td><span class="sub-txt">' + (isSwarm ? "Swarm işçisi" : "Alt ajan") + '</span></td>' +
+              '<td>' + kCells.modelTd + '</td>' +
+              '<td>' + kCells.ctxTd + '</td>' +
+              '<td>' + kCells.tokTd + '</td>' +
+              '<td class="num">' + kCells.cacheTd + '</td>' +
+              '<td>' + kCells.sparkTd + '</td>' +
+            '</tr>';
+          }).join("");
+
+          return mainTr + ownTr + childTrs;
+        }).join("");
+      }
+
+      function findConv(convId) {
+        const list = (state.snapshot && state.snapshot.conversations) || [];
+        for (const c of list) {
+          if (c.id === convId) return { conv: c, parent: null };
+          for (const ch of (c.children || [])) {
+            if (ch.id === convId) return { conv: ch, parent: c };
+          }
+        }
+        return { conv: null, parent: null };
+      }
+
+      function renderOscilloscope(history) {
+        if (!history || !history.length) {
+          $("inspChartRange").textContent = "";
+          return '<div class="led-gauge-box" style="flex:1;justify-content:center;align-items:center"><span class="mono" style="color:#7DA89E;font-size:11px">TUR KAYDI YOK</span></div>';
+        }
+        const w = 252, h = 150, pad = 10;
+        const vals = history.map((x) => x.context || 0);
+        const max = Math.max(...vals, 1);
+        $("inspChartRange").textContent = "TAVAN: " + fmtNum(max) + " (" + history.length + "T)";
+        const pts = vals.map((v, i) => {
+          const x = vals.length === 1 ? w / 2 : pad + (i / (vals.length - 1)) * (w - pad * 2);
+          const y = h - pad - (v / max) * (h - pad * 2);
+          return [x, y];
+        });
+        const poly = pts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ");
+        const area = pad + "," + (h - pad) + " " + poly + " " + pts[pts.length - 1][0].toFixed(1) + "," + (h - pad);
+        const nodes = pts.map(([x, y]) => '<rect x="' + (x - 1.5).toFixed(1) + '" y="' + (y - 1.5).toFixed(1) + '" width="3" height="3" fill="#2CE6B8" />').join("");
+
+        return '<svg width="100%" height="100%" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" style="display:block;background:#0A0F0D;border-top:1px solid #555555;border-left:1px solid #555555;border-right:1px solid #FFFFFF;border-bottom:1px solid #FFFFFF">' +
+          '<line x1="0" y1="' + (h * 0.25).toFixed(1) + '" x2="' + w + '" y2="' + (h * 0.25).toFixed(1) + '" stroke="#152B25" stroke-width="1" />' +
+          '<line x1="0" y1="' + (h * 0.50).toFixed(1) + '" x2="' + w + '" y2="' + (h * 0.50).toFixed(1) + '" stroke="#1D3D35" stroke-dasharray="3,3" stroke-width="1" />' +
+          '<line x1="0" y1="' + (h * 0.75).toFixed(1) + '" x2="' + w + '" y2="' + (h * 0.75).toFixed(1) + '" stroke="#152B25" stroke-width="1" />' +
+          '<line x1="' + (w * 0.5).toFixed(1) + '" y1="0" x2="' + (w * 0.5).toFixed(1) + '" y2="' + h + '" stroke="#152B25" stroke-width="1" />' +
+          '<polygon points="' + area + '" fill="rgba(0, 127, 102, 0.25)" />' +
+          '<polyline fill="none" stroke="#2CE6B8" stroke-width="1.5" points="' + poly + '" />' +
+          nodes +
+        '</svg>';
+      }
+
+      function syncWindowButtons() {
+        $("winSummary").classList.toggle("shaded", state.summaryShaded);
+        $("winBtnSummary").classList.toggle("latched", !state.summaryShaded);
+
+        $("tiledMain").classList.toggle("hide-accounts", !state.accountsVisible);
+        $("winBtnAccounts").classList.toggle("latched", state.accountsVisible);
+
+        const insp = $("winInspector");
+        insp.classList.toggle("closed", state.inspectorClosed);
+        insp.classList.toggle("shaded", state.inspectorShaded);
+        $("winBtnInspector").classList.toggle("latched", !state.inspectorClosed && !state.inspectorShaded);
+      }
+
+      async function inspectConversation(convId, openWindow) {
+        state.selectedId = convId;
+        if (openWindow) {
+          state.inspectorClosed = false;
+          state.inspectorShaded = false;
+          syncWindowButtons();
+        }
+        render(false);
+
+        const { conv, parent } = findConv(convId);
+        if (conv && conv.isChild) {
+          const kind = conv.childKind === "swarm" ? "SWARM" : "ALT AJAN";
+          $("inspWinTitle").textContent = "[ Tur Denetçisi ] — " + kind + " · " + (conv.childLabel || conv.title || convId.slice(0, 8));
+          $("inspUuidTag").textContent = convId.slice(0, 8) + (parent ? (" <- " + parent.id.slice(0, 8)) : "");
+        } else {
+          $("inspWinTitle").textContent = "[ Tur Denetçisi ] — " + ((conv && conv.title) || convId);
+          $("inspUuidTag").textContent = convId;
+        }
+
+        let metrics = (conv && conv.metrics) || null;
+        let history = [];
+
+        if (!state.isOfflineDemo) {
+          try {
+            const res = await fetch("/api/conversation/" + encodeURIComponent(convId));
+            if (res.ok) {
+              const data = await res.json();
+              metrics = data.metrics || metrics;
+              history = data.history || [];
+            }
+          } catch (_) {}
+        }
+        if (!history.length && metrics) {
+          history = buildDemoHistory(metrics);
+        }
+
+        if (!metrics) {
+          $("inspHistory").innerHTML = '<tr><td colspan="7" class="empty-well">Bu süreç için yerel transcript.jsonl kaydı bulunamadı.</td></tr>';
+          return;
+        }
+
+        $("inspModelTag").textContent = metrics.model || "—";
+        $("inspRegs").innerHTML =
+          '<div class="reg-box"><div class="rk">Bağlam</div><div class="rv">' + fmtNum(metrics.currentContextTokens) + '</div></div>' +
+          '<div class="reg-box"><div class="rk">Toplam</div><div class="rv">' + fmtNum(metrics.totalTokens) + '</div></div>' +
+          '<div class="reg-box"><div class="rk">Önbellek</div><div class="rv">%' + metrics.cacheHitPct + '</div></div>' +
+          '<div class="reg-box"><div class="rk">Girdi</div><div class="rv">' + fmtNum(metrics.totalInputTokens) + '</div></div>' +
+          '<div class="reg-box"><div class="rk">Okunan</div><div class="rv">' + fmtNum(metrics.totalCacheReadTokens) + '</div></div>' +
+          '<div class="reg-box"><div class="rk">Çıktı</div><div class="rv">' + fmtNum(metrics.totalOutputTokens) + '</div></div>';
+
+        const ctxVal = Number(metrics.currentContextTokens || 0);
+        const ctxCap = state.ctxLimit === "auto" ? Number(metrics.contextWindowLimit || 512000) : Number(state.ctxLimit);
+        const estInstr = Math.min(ctxVal, Number(metrics.estInstructionsTokens || 0));
+        const estConv = Math.max(0, ctxVal - estInstr);
+        const estFree = Math.max(0, ctxCap - ctxVal);
+        const usedPct = ctxCap > 0 ? Math.min(100, Math.round((ctxVal / ctxCap) * 100)) : 0;
+        const instrPct = ctxCap > 0 ? Math.min(100, (estInstr / ctxCap) * 100) : 0;
+        const convPct = ctxCap > 0 ? Math.min(Math.max(0, 100 - instrPct), (estConv / ctxCap) * 100) : 0;
+
+        $("inspCtxCap").textContent = "%" + usedPct + " (" + fmtNum(ctxVal) + "/" + fmtNum(ctxCap) + ")";
+        $("segInstr").style.width = instrPct.toFixed(2) + "%";
+        const segConv = $("segConv");
+        segConv.style.width = convPct.toFixed(2) + "%";
+        segConv.className = "mem-conv" + (usedPct >= 80 ? " crit" : usedPct >= 55 ? " warn" : "");
+        $("inspCtxLegend").innerHTML =
+          '<span>Talimat: ' + fmtNum(estInstr) + '</span>' +
+          '<span>Sohbet: ' + fmtNum(estConv) + '</span>' +
+          '<span>Boş: ' + fmtNum(estFree) + '</span>';
+
+        $("inspChart").innerHTML = renderOscilloscope(history);
+
+        const rev = [...history].reverse().slice(0, 45);
+        $("inspHistory").innerHTML = rev.length
+          ? rev.map((h) => {
+              const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+              return '<tr>' +
+                '<td>#' + h.step + '</td>' +
+                '<td>' + t + '</td>' +
+                '<td>' + fmtExact(h.input) + '</td>' +
+                '<td>' + fmtExact(h.cache) + '</td>' +
+                '<td>' + fmtExact(h.output) + '</td>' +
+                '<td><strong>' + fmtNum(h.context) + '</strong></td>' +
+                '<td style="max-width:170px;overflow:hidden;text-overflow:ellipsis">' + esc((h.tools || []).join(", ") || "—") + '</td>' +
+              '</tr>';
+            }).join("")
+          : '<tr><td colspan="7" class="empty-well">Tur kaydı yok.</td></tr>';
+      }
+
+      async function fetchOnce(targetRange) {
+        const r = targetRange || state.range;
+        if (window.location.protocol === "file:") {
+          state.isOfflineDemo = true;
+          state.snapshot = buildDemoSnapshot();
+          render(false);
+          if (!state.selectedId && state.snapshot.conversations[0]) {
+            inspectConversation(state.snapshot.conversations[0].id, false);
+          }
+          return;
+        }
+        try {
+          const res = await fetch("/api/snapshot?range=" + encodeURIComponent(r));
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (r !== state.range) return;
+          state.isOfflineDemo = false;
+          state.snapshot = data;
+          render(false);
+          if (state.selectedId) {
+            inspectConversation(state.selectedId, false);
+          } else if (data.conversations && data.conversations[0]) {
+            inspectConversation(data.conversations[0].id, false);
+          }
+        } catch (_) {
+          if (!state.snapshot) {
+            state.isOfflineDemo = true;
+            state.snapshot = buildDemoSnapshot();
+            render(false);
+            if (state.snapshot.conversations[0]) {
+              inspectConversation(state.snapshot.conversations[0].id, false);
+            }
+          }
+        }
+      }
+
+      function connectSSE() {
+        if (window.location.protocol === "file:") return;
+        if (state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        }
+        if (state.paused) return;
+
+        try {
+          const es = new EventSource("/api/events?range=" + encodeURIComponent(state.range));
+          state.eventSource = es;
+          es.addEventListener("snapshot", (ev) => {
+            try {
+              const parsed = JSON.parse(ev.data);
+              if (parsed.range && parsed.range !== state.range) return;
+              const first = !state.snapshot;
+              state.isOfflineDemo = false;
+              state.snapshot = parsed;
+              render(false);
+              if (first && parsed.conversations && parsed.conversations[0]) {
+                inspectConversation(parsed.conversations[0].id, false);
+              }
+            } catch (_) {}
+          });
+          es.onerror = () => {
+            $("connLed").className = "led-lamp err";
+          };
+        } catch (_) {}
+      }
+
+      // Window Management Bindings
+      $("shadeSummaryBtn").addEventListener("click", () => {
+        state.summaryShaded = !state.summaryShaded;
+        syncWindowButtons();
+      });
+      $("winBtnSummary").addEventListener("click", () => {
+        state.summaryShaded = !state.summaryShaded;
+        syncWindowButtons();
+      });
+
+      $("hideAccountsBtn").addEventListener("click", () => {
+        state.accountsVisible = false;
+        syncWindowButtons();
+      });
+      $("winBtnAccounts").addEventListener("click", () => {
+        state.accountsVisible = !state.accountsVisible;
+        syncWindowButtons();
+      });
+
+      $("shadeInspectorBtn").addEventListener("click", () => {
+        state.inspectorShaded = !state.inspectorShaded;
+        syncWindowButtons();
+      });
+      $("closeInspectorBtn").addEventListener("click", () => {
+        state.inspectorClosed = true;
+        syncWindowButtons();
+      });
+      $("winBtnInspector").addEventListener("click", () => {
+        if (state.inspectorClosed || state.inspectorShaded) {
+          state.inspectorClosed = false;
+          state.inspectorShaded = false;
+        } else {
+          state.inspectorClosed = true;
+        }
+        syncWindowButtons();
+      });
+
+      // Process Table & Controls
+      $("convBody").addEventListener("click", (e) => {
+        const disc = e.target.closest("[data-disc]");
+        if (disc) {
+          e.stopPropagation();
+          const id = disc.dataset.disc;
+          if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+          else state.expandedIds.add(id);
+          render(false);
+          return;
+        }
+        const tr = e.target.closest("tr");
+        if (!tr) return;
+        if (tr.dataset.inspectId) {
+          inspectConversation(tr.dataset.inspectId, true);
+        } else if (tr.dataset.rowId) {
+          const id = tr.dataset.rowId;
+          if (tr.dataset.hasKids === "1") {
+            if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+            else state.expandedIds.add(id);
+            render(false);
+          } else {
+            inspectConversation(id, true);
+          }
+        }
+      });
+
+      document.querySelectorAll(".range-latch[data-range]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const r = btn.dataset.range;
+          if (!r || r === state.range) return;
+          document.querySelectorAll(".range-latch[data-range]").forEach((b) => b.classList.remove("latched-dark"));
+          btn.classList.add("latched-dark");
+          state.range = r;
+          if (state.eventSource) {
+            state.eventSource.close();
+            state.eventSource = null;
+          }
+          await fetchOnce(r);
+          if (!state.paused) connectSSE();
+        });
+      });
+
+      document.querySelectorAll(".filter-latch[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".filter-latch[data-filter]").forEach((b) => b.classList.remove("latched-dark"));
+          btn.classList.add("latched-dark");
+          state.filter = btn.dataset.filter;
+          render(false);
+        });
+      });
+
+      $("searchInput").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        render(false);
+      });
+
+      $("ctxLimitSelect").addEventListener("change", (e) => {
+        state.ctxLimit = e.target.value === "auto" ? "auto" : Number(e.target.value);
+        render(false);
+        if (state.selectedId) inspectConversation(state.selectedId, false);
+      });
+
+      $("pauseBtn").addEventListener("click", () => {
+        state.paused = !state.paused;
+        $("pauseBtn").textContent = state.paused ? "Devam Et" : "Duraklat";
+        $("pauseBtn").classList.toggle("latched-dark", state.paused);
+        if (state.paused && state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        } else if (!state.paused) {
+          connectSSE();
+        }
+        render(false);
+      });
+
+      $("refreshBtn").addEventListener("click", () => fetchOnce());
+
+      $("applyLearnedBtn").addEventListener("click", () => {
+        postJson("/api/accounts/apply-learned", {});
+      });
+
+      $("toggleAddAccBtn").addEventListener("click", () => {
+        state.addAccOpen = !state.addAccOpen;
+        $("addAccBox").classList.toggle("open", state.addAccOpen);
+        if (state.addAccOpen) {
+          $("newAccName").value = "";
+          $("newAccName").focus();
+        }
+      });
+
+      $("cancelAddAccBtn").addEventListener("click", () => {
+        state.addAccOpen = false;
+        $("addAccBox").classList.remove("open");
+      });
+
+      $("confirmAddAccBtn").addEventListener("click", async () => {
+        const name = $("newAccName").value.trim();
+        const plan = $("newAccPlan").value || "pro";
+        const ok = await postJson("/api/accounts/add", { name, plan });
+        if (ok) {
+          state.addAccOpen = false;
+          $("addAccBox").classList.remove("open");
+        }
+      });
+
+      async function submitSync() {
+        const accountId = $("syncAccSelect").value;
+        if (!accountId) return;
+        const r5 = $("syncPct5h").value.trim();
+        const r7 = $("syncPct7d").value.trim();
+        const body = { accountId };
+        let any = false;
+        if (r5 !== "") {
+          const v5 = Number(r5);
+          if (isNaN(v5) || v5 < 0 || v5 > 100) return;
+          body.remainPct5h = v5;
+          any = true;
+        }
+        if (r7 !== "") {
+          const v7 = Number(r7);
+          if (isNaN(v7) || v7 < 0 || v7 > 100) return;
+          body.remainPct7d = v7;
+          any = true;
+        }
+        if (!any) {
+          $("syncPct5h").focus();
+          return;
+        }
+        const ok = await postJson("/api/quota/sync", body);
+        if (ok) {
+          $("syncPct5h").value = "";
+          $("syncPct7d").value = "";
+        }
+      }
+
+      $("syncQuotaBtn").addEventListener("click", submitSync);
+      $("syncPct5h").addEventListener("keydown", (e) => { if (e.key === "Enter") submitSync(); });
+      $("syncPct7d").addEventListener("keydown", (e) => { if (e.key === "Enter") submitSync(); });
+
+      $("reset5hBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "5h" });
+      });
+
+      $("reset7dBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "7d" });
+      });
+
+      $("obsToggleBtn").addEventListener("click", () => {
+        state.obsOpen = !state.obsOpen;
+        $("obsListWell").classList.toggle("open", state.obsOpen);
+      });
+
+      syncWindowButtons();
+
+      setInterval(() => {
+        if (state.snapshot && !state.paused) render(false);
+      }, 5000);
+
+      connectSSE();
+      setTimeout(() => {
+        if (!state.snapshot) fetchOnce();
+      }, 850);
+    })();
+  </script>
+  <script src="/themes/theme-switcher.js" data-theme-id="17-amiga-workstation"></script>
+</body>
+</html>

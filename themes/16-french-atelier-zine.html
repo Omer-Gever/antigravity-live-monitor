@@ -1,0 +1,2744 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity — Cahier d'Atelier &amp; Telemetri Folyosu</title>
+  <style>
+    :root {
+      /* Upper Conservatory Deck — Deep Botanical Pine & Pistachio */
+      --pine-deep: #111C18;
+      --pine-card: #16241F;
+      --pine-elev: #1D2E28;
+      --pine-line: #2B4038;
+      --pistachio: #C5D6C8;
+      --pistachio-dim: #8FA695;
+      --pistachio-faint: #647A6B;
+      --cream-on-pine: #F4F0E8;
+
+      /* Lower Folio Ledger — Warm Linen Cream & Espresso Ink */
+      --linen: #F4F0E8;
+      --linen-bright: #FAF7F1;
+      --linen-pressed: #EAE4D7;
+      --linen-hover: #E3DCCD;
+      --linen-selected: #DCD4C2;
+      --ink: #1A1917;
+      --ink-sec: #524E46;
+      --ink-muted: #80796D;
+      --rule-light: #D5CEBF;
+      --rule-mid: #B8AF9E;
+
+      /* Shared Atelier Accents — Antique Brass, Botanical Emerald, Terracotta */
+      --brass: #9C8253;
+      --brass-light: #C2A673;
+      --forest-active: #1F5C42;
+      --ochre-warn: #8F6822;
+      --carmine-crit: #9E3424;
+
+      --font-serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif;
+      --font-sans: "Optima", "Candara", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--linen);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .serif { font-family: var(--font-serif); }
+    .italic { font-family: var(--font-serif); font-style: italic; }
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =======================================================================
+       ZONE I — UPPER BOTANICAL PINE CONSERVATORY (#111C18)
+       ======================================================================= */
+    .conservatory-deck {
+      background: var(--pine-deep);
+      color: var(--cream-on-pine);
+      border-top: 4px solid var(--brass);
+    }
+
+    .folio-wrap {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    /* Masthead Strip */
+    .masthead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0 14px;
+      border-bottom: 1px solid var(--pine-line);
+    }
+
+    .masthead-left {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .back-zine {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border: 1px solid var(--pine-line);
+      color: var(--pistachio);
+      text-decoration: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      background: var(--pine-card);
+    }
+    .back-zine:hover {
+      border-color: var(--brass);
+      color: var(--cream-on-pine);
+    }
+
+    .folio-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+    }
+
+    .brand-headline {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      color: var(--cream-on-pine);
+    }
+    .brand-headline em {
+      font-style: italic;
+      color: var(--pistachio);
+    }
+
+    .masthead-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .status-cartouche {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border: 1px solid var(--pine-line);
+      background: var(--pine-card);
+      font-size: 11.5px;
+      color: var(--pistachio);
+    }
+
+    .pin-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--pistachio-faint);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .pin-dot.live { background: var(--pistachio); }
+    .pin-dot.warn { background: var(--brass-light); }
+    .pin-dot.err { background: #D96B56; }
+
+    .range-tabs {
+      display: inline-flex;
+      border: 1px solid var(--pine-line);
+      background: var(--pine-card);
+    }
+    .range-tab {
+      border: none;
+      border-right: 1px solid var(--pine-line);
+      background: transparent;
+      color: var(--pistachio-dim);
+      padding: 5px 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .range-tab:last-child { border-right: none; }
+    .range-tab:hover { color: var(--cream-on-pine); }
+    .range-tab.active {
+      background: var(--pistachio);
+      color: var(--pine-deep);
+      font-weight: 700;
+    }
+
+    .pine-btn {
+      border: 1px solid var(--pine-line);
+      background: var(--pine-card);
+      color: var(--pistachio);
+      padding: 5px 11px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pine-btn:hover {
+      border-color: var(--brass-light);
+      color: var(--cream-on-pine);
+    }
+    .pine-btn.brass {
+      border-color: var(--brass);
+      color: var(--cream-on-pine);
+      background: #232A20;
+    }
+    .pine-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Specimen KPI Strip inside Pine Conservatory */
+    .specimen-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--pine-line);
+    }
+    .specimen-cell {
+      padding: 14px 18px 14px 0;
+      border-right: 1px solid var(--pine-line);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .specimen-cell:not(:first-child) {
+      padding-left: 18px;
+    }
+    .specimen-cell:last-child {
+      border-right: none;
+      padding-right: 0;
+    }
+    .spec-roman {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--pistachio-dim);
+    }
+    .spec-roman .idx {
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: var(--brass-light);
+      font-size: 12.5px;
+      margin-right: 5px;
+    }
+    .spec-roman .lat {
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: var(--pistachio-faint);
+      font-size: 11px;
+    }
+    .spec-figure {
+      font-family: var(--font-mono);
+      font-size: 23px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--cream-on-pine);
+    }
+    .spec-caption {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--pistachio-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Apothecary Formulation Label Deck */
+    .apothecary-section {
+      padding: 16px 0 22px;
+    }
+
+    .apothecary-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-rubric-dark {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .rubric-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+    }
+    .rubric-title-dark {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--cream-on-pine);
+    }
+    .rubric-sub-dark {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 12.5px;
+      color: var(--pistachio-dim);
+    }
+
+    .apothecary-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Add Account Inline Ribbon */
+    .add-formula-ribbon {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: var(--pine-card);
+      border: 1px solid var(--brass);
+    }
+    .add-formula-ribbon.open {
+      display: flex;
+    }
+
+    .pine-input, .pine-select {
+      height: 28px;
+      padding: 0 8px;
+      background: var(--pine-deep);
+      border: 1px solid var(--pine-line);
+      color: var(--cream-on-pine);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      outline: none;
+    }
+    .pine-input:focus, .pine-select:focus {
+      border-color: var(--pistachio);
+    }
+
+    /* Calibration & Observation Apothecary Drawer inside Conservatory */
+    .calibration-apothecary {
+      display: none;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      background: var(--pine-card);
+      border: 1px solid var(--brass);
+    }
+    .calibration-apothecary.open {
+      display: grid;
+    }
+    .cal-col-title {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 13px;
+      color: var(--pistachio);
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--pine-line);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .cal-form-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+    .obs-list-dark {
+      max-height: 92px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .obs-row-dark {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 3px 7px;
+      background: var(--pine-deep);
+      border: 1px solid var(--pine-line);
+      font-size: 11px;
+      color: var(--pistachio);
+    }
+
+    /* Apothecary Bottle-Label Grid */
+    .bottle-deck {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+      gap: 12px;
+    }
+
+    .bottle-label {
+      background: var(--pine-card);
+      border: 1px solid var(--pine-line);
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+    /* Inner apothecary frame rule */
+    .bottle-label::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border: 1px solid rgba(197, 214, 200, 0.11);
+      pointer-events: none;
+    }
+    .bottle-label.active {
+      background: #192B24;
+      border-color: var(--pistachio);
+    }
+    .bottle-label.active::before {
+      border-color: var(--brass);
+    }
+
+    .bl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--pine-line);
+      position: relative;
+      z-index: 1;
+    }
+    .bl-lot-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+    .bl-lot {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--brass-light);
+      flex-shrink: 0;
+    }
+    .bl-name {
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+      color: var(--cream-on-pine);
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-bottom: 1px dotted transparent;
+    }
+    .bl-name:hover {
+      border-bottom-color: var(--brass-light);
+      color: var(--pistachio);
+    }
+    .bl-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .bl-seal {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      background: var(--pistachio);
+      color: var(--pine-deep);
+      font-weight: 700;
+    }
+    .bl-mini-btn {
+      border: 1px solid var(--pine-line);
+      background: var(--pine-deep);
+      color: var(--pistachio-dim);
+      padding: 2px 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .bl-mini-btn:hover {
+      border-color: var(--pistachio);
+      color: var(--cream-on-pine);
+    }
+    .bl-mini-btn.del:hover {
+      border-color: #D96B56;
+      color: #F5B2A6;
+    }
+
+    .bl-spec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      position: relative;
+      z-index: 1;
+    }
+    .bl-plan-select {
+      height: 22px;
+      background: var(--pine-deep);
+      border: 1px solid var(--pine-line);
+      color: var(--pistachio);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 0 5px;
+      cursor: pointer;
+    }
+    .bl-dosage {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--pistachio-dim);
+    }
+
+    /* Graduated Apothecary Burette Gauges */
+    .burette-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      z-index: 1;
+    }
+    .burette-line {
+      display: grid;
+      grid-template-columns: 52px 1fr 42px;
+      align-items: center;
+      gap: 7px;
+      font-size: 10.5px;
+    }
+    .burette-lbl {
+      color: var(--pistachio-dim);
+      font-family: var(--font-mono);
+    }
+    .burette-tube {
+      height: 8px;
+      background: var(--pine-deep);
+      border: 1px solid var(--pine-line);
+      position: relative;
+      overflow: hidden;
+    }
+    /* Burette 10% graduation ticks */
+    .burette-tube::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        90deg,
+        transparent 0,
+        transparent calc(10% - 1px),
+        rgba(17, 28, 24, 0.55) calc(10% - 1px),
+        rgba(17, 28, 24, 0.55) 10%
+      );
+      pointer-events: none;
+    }
+    .burette-fill {
+      height: 100%;
+      background: var(--pistachio);
+    }
+    .burette-fill.warn { background: var(--brass-light); }
+    .burette-fill.crit { background: #D45B47; }
+
+    .burette-pct {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--cream-on-pine);
+    }
+
+    .bl-foot {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 5px;
+      border-top: 1px dotted var(--pine-line);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--pistachio-faint);
+      position: relative;
+      z-index: 1;
+    }
+
+    .bl-inline-box {
+      position: relative;
+      z-index: 1;
+      background: var(--pine-deep);
+      border: 1px solid var(--brass);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+    }
+
+    /* =======================================================================
+       ARCHITECTURAL TRANSITION HORIZON
+       ======================================================================= */
+    .horizon-divider {
+      background: var(--linen);
+      border-top: 2px solid var(--brass);
+      padding-top: 4px;
+    }
+
+    /* =======================================================================
+       ZONE II — WARM LINEN ARCHITECTURAL LEDGER (#F4F0E8)
+       ======================================================================= */
+    .linen-sheet {
+      background: var(--linen);
+      color: var(--ink);
+      padding: 18px 0 48px;
+    }
+
+    .ledger-rubric-bar {
+      border-top: 3px double var(--ink);
+      border-bottom: 1px solid var(--rule-mid);
+      padding: 12px 0;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .rubric-left {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .plate-no {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 13px;
+      color: var(--brass);
+      font-weight: 600;
+    }
+    .plate-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      color: var(--ink);
+    }
+    .plate-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .rubric-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-pills {
+      display: inline-flex;
+      border: 1px solid var(--ink);
+      background: var(--linen-bright);
+    }
+    .f-pill {
+      border: none;
+      border-right: 1px solid var(--rule-mid);
+      background: transparent;
+      color: var(--ink-sec);
+      padding: 5px 10px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .f-pill:last-child { border-right: none; }
+    .f-pill:hover { background: var(--linen-pressed); color: var(--ink); }
+    .f-pill.active {
+      background: var(--ink);
+      color: var(--linen-bright);
+      font-weight: 600;
+    }
+
+    .atelier-input, .atelier-select {
+      height: 29px;
+      padding: 0 9px;
+      background: var(--linen-bright);
+      border: 1px solid var(--rule-mid);
+      color: var(--ink);
+      font-size: 12px;
+      outline: none;
+    }
+    .atelier-input:focus, .atelier-select:focus {
+      border-color: var(--ink);
+    }
+    .atelier-search {
+      width: 210px;
+    }
+
+    /* Architectural Double-Hairline Folio Table (Zero Horizontal Overflow) */
+    .table-sheet {
+      background: var(--linen-bright);
+      border-top: 3px double var(--ink);
+      border-bottom: 3px double var(--ink);
+      border-left: 1px solid var(--rule-light);
+      border-right: 1px solid var(--rule-light);
+      width: 100%;
+      overflow: hidden;
+    }
+
+    table.folio-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+
+    col.fc-state { width: 114px; }
+    col.fc-title { width: 26%; }
+    col.fc-tree  { width: 124px; }
+    col.fc-model { width: 16%; }
+    col.fc-ctx   { width: 126px; }
+    col.fc-tok   { width: 166px; }
+    col.fc-cache { width: 64px; }
+    col.fc-spark { width: 76px; }
+
+    table.folio-table thead th {
+      background: var(--linen-pressed);
+      border-bottom: 1.5px solid var(--ink);
+      border-right: 1px solid var(--rule-light);
+      padding: 8px 9px;
+      text-align: left;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    table.folio-table thead th:last-child { border-right: none; }
+    table.folio-table thead th.num,
+    table.folio-table tbody td.num {
+      text-align: right;
+    }
+
+    table.folio-table tbody tr {
+      border-bottom: 1px solid var(--rule-light);
+      cursor: pointer;
+    }
+    table.folio-table tbody tr:last-child {
+      border-bottom: none;
+    }
+    table.folio-table tbody tr.has-children-row {
+      border-left: 3px solid var(--brass);
+    }
+    table.folio-table tbody tr.child-specimen {
+      background: var(--linen-pressed);
+      border-left: 3px solid var(--forest-active);
+    }
+    table.folio-table tbody tr:hover {
+      background: var(--linen-hover);
+    }
+    table.folio-table tbody tr.selected {
+      background: var(--linen-selected);
+    }
+
+    table.folio-table tbody td {
+      padding: 8px 9px;
+      vertical-align: middle;
+      border-right: 1px solid var(--rule-light);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    table.folio-table tbody td:last-child { border-right: none; }
+
+    .st-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .st-badge.run { color: var(--forest-active); }
+    .st-badge.warn { color: var(--ochre-warn); }
+    .st-badge.idle { color: var(--ink-muted); font-weight: 500; }
+
+    .st-glyph {
+      width: 7px;
+      height: 7px;
+      display: inline-block;
+      border: 1px solid currentColor;
+      flex-shrink: 0;
+    }
+    .st-badge.run .st-glyph { background: var(--forest-active); }
+    .st-badge.warn .st-glyph { background: var(--ochre-warn); }
+
+    .st-phase {
+      display: block;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 11px;
+      color: var(--ink-sec);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title-flex {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .fold-btn {
+      width: 17px;
+      height: 17px;
+      border: 1px solid var(--rule-mid);
+      background: var(--linen-bright);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .fold-btn:hover {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--linen-bright);
+    }
+    .conv-subject {
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .conv-subline {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .atelier-stamp {
+      display: inline-block;
+      padding: 1px 5px;
+      border: 1px solid var(--rule-mid);
+      background: var(--linen);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink-sec);
+      margin-right: 3px;
+    }
+    .atelier-stamp.swarm {
+      border-color: var(--brass);
+      color: #6B5329;
+      background: #F3EBDC;
+    }
+    .atelier-stamp.sub {
+      border-color: var(--forest-active);
+      color: var(--forest-active);
+      background: #E4EFE8;
+    }
+    .atelier-stamp.ana {
+      border-color: var(--ink);
+      color: var(--linen-bright);
+      background: var(--ink);
+    }
+
+    .ink-bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      margin-bottom: 3px;
+    }
+    .ink-bar-track {
+      height: 5px;
+      background: var(--linen-pressed);
+      border: 1px solid var(--rule-mid);
+      overflow: hidden;
+    }
+    .ink-bar-fill {
+      height: 100%;
+      background: var(--forest-active);
+    }
+    .ink-bar-fill.warn { background: var(--ochre-warn); }
+    .ink-bar-fill.crit { background: var(--carmine-crit); }
+
+    /* =======================================================================
+       ZONE III — ARCHITECTURAL CROSS-SECTION PLATE (PLANCHE III INSPECTOR)
+       ======================================================================= */
+    .dossier-plate {
+      margin-top: 18px;
+      background: var(--linen-bright);
+      border: 1px solid var(--ink);
+      border-top: 3px double var(--ink);
+    }
+    .dossier-plate.collapsed .dossier-grid {
+      display: none;
+    }
+
+    .dossier-head {
+      padding: 9px 14px;
+      background: var(--linen-pressed);
+      border-bottom: 1px solid var(--rule-mid);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dossier-head-left {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+    }
+    .dossier-subject {
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dossier-grid {
+      display: grid;
+      grid-template-columns: 310px 290px minmax(0, 1fr);
+      min-height: 215px;
+    }
+
+    .dossier-col {
+      padding: 12px 14px;
+      border-right: 1px solid var(--rule-light);
+      min-width: 0;
+    }
+    .dossier-col:last-child {
+      border-right: none;
+      padding: 0;
+      max-height: 255px;
+      overflow-y: auto;
+    }
+
+    .col-caption {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 12px;
+      color: var(--ink-sec);
+      border-bottom: 1px solid var(--rule-light);
+      padding-bottom: 4px;
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .metric-cartouche-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 11px;
+    }
+    .m-cart {
+      border: 1px solid var(--rule-light);
+      background: var(--linen);
+      padding: 5px 7px;
+    }
+    .m-cart .k {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+    .m-cart .v {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Cross-hatched Architectural Section Bar */
+    .section-bar {
+      height: 10px;
+      border: 1px solid var(--ink);
+      background: var(--linen);
+      display: flex;
+      overflow: hidden;
+      margin: 5px 0 6px;
+    }
+    .sec-instr {
+      height: 100%;
+      background: repeating-linear-gradient(
+        45deg,
+        var(--brass),
+        var(--brass) 2px,
+        #D9CCB4 2px,
+        #D9CCB4 4px
+      );
+      border-right: 1px solid var(--ink);
+    }
+    .sec-conv {
+      height: 100%;
+      background: var(--forest-active);
+    }
+    .sec-conv.warn { background: var(--ochre-warn); }
+    .sec-conv.crit { background: var(--carmine-crit); }
+
+    .sec-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--ink-sec);
+    }
+
+    .turn-ledger {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .turn-ledger thead th {
+      position: sticky;
+      top: 0;
+      background: var(--linen-pressed);
+      border-bottom: 1px solid var(--ink);
+      padding: 6px 8px;
+      text-align: right;
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .turn-ledger thead th:nth-child(1),
+    .turn-ledger thead th:nth-child(2),
+    .turn-ledger thead th:nth-child(7),
+    .turn-ledger tbody td:nth-child(1),
+    .turn-ledger tbody td:nth-child(2),
+    .turn-ledger tbody td:nth-child(7) {
+      text-align: left;
+    }
+    .turn-ledger tbody td {
+      padding: 5px 8px;
+      border-bottom: 1px dotted var(--rule-mid);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .empty-folio {
+      padding: 32px 16px;
+      text-align: center;
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 1100px) {
+      .specimen-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .specimen-cell:nth-child(2) { border-right: none; }
+      .specimen-cell:nth-child(3) { padding-left: 0; border-top: 1px solid var(--pine-line); }
+      .specimen-cell:nth-child(4) { border-top: 1px solid var(--pine-line); }
+      .dossier-grid {
+        grid-template-columns: 1fr;
+      }
+      .dossier-col {
+        border-right: none;
+        border-bottom: 1px solid var(--rule-light);
+      }
+      .calibration-apothecary {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- =====================================================================
+       UPPER BOTANICAL PINE CONSERVATORY (#111C18)
+       ===================================================================== -->
+  <section class="conservatory-deck">
+    <div class="folio-wrap">
+      <header class="masthead">
+        <div class="masthead-left">
+          <a id="galleryBackLink" href="./index.html" class="back-zine" title="2. Dalga Taslak Galerisine Dön">← 2. Dalga Galeri</a>
+          <span class="folio-num">CAHIER N° XVI</span>
+          <h1 class="brand-headline">Antigravity <em>Atelier &amp; Fanzin Folyosu</em></h1>
+        </div>
+
+        <div class="masthead-right">
+          <div class="status-cartouche">
+            <span id="connDot" class="pin-dot live"></span>
+            <span id="modeLabel">Bağlanıyor…</span>
+            <span>·</span>
+            <span id="clockLabel" class="mono">--:--:--</span>
+          </div>
+
+          <div class="range-tabs" role="group" aria-label="Zaman Aralığı">
+            <button class="range-tab" data-range="24h" type="button">24 Saat</button>
+            <button class="range-tab active" data-range="7d" type="button">7 Gün</button>
+            <button class="range-tab" data-range="all" type="button">Tümü</button>
+          </div>
+
+          <button id="pauseBtn" class="pine-btn" type="button">Akışı Duraklat</button>
+          <button id="refreshBtn" class="pine-btn" type="button">Yenile</button>
+        </div>
+      </header>
+
+      <!-- Architectural Summary Specimen Strip -->
+      <div class="specimen-strip">
+        <div class="specimen-cell">
+          <div class="spec-roman">
+            <span><span class="idx">I.</span>Aktif Oturumlar</span>
+            <span class="lat">Sessions Actives</span>
+          </div>
+          <div id="kpiRunning" class="spec-figure">0</div>
+          <div id="kpiRunningSub" class="spec-caption">0 toplam izlenen · 0 boşta</div>
+        </div>
+
+        <div class="specimen-cell">
+          <div class="spec-roman">
+            <span><span class="idx">II.</span>Anlık Bağlam Hacmi</span>
+            <span class="lat">Volume Contextuel</span>
+          </div>
+          <div id="kpiActiveCtx" class="spec-figure">0</div>
+          <div id="kpiActiveCtxSub" class="spec-caption">Aktif oturumların kümülatif bağlamı</div>
+        </div>
+
+        <div class="specimen-cell">
+          <div class="spec-roman">
+            <span><span class="idx">III.</span><span id="kpiRangeTitle">7 Günlük Sarfiyat</span></span>
+            <span class="lat">Consommation</span>
+          </div>
+          <div id="kpiTotalTok" class="spec-figure">0</div>
+          <div id="kpiTotalSub" class="spec-caption">Girdi: 0 · Önbellek: 0 · Çıktı: 0</div>
+        </div>
+
+        <div class="specimen-cell">
+          <div class="spec-roman">
+            <span><span class="idx">IV.</span>Önbellek &amp; Pro 1× Bazı</span>
+            <span class="lat">Étalon OLS</span>
+          </div>
+          <div id="kpiCacheHit" class="spec-figure">0%</div>
+          <div id="kpiLearnSub" class="spec-caption">AI Pro (1×) referans modeli hazırlanıyor…</div>
+        </div>
+      </div>
+
+      <!-- Apothecary Formulation Bottle-Label Deck -->
+      <div class="apothecary-section">
+        <div class="apothecary-header">
+          <div class="section-rubric-dark">
+            <span class="rubric-tag">PLANCHE I</span>
+            <h2 class="rubric-title-dark">Hesap Formülasyon Etiketleri</h2>
+            <span class="rubric-sub-dark">(<span id="accCountText">0</span> profil kayıtlı · 5 saatlik ve 7 günlük kota büretleri)</span>
+          </div>
+
+          <div class="apothecary-controls">
+            <button id="applyLearnedBtn" class="pine-btn brass" type="button" title="Keşfedilen AI Pro (1×) temel limitlerini özel olmayan tüm hesaplara uygula">Öğrenilen Bazı Uygula</button>
+            <button id="toggleCalBtn" class="pine-btn" type="button">Kalibrasyon &amp; Gözlem Reçetesi</button>
+            <button id="toggleAddAccBtn" class="pine-btn" type="button">+ Yeni Profil Etiketi</button>
+          </div>
+        </div>
+
+        <!-- Inline Add Account Ribbon -->
+        <div id="addAccRibbon" class="add-formula-ribbon">
+          <span class="italic" style="color:var(--pistachio)">Yeni Profil Formülü:</span>
+          <input id="newAccName" class="pine-input" type="text" maxlength="40" placeholder="Profil adı (ör. Atölye Ultra)" style="width:210px" />
+          <select id="newAccPlan" class="pine-select"></select>
+          <button id="confirmAddAccBtn" class="pine-btn brass" type="button">Etiketi Oluştur</button>
+          <button id="cancelAddAccBtn" class="pine-btn" type="button">Vazgeç</button>
+        </div>
+
+        <!-- Calibration & Observation Apothecary Drawer -->
+        <div id="calDrawer" class="calibration-apothecary">
+          <div>
+            <div class="cal-col-title">
+              <span>Yüzde Gözlemi &amp; Pencere Sıfırlama</span>
+              <span class="mono" style="font-size:10.5px;font-style:normal;color:var(--brass-light)">Plan-Normalize OLS</span>
+            </div>
+            <div class="cal-form-row">
+              <select id="syncAccSelect" class="pine-select" style="min-width:175px" aria-label="Kalibre edilecek hesap"></select>
+              <input id="syncPct5h" class="pine-input" type="number" min="0" max="100" step="0.5" placeholder="5s kalan %" style="width:105px" />
+              <input id="syncPct7d" class="pine-input" type="number" min="0" max="100" step="0.5" placeholder="7g kalan %" style="width:105px" />
+              <button id="syncQuotaBtn" class="pine-btn brass" type="button">Gözlemi Kaydet</button>
+            </div>
+            <div class="cal-form-row" style="margin-bottom:0">
+              <button id="reset5hBtn" class="pine-btn" type="button">5 Saatlik Pencere Yenilendi (%100)</button>
+              <button id="reset7dBtn" class="pine-btn" type="button">7 Günlük Pencere Yenilendi (%100)</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="cal-col-title">
+              <span>Son Kaydedilen Gözlemler (<span id="obsCountText">0</span>)</span>
+              <span id="learnDetailText" class="mono" style="font-size:10px;font-style:normal;color:var(--pistachio-dim)"></span>
+            </div>
+            <div id="obsList" class="obs-list-dark"></div>
+          </div>
+        </div>
+
+        <!-- Bottle-Label Cards Grid -->
+        <div id="bottleDeck" class="bottle-deck"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sharp Brass & Double-Ink Architectural Horizon -->
+  <div class="horizon-divider"></div>
+
+  <!-- =====================================================================
+       LOWER WARM LINEN ARCHITECTURAL LEDGER (#F4F0E8)
+       ===================================================================== -->
+  <main class="linen-sheet">
+    <div class="folio-wrap">
+      <div class="ledger-rubric-bar">
+        <div class="rubric-left">
+          <span class="plate-no">Planche II —</span>
+          <h2 class="plate-title">Süreç, Swarm ve Alt Ajan Sicil Cetveli</h2>
+          <span id="ledgerSummaryText" class="plate-count">0 ana sohbet</span>
+        </div>
+
+        <div class="rubric-controls">
+          <div class="filter-pills" role="group" aria-label="Sohbet Filtresi">
+            <button class="f-pill active" data-filter="all" type="button">Tümü (<span id="cntAll">0</span>)</button>
+            <button class="f-pill" data-filter="running" type="button">Çalışan (<span id="cntRun">0</span>)</button>
+            <button class="f-pill" data-filter="highctx" type="button">Yüksek Bağlam &gt;100K (<span id="cntHigh">0</span>)</button>
+          </div>
+
+          <input id="searchInput" class="atelier-input atelier-search" type="search" placeholder="Başlık, kimlik, model, araç ara…" aria-label="Sohbet ara" />
+
+          <select id="ctxLimitSelect" class="atelier-select mono" title="Bağlam referans tavanı" aria-label="Bağlam tavanı">
+            <option value="auto" selected>Tavan: Otomatik</option>
+            <option value="200000">Tavan: 200K</option>
+            <option value="512000">Tavan: 512K</option>
+            <option value="1000000">Tavan: 1M</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Ruled Architectural Folio Table -->
+      <div class="table-sheet">
+        <table class="folio-table">
+          <colgroup>
+            <col class="fc-state" />
+            <col class="fc-title" />
+            <col class="fc-tree" />
+            <col class="fc-model" />
+            <col class="fc-ctx" />
+            <col class="fc-tok" />
+            <col class="fc-cache" />
+            <col class="fc-spark" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>Durum</th>
+              <th>Oturum &amp; Konu Başlığı</th>
+              <th>Alt Ajanlar</th>
+              <th>Model &amp; Son Araç</th>
+              <th>Anlık Bağlam</th>
+              <th>Kümülatif Token</th>
+              <th class="num">Önbellek</th>
+              <th>Eğilim</th>
+            </tr>
+          </thead>
+          <tbody id="convBody">
+            <tr><td colspan="8" class="empty-folio">Kayıt defteri okunuyor…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Planche III — Architectural Cross-Section & Turn Dossier -->
+      <section id="dossierPlate" class="dossier-plate">
+        <div class="dossier-head">
+          <div class="dossier-head-left">
+            <span class="plate-no">Planche III —</span>
+            <span id="inspTitle" class="dossier-subject">Kesit analizi için cetvelden bir oturum veya alt ajan seçin</span>
+            <span id="inspMeta" class="mono" style="font-size:10.5px;color:var(--ink-muted)"></span>
+          </div>
+          <button id="toggleDossierBtn" class="atelier-select" style="height:24px;cursor:pointer;font-size:11px" type="button">Paftayı Daralt</button>
+        </div>
+
+        <div class="dossier-grid">
+          <!-- Column 1: Telemetry & Cross-hatched Context Section -->
+          <div class="dossier-col">
+            <div class="col-caption">
+              <span>Bireysel Oturum Ölçümleri</span>
+              <span id="inspModelTag" class="mono" style="font-style:normal;font-size:10.5px"></span>
+            </div>
+
+            <div id="inspKpis" class="metric-cartouche-grid">
+              <div class="m-cart"><div class="k">Bağlam</div><div class="v">—</div></div>
+              <div class="m-cart"><div class="k">Toplam</div><div class="v">—</div></div>
+              <div class="m-cart"><div class="k">Önbellek</div><div class="v">—</div></div>
+              <div class="m-cart"><div class="k">Girdi</div><div class="v">—</div></div>
+              <div class="m-cart"><div class="k">Okunan Önb.</div><div class="v">—</div></div>
+              <div class="m-cart"><div class="k">Çıktı</div><div class="v">—</div></div>
+            </div>
+
+            <div>
+              <div class="sec-legend">
+                <span class="italic">Bağlam Penceresi Kesiti</span>
+                <span id="inspCtxCap" class="mono">—</span>
+              </div>
+              <div class="section-bar">
+                <div id="segInstr" class="sec-instr" style="width:0%"></div>
+                <div id="segConv" class="sec-conv" style="width:0%"></div>
+              </div>
+              <div id="inspCtxLegend" class="sec-legend mono">
+                <span>Talimat: —</span>
+                <span>Sohbet: —</span>
+                <span>Boş: —</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Architectural Elevation Curve -->
+          <div class="dossier-col">
+            <div class="col-caption">
+              <span>Tur Bazlı Bağlam Kesit Eğrisi</span>
+              <span id="inspChartRange" class="mono" style="font-style:normal;font-size:10.5px"></span>
+            </div>
+            <div id="inspChart">
+              <div class="empty-folio" style="padding:28px 0">Oturum seçilmedi</div>
+            </div>
+          </div>
+
+          <!-- Column 3: Turn-by-Turn Ledger -->
+          <div class="dossier-col">
+            <table class="turn-ledger mono">
+              <thead>
+                <tr>
+                  <th>Tur</th>
+                  <th>Saat</th>
+                  <th>Girdi</th>
+                  <th>Önbellek</th>
+                  <th>Çıktı</th>
+                  <th>Bağlam</th>
+                  <th>Çalışan Araçlar</th>
+                </tr>
+              </thead>
+              <tbody id="inspHistory">
+                <tr><td colspan="7" class="empty-folio">Tur dökümünü incelemek için bir satıra tıklayın.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const DEFAULT_PLANS = [
+        { id: "pro", label: "AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0 },
+        { id: "ultra-5x", label: "AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0 },
+        { id: "ultra-20x", label: "AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0 },
+        { id: "custom", label: "Özel Limit", shortLabel: "Özel", multiplier: null }
+      ];
+
+      function buildDemoSnapshot() {
+        const nowSec = Math.floor(Date.now() / 1000);
+        return {
+          demo: true,
+          mode: "disk",
+          range: "7d",
+          serverTime: new Date().toISOString(),
+          plans: DEFAULT_PLANS,
+          summary: {
+            runningCount: 2,
+            idleCount: 3,
+            totalTracked: 5,
+            totalChildren: 4,
+            activeTotals: { contextTokens: 458600, totalTokens: 7040200 },
+            allTotals: {
+              totalTokens: 31240000,
+              inputTokens: 3410000,
+              cacheReadTokens: 26210000,
+              outputTokens: 1620000,
+              cacheHitPct: 88
+            }
+          },
+          windowUsage: {
+            activeAccountId: "acc-1",
+            plans: DEFAULT_PLANS,
+            accounts: [
+              {
+                id: "acc-1",
+                name: "Atölye Baş Mimar",
+                isActive: true,
+                plan: "ultra-5x",
+                planLabel: "AI Ultra (5×)",
+                planShortLabel: "Ultra 5×",
+                planMultiplier: 5.0,
+                limit5h: 75000000,
+                limit7d: 550000000,
+                last5h: { remainPct: 76.5, effectiveUsed: 17625000, limit: 75000000, nextRollOffEpoch: nowSec + 7800 },
+                last7d: { remainPct: 84.8, effectiveUsed: 83600000, limit: 550000000, turns: 208 }
+              },
+              {
+                id: "acc-2",
+                name: "Kişisel Eskiz Defteri",
+                isActive: false,
+                plan: "pro",
+                planLabel: "AI Pro (1×)",
+                planShortLabel: "Pro 1×",
+                planMultiplier: 1.0,
+                limit5h: 15000000,
+                limit7d: 110000000,
+                last5h: { remainPct: 29.0, effectiveUsed: 10650000, limit: 15000000, nextRollOffEpoch: nowSec + 3900 },
+                last7d: { remainPct: 62.4, effectiveUsed: 41360000, limit: 110000000, turns: 92 }
+              },
+              {
+                id: "acc-3",
+                name: "Paris Yayın Kolektifi",
+                isActive: false,
+                plan: "ultra-20x",
+                planLabel: "AI Ultra (20×)",
+                planShortLabel: "Ultra 20×",
+                planMultiplier: 20.0,
+                limit5h: 300000000,
+                limit7d: 2200000000,
+                last5h: { remainPct: 95.2, effectiveUsed: 14400000, limit: 300000000, nextRollOffEpoch: nowSec + 14100 },
+                last7d: { remainPct: 96.8, effectiveUsed: 70400000, limit: 2200000000, turns: 118 }
+              },
+              {
+                id: "acc-4",
+                name: "Deneysel Kalibrasyon",
+                isActive: false,
+                plan: "custom",
+                planLabel: "Özel Limit",
+                planShortLabel: "Özel",
+                planMultiplier: null,
+                limit5h: 45000000,
+                limit7d: 260000000,
+                last5h: { remainPct: 100.0, effectiveUsed: 0, limit: 45000000, nextRollOffEpoch: 0 },
+                last7d: { remainPct: 90.5, effectiveUsed: 24700000, limit: 260000000, turns: 31 }
+              }
+            ],
+            learning: {
+              observationCount: 11,
+              limit5h: 15000000,
+              limit7d: 110000000,
+              consistencyPct: 95,
+              statusText: "AI Pro (1×) baz: 5s ~ 15.00M · 7g ~ 110.00M (11 gözlem, uyum %95)",
+              recent: [
+                { id: "obs-1", accountName: "Atölye Baş Mimar", window: "5h", remainPct: 76.5, at: nowSec - 740 },
+                { id: "obs-2", accountName: "Kişisel Eskiz Defteri", window: "5h", remainPct: 29.0, at: nowSec - 3400 },
+                { id: "obs-3", accountName: "Atölye Baş Mimar", window: "7d", remainPct: 85.0, at: nowSec - 6900 }
+              ]
+            }
+          },
+          conversations: [
+            {
+              id: "c4a8de16-d984-4c0b-9b2d-17f9265fd981",
+              title: "İkinci Dalga Deneysel Arayüz Folyoları ve Mimarlık Seçkisi",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 9,
+              effectiveUpdateEpoch: nowSec - 3,
+              hasChildren: true,
+              swarmCount: 3,
+              subagentCount: 0,
+              activeChildrenCount: 2,
+              metrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 102400,
+                contextWindowLimit: 1000000,
+                estInstructionsTokens: 23200,
+                totalTokens: 1580000,
+                totalInputTokens: 178000,
+                totalCacheReadTokens: 1316000,
+                totalOutputTokens: 86000,
+                plannerTurns: 19,
+                stepCount: 58,
+                cacheHitPct: 88,
+                lastStepType: "PLANNER_RESPONSE",
+                lastPlannerHadTools: true,
+                lastTools: ["swarm", "read_board"],
+                sparkline: [31000, 46000, 59000, 72000, 84000, 93000, 102400]
+              },
+              cumulativeMetrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 318400,
+                contextWindowLimit: 4000000,
+                totalTokens: 5180000,
+                totalInputTokens: 576000,
+                totalCacheReadTokens: 4294000,
+                totalOutputTokens: 310000,
+                plannerTurns: 65,
+                stepCount: 192,
+                cacheHitPct: 88,
+                lastStepType: "PLANNER_RESPONSE",
+                lastPlannerHadTools: true,
+                lastTools: ["write_file", "read_file"],
+                sparkline: [68000, 118000, 169000, 212000, 256000, 289000, 318400]
+              },
+              children: [
+                {
+                  id: "f16a4021-88c1-44e9-901a-8b10e4a92c16",
+                  isChild: true,
+                  childKind: "swarm",
+                  childLabel: "@wave2-d",
+                  title: "Fransız Atölye Fanzini ve NeXTSTEP İş İstasyonu",
+                  runState: "RUN_STATE_RUNNING",
+                  updateEpoch: nowSec - 3,
+                  metrics: {
+                    model: "gemini-2.5-pro",
+                    currentContextTokens: 84200,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 21400,
+                    totalTokens: 1420000,
+                    totalInputTokens: 156000,
+                    totalCacheReadTokens: 1176000,
+                    totalOutputTokens: 88000,
+                    plannerTurns: 17,
+                    stepCount: 49,
+                    cacheHitPct: 88,
+                    lastStepType: "PLANNER_RESPONSE",
+                    lastPlannerHadTools: true,
+                    lastTools: ["write_file"],
+                    sparkline: [25000, 39000, 52000, 64000, 74000, 84200]
+                  }
+                },
+                {
+                  id: "a10b9932-11f4-4c88-b291-09c45d1287aa",
+                  isChild: true,
+                  childKind: "swarm",
+                  childLabel: "@wave2-a",
+                  title: "Japon Washi Defteri ve Apollo Uçuş Konsolu",
+                  runState: "RUN_STATE_RUNNING",
+                  updateEpoch: nowSec - 14,
+                  metrics: {
+                    model: "gemini-2.5-pro",
+                    currentContextTokens: 73600,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 21400,
+                    totalTokens: 1210000,
+                    totalInputTokens: 134000,
+                    totalCacheReadTokens: 1002000,
+                    totalOutputTokens: 74000,
+                    plannerTurns: 16,
+                    stepCount: 45,
+                    cacheHitPct: 88,
+                    lastStepType: "PLANNER_RESPONSE",
+                    lastPlannerHadTools: false,
+                    lastTools: ["edit_file"],
+                    sparkline: [22000, 34000, 47000, 58000, 73600]
+                  }
+                },
+                {
+                  id: "d891e404-77a2-419b-830c-5519b7a310ef",
+                  isChild: true,
+                  childKind: "swarm",
+                  childLabel: "@wave2-verifier",
+                  title: "İkinci Dalga Sözdizimi ve Tasarım Denetçisi",
+                  runState: "RUN_STATE_IDLE",
+                  updateEpoch: nowSec - 95,
+                  metrics: {
+                    model: "gemini-2.5-pro",
+                    currentContextTokens: 58200,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 21000,
+                    totalTokens: 970000,
+                    totalInputTokens: 108000,
+                    totalCacheReadTokens: 800000,
+                    totalOutputTokens: 62000,
+                    plannerTurns: 13,
+                    stepCount: 40,
+                    cacheHitPct: 88,
+                    lastTools: ["swarm_wait"],
+                    sparkline: [21000, 31000, 42000, 50000, 58200]
+                  }
+                }
+              ]
+            },
+            {
+              id: "9d22f0a4-7b11-48d3-9a6c-4501bc928311",
+              title: "Artımlı transcript.jsonl Byte-Offset Okuyucu Optimizasyonu",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 24,
+              effectiveUpdateEpoch: nowSec - 24,
+              hasChildren: true,
+              swarmCount: 0,
+              subagentCount: 1,
+              activeChildrenCount: 0,
+              metrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 140200,
+                contextWindowLimit: 1000000,
+                estInstructionsTokens: 19800,
+                totalTokens: 1860200,
+                totalInputTokens: 205000,
+                totalCacheReadTokens: 1555200,
+                totalOutputTokens: 100000,
+                plannerTurns: 23,
+                stepCount: 71,
+                cacheHitPct: 88,
+                lastStepType: "PLANNER_RESPONSE",
+                lastPlannerHadTools: false,
+                lastTools: ["run_command", "read_file"],
+                sparkline: [36000, 59000, 82000, 104000, 123000, 140200]
+              },
+              cumulativeMetrics: {
+                model: "gemini-2.5-pro",
+                currentContextTokens: 186400,
+                contextWindowLimit: 2000000,
+                totalTokens: 2420200,
+                totalInputTokens: 265000,
+                totalCacheReadTokens: 2025200,
+                totalOutputTokens: 130000,
+                plannerTurns: 31,
+                stepCount: 93,
+                cacheHitPct: 88,
+                lastTools: ["run_command", "read_file"],
+                sparkline: [46000, 78000, 108000, 139000, 165000, 186400]
+              },
+              children: [
+                {
+                  id: "1b77c3d9-6e45-4c02-98a1-3349f0019a77",
+                  isChild: true,
+                  childKind: "subagent",
+                  childLabel: "code-explorer",
+                  title: "Önbellek imzası ve dosya boyutu karşılaştırması",
+                  runState: "RUN_STATE_IDLE",
+                  updateEpoch: nowSec - 410,
+                  metrics: {
+                    model: "gemini-2.5-flash",
+                    currentContextTokens: 46200,
+                    contextWindowLimit: 1000000,
+                    estInstructionsTokens: 16000,
+                    totalTokens: 560000,
+                    totalInputTokens: 60000,
+                    totalCacheReadTokens: 470000,
+                    totalOutputTokens: 30000,
+                    plannerTurns: 8,
+                    stepCount: 22,
+                    cacheHitPct: 89,
+                    lastTools: ["read_file"],
+                    sparkline: [18000, 26000, 35000, 46200]
+                  }
+                }
+              ]
+            },
+            {
+              id: "4e19b7a2-0c38-4b11-8e77-78123a904f55",
+              title: "Plan-Normalize OLS Regresyon Motoru ve Çoklu Abonelik Katmanları",
+              runState: "RUN_STATE_IDLE",
+              updateEpoch: nowSec - 3700,
+              effectiveUpdateEpoch: nowSec - 3700,
+              hasChildren: false,
+              swarmCount: 0,
+              subagentCount: 0,
+              activeChildrenCount: 0,
+              metrics: {
+                model: "claude-sonnet-4-5",
+                currentContextTokens: 158400,
+                contextWindowLimit: 200000,
+                estInstructionsTokens: 18500,
+                totalTokens: 9120000,
+                totalInputTokens: 930000,
+                totalCacheReadTokens: 7770000,
+                totalOutputTokens: 420000,
+                plannerTurns: 45,
+                stepCount: 136,
+                cacheHitPct: 89,
+                lastTools: ["edit_file"],
+                sparkline: [48000, 76000, 102000, 124000, 143000, 158400]
+              }
+            },
+            {
+              id: "6a80d11c-92f4-4d05-b310-6198c002e188",
+              title: "Bağımsız Windows Başlatıcısı (start.bat) Soket Yoklaması",
+              runState: "RUN_STATE_IDLE",
+              updateEpoch: nowSec - 18200,
+              effectiveUpdateEpoch: nowSec - 18200,
+              hasChildren: false,
+              swarmCount: 0,
+              subagentCount: 0,
+              activeChildrenCount: 0,
+              metrics: {
+                model: "gemini-2.5-flash",
+                currentContextTokens: 34800,
+                contextWindowLimit: 1000000,
+                estInstructionsTokens: 17200,
+                totalTokens: 410000,
+                totalInputTokens: 52000,
+                totalCacheReadTokens: 328000,
+                totalOutputTokens: 30000,
+                plannerTurns: 7,
+                stepCount: 19,
+                cacheHitPct: 86,
+                lastTools: ["write_file"],
+                sparkline: [17200, 22400, 28900, 34800]
+              }
+            }
+          ]
+        };
+      }
+
+      function buildDemoHistory(m) {
+        const pts = (m && m.sparkline && m.sparkline.length) ? m.sparkline : [24000, 41000, 58000, 76000];
+        const now = Date.now();
+        return pts.map((ctx, idx) => ({
+          step: (idx + 1) * 3,
+          at: new Date(now - (pts.length - idx) * 92000).toISOString(),
+          input: Math.round(ctx * 0.13),
+          cache: Math.round(ctx * 0.87),
+          output: 1900 + idx * 440,
+          context: ctx,
+          tools: idx === pts.length - 1 ? (m && m.lastTools ? m.lastTools : ["read_file"]) : ["read_file", "edit_file"]
+        }));
+      }
+
+      const state = {
+        snapshot: null,
+        isOfflineDemo: false,
+        range: "7d",
+        filter: "all",
+        search: "",
+        ctxLimit: "auto",
+        paused: false,
+        eventSource: null,
+        selectedId: null,
+        expandedIds: new Set(["c4a8de16-d984-4c0b-9b2d-17f9265fd981"]),
+        dossierCollapsed: false,
+        calOpen: false,
+        addAccOpen: false,
+        editingLimitAccId: null,
+        confirmDeleteAccId: null,
+        renamingAccId: null,
+        lastActiveAccId: null
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      if (window.location.protocol.startsWith("http") && !window.location.pathname.includes("/drafts-v2/")) {
+        $("galleryBackLink").setAttribute("href", "/drafts-v2");
+      }
+
+      function esc(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtNum(n) {
+        if (n == null || isNaN(n)) return "0";
+        const v = Number(n);
+        if (v >= 1_000_000_000) return (v / 1_000_000_000).toFixed(2) + "B";
+        if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + "M";
+        if (v >= 1_000) return (v / 1_000).toFixed(1) + "K";
+        return String(Math.round(v));
+      }
+
+      function fmtExact(n) {
+        return Number(n || 0).toLocaleString("tr-TR");
+      }
+
+      function fmtRelative(epochSec) {
+        if (!epochSec) return "bilinmiyor";
+        const diff = Math.max(0, Math.floor(Date.now() / 1000 - epochSec));
+        if (diff < 5) return "az önce";
+        if (diff < 60) return diff + " sn önce";
+        if (diff < 3600) return Math.floor(diff / 60) + " dk önce";
+        if (diff < 86400) return Math.floor(diff / 3600) + " sa önce";
+        return Math.floor(diff / 86400) + " gün önce";
+      }
+
+      function fmtCountdown(targetEpoch) {
+        if (!targetEpoch) return "hazır";
+        const diff = Math.max(0, Math.floor(targetEpoch - Date.now() / 1000));
+        if (diff <= 0) return "sıfırlanıyor";
+        const h = Math.floor(diff / 3600);
+        const m = Math.floor((diff % 3600) / 60);
+        return h > 0 ? (h + "s " + m + "dk") : (m + "dk");
+      }
+
+      function parseTokenLimit(raw) {
+        const cleaned = String(raw || "").trim().replace(/[\s_]/g, "");
+        if (!cleaned) return null;
+        const m = cleaned.match(/^(\d+(?:[.,]\d+)*)([kmb])?$/i);
+        if (!m) return null;
+        let numStr = m[1];
+        const suffix = (m[2] || "").toLowerCase();
+        if (!suffix && /^\d{1,3}(\.\d{3})+$/.test(numStr)) {
+          numStr = numStr.replace(/\./g, "");
+        } else {
+          numStr = numStr.replace(",", ".");
+        }
+        const base = parseFloat(numStr);
+        if (isNaN(base) || base <= 0) return null;
+        const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+        return Math.round(base * mult);
+      }
+
+      function fmtLimitInput(n) {
+        const v = Number(n || 0);
+        if (!v) return "";
+        if (v >= 1_000_000 && v % 100_000 === 0) return Number((v / 1_000_000).toFixed(2)) + "M";
+        if (v >= 1_000 && v % 1_000 === 0) return Math.round(v / 1_000) + "K";
+        return String(Math.round(v));
+      }
+
+      function getPlans(snap) {
+        if (Array.isArray(snap && snap.plans) && snap.plans.length) return snap.plans;
+        if (Array.isArray(snap && snap.windowUsage && snap.windowUsage.plans) && snap.windowUsage.plans.length) {
+          return snap.windowUsage.plans;
+        }
+        return DEFAULT_PLANS;
+      }
+
+      async function postJson(url, body) {
+        if (!state.isOfflineDemo) {
+          try {
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body || {})
+            });
+            if (res.ok) {
+              await fetchOnce();
+              return true;
+            }
+          } catch (_) {
+            // Fall through to local offline simulation
+          }
+        }
+        applyDemoMutation(url, body || {});
+        render(true);
+        return true;
+      }
+
+      function applyDemoMutation(url, body) {
+        const wu = state.snapshot && state.snapshot.windowUsage;
+        if (!wu) return;
+        const plans = getPlans(state.snapshot);
+        const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
+        const base5 = (wu.learning && wu.learning.limit5h) || 15000000;
+        const base7 = (wu.learning && wu.learning.limit7d) || 110000000;
+
+        if (url === "/api/accounts/switch") {
+          wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
+          wu.activeAccountId = body.accountId;
+        } else if (url === "/api/accounts/add") {
+          if (wu.accounts.length >= 16) return;
+          const p = planMap[body.plan] || planMap.pro;
+          const mult = p.multiplier || 1;
+          const id = "acc-" + Date.now();
+          const l5 = Math.round(base5 * mult);
+          const l7 = Math.round(base7 * mult);
+          wu.accounts.push({
+            id,
+            name: body.name || ("Profil " + (wu.accounts.length + 1)),
+            isActive: false,
+            plan: p.id,
+            planLabel: p.label,
+            planShortLabel: p.shortLabel,
+            planMultiplier: p.multiplier,
+            limit5h: l5,
+            limit7d: l7,
+            last5h: { remainPct: 100, effectiveUsed: 0, limit: l5, nextRollOffEpoch: 0 },
+            last7d: { remainPct: 100, effectiveUsed: 0, limit: l7, turns: 0 }
+          });
+        } else if (url === "/api/accounts/delete") {
+          if (wu.accounts.length <= 1) return;
+          const target = wu.accounts.find((a) => a.id === body.accountId);
+          const wasActive = target && target.isActive;
+          wu.accounts = wu.accounts.filter((a) => a.id !== body.accountId);
+          if (wasActive && wu.accounts[0]) {
+            wu.accounts[0].isActive = true;
+            wu.activeAccountId = wu.accounts[0].id;
+          }
+        } else if (url === "/api/accounts/update") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.name) acc.name = body.name;
+          if (body.plan && planMap[body.plan]) {
+            const p = planMap[body.plan];
+            acc.plan = p.id;
+            acc.planLabel = p.label;
+            acc.planShortLabel = p.shortLabel;
+            acc.planMultiplier = p.multiplier;
+            if (p.multiplier) {
+              acc.limit5h = Math.round(base5 * p.multiplier);
+              acc.limit7d = Math.round(base7 * p.multiplier);
+            }
+          }
+          if (body.limit5h) acc.limit5h = body.limit5h;
+          if (body.limit7d) acc.limit7d = body.limit7d;
+          acc.last5h.limit = acc.limit5h;
+          acc.last7d.limit = acc.limit7d;
+        } else if (url === "/api/accounts/apply-learned") {
+          wu.accounts.forEach((acc) => {
+            if (acc.plan !== "custom" && acc.planMultiplier) {
+              acc.limit5h = Math.round(base5 * acc.planMultiplier);
+              acc.limit7d = Math.round(base7 * acc.planMultiplier);
+              acc.last5h.limit = acc.limit5h;
+              acc.last7d.limit = acc.limit7d;
+            }
+          });
+        } else if (url === "/api/quota/sync") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (body.remainPct5h != null) {
+            acc.last5h.remainPct = body.remainPct5h;
+            acc.last5h.effectiveUsed = Math.round(acc.limit5h * (1 - body.remainPct5h / 100));
+            wu.learning.recent.unshift({ id: "obs-" + Date.now(), accountName: acc.name, window: "5h", remainPct: body.remainPct5h, at: nowSec });
+          }
+          if (body.remainPct7d != null) {
+            acc.last7d.remainPct = body.remainPct7d;
+            acc.last7d.effectiveUsed = Math.round(acc.limit7d * (1 - body.remainPct7d / 100));
+            wu.learning.recent.unshift({ id: "obs-" + (Date.now() + 1), accountName: acc.name, window: "7d", remainPct: body.remainPct7d, at: nowSec });
+          }
+        } else if (url === "/api/quota/reset") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
+          if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+        } else if (url === "/api/observations/delete") {
+          wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
+        }
+      }
+
+      function renderSparkline(values) {
+        if (!values || values.length < 2) {
+          return '<span class="mono" style="color:var(--ink-muted)">—</span>';
+        }
+        const w = 64, h = 20, pad = 2;
+        const max = Math.max(...values, 1);
+        const min = Math.min(...values, 0);
+        const span = Math.max(max - min, 1);
+        const pts = values.map((v, i) => {
+          const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((v - min) / span) * (h - pad * 2);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+        const last = pts.split(" ").pop().split(",");
+        return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="display:block">' +
+          '<polyline fill="none" stroke="#1A1917" stroke-width="1.3" points="' + pts + '" />' +
+          '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="1.8" fill="#9C8253" />' +
+          '</svg>';
+      }
+
+      function renderApothecaryAccounts(snap, force) {
+        const wu = snap.windowUsage;
+        if (!wu || !wu.accounts) return;
+
+        $("accCountText").textContent = String(wu.accounts.length);
+        $("toggleAddAccBtn").disabled = wu.accounts.length >= 16;
+
+        const plans = getPlans(snap);
+        const newPlanSel = $("newAccPlan");
+        if (!newPlanSel.options.length) {
+          newPlanSel.innerHTML = plans.map((p) =>
+            '<option value="' + esc(p.id) + '">' + esc(p.label || p.shortLabel) + '</option>'
+          ).join("");
+        }
+
+        const deckEl = $("bottleDeck");
+        const activeEl = document.activeElement;
+        const busy = !force && (
+          Boolean(state.confirmDeleteAccId) ||
+          Boolean(state.renamingAccId) ||
+          (activeEl && deckEl.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT"))
+        );
+
+        if (!busy) {
+          const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
+          const canDelete = wu.accounts.length > 1;
+
+          deckEl.innerHTML = wu.accounts.map((acc, index) => {
+            const lotNo = String(index + 1).padStart(2, "0");
+            const w5 = acc.last5h || {};
+            const w7 = acc.last7d || {};
+            const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
+            const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
+            const cls5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "";
+            const cls7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "";
+
+            const planId = planById[acc.plan] ? acc.plan : "pro";
+            const isCustom = planId === "custom";
+            const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
+            const isConfirmDel = canDelete && state.confirmDeleteAccId === acc.id;
+            const isRenaming = state.renamingAccId === acc.id;
+
+            const planOpts = plans.map((p) =>
+              '<option value="' + esc(p.id) + '" ' + (p.id === planId ? "selected" : "") + '>' + esc(p.label || p.shortLabel) + '</option>'
+            ).join("");
+
+            const headBlock = isRenaming
+              ? '<div style="display:flex;gap:5px;width:100%">' +
+                  '<input class="pine-input" style="flex:1;height:24px" data-rename-inp="' + esc(acc.id) + '" type="text" value="' + esc(acc.name) + '" maxlength="40" />' +
+                  '<button class="bl-mini-btn" data-act="save-rename" data-acc="' + esc(acc.id) + '" type="button">Kaydet</button>' +
+                '</div>'
+              : '<div class="bl-lot-wrap">' +
+                  '<span class="bl-lot">LOT ' + lotNo + '</span>' +
+                  '<span class="bl-name" data-act="start-rename" data-acc="' + esc(acc.id) + '" title="Adı düzenlemek için tıklayın">' + esc(acc.name) + '</span>' +
+                '</div>' +
+                '<div class="bl-actions">' +
+                  (acc.isActive
+                    ? '<span class="bl-seal">AKTİF FORMÜL</span>'
+                    : '<button class="bl-mini-btn" data-act="switch" data-acc="' + esc(acc.id) + '" type="button">Aktif Yap</button>') +
+                  (canDelete
+                    ? '<button class="bl-mini-btn del" data-act="ask-del" data-acc="' + esc(acc.id) + '" type="button" title="Profili kaldır">Sil</button>'
+                    : '') +
+                '</div>';
+
+            const confirmHtml = isConfirmDel
+              ? '<div class="bl-inline-box">' +
+                  '<span>Bu profil kaydı silinsin mi?</span>' +
+                  '<div style="display:flex;gap:5px">' +
+                    '<button class="bl-mini-btn del" style="flex:1" data-act="confirm-del" data-acc="' + esc(acc.id) + '" type="button">Evet, Sil</button>' +
+                    '<button class="bl-mini-btn" style="flex:1" data-act="cancel-del" data-acc="' + esc(acc.id) + '" type="button">İptal</button>' +
+                  '</div>' +
+                '</div>'
+              : '';
+
+            const customHtml = isEditingLimits
+              ? '<div class="bl-inline-box" data-limit-box="' + esc(acc.id) + '">' +
+                  '<div style="display:flex;align-items:center;gap:6px">' +
+                    '<span class="mono" style="width:28px">5s:</span>' +
+                    '<input class="pine-input" style="flex:1;height:23px" data-lim5 type="text" value="' + esc(fmtLimitInput(w5.limit || acc.limit5h)) + '" placeholder="45M" />' +
+                    '<span class="mono" style="width:28px">7g:</span>' +
+                    '<input class="pine-input" style="flex:1;height:23px" data-lim7 type="text" value="' + esc(fmtLimitInput(w7.limit || acc.limit7d)) + '" placeholder="260M" />' +
+                  '</div>' +
+                  '<button class="pine-btn brass" style="padding:3px 8px;font-size:10.5px" data-act="save-limits" data-acc="' + esc(acc.id) + '" type="button">Özel Limitleri Uygula</button>' +
+                '</div>'
+              : '';
+
+            return '<article class="bottle-label ' + (acc.isActive ? "active" : "") + '">' +
+              '<div class="bl-head">' + headBlock + '</div>' +
+              confirmHtml +
+              '<div class="bl-spec-row">' +
+                '<select class="bl-plan-select" data-plan-sel="' + esc(acc.id) + '" aria-label="Abonelik planı">' + planOpts + '</select>' +
+                (isCustom
+                  ? '<button class="bl-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" type="button">' + (isEditingLimits ? "Kapat" : "Dozaj Limitleri") + '</button>'
+                  : '<span class="bl-dosage">5s: ' + fmtNum(w5.limit || acc.limit5h) + ' · 7g: ' + fmtNum(w7.limit || acc.limit7d) + '</span>') +
+              '</div>' +
+              customHtml +
+              '<div class="burette-group">' +
+                '<div class="burette-line">' +
+                  '<span class="burette-lbl">5 Saat</span>' +
+                  '<div class="burette-tube"><div class="burette-fill ' + cls5 + '" style="width:' + p5.toFixed(1) + '%"></div></div>' +
+                  '<span class="burette-pct">' + p5.toFixed(0) + '%</span>' +
+                '</div>' +
+                '<div class="burette-line">' +
+                  '<span class="burette-lbl">7 Gün</span>' +
+                  '<div class="burette-tube"><div class="burette-fill ' + cls7 + '" style="width:' + p7.toFixed(1) + '%"></div></div>' +
+                  '<span class="burette-pct">' + p7.toFixed(0) + '%</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="bl-foot">' +
+                '<span>5s yenilenme: ' + fmtCountdown(w5.nextRollOffEpoch) + '</span>' +
+                '<span>7g: ' + fmtExact(w7.turns || 0) + ' tur</span>' +
+              '</div>' +
+            '</article>';
+          }).join("");
+
+          deckEl.querySelectorAll("[data-plan-sel]").forEach((sel) => {
+            sel.addEventListener("change", async () => {
+              const accId = sel.dataset.planSel;
+              const plan = sel.value;
+              if (plan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
+              await postJson("/api/accounts/update", { accountId: accId, plan });
+            });
+          });
+
+          deckEl.querySelectorAll("[data-rename-inp]").forEach((inp) => {
+            inp.focus();
+            inp.select();
+            inp.addEventListener("keydown", async (ev) => {
+              if (ev.key === "Enter") {
+                const name = inp.value.trim();
+                const accId = inp.dataset.renameInp;
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderApothecaryAccounts(state.snapshot, true);
+              } else if (ev.key === "Escape") {
+                state.renamingAccId = null;
+                renderApothecaryAccounts(state.snapshot, true);
+              }
+            });
+          });
+
+          deckEl.querySelectorAll("[data-act]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const act = btn.dataset.act;
+              const accId = btn.dataset.acc;
+              if (act === "switch") {
+                await postJson("/api/accounts/switch", { accountId: accId });
+              } else if (act === "start-rename") {
+                state.renamingAccId = accId;
+                renderApothecaryAccounts(state.snapshot, true);
+              } else if (act === "save-rename") {
+                const inp = deckEl.querySelector('[data-rename-inp="' + CSS.escape(accId) + '"]');
+                const name = inp ? inp.value.trim() : "";
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderApothecaryAccounts(state.snapshot, true);
+              } else if (act === "ask-del") {
+                state.confirmDeleteAccId = accId;
+                renderApothecaryAccounts(state.snapshot, true);
+              } else if (act === "cancel-del") {
+                state.confirmDeleteAccId = null;
+                renderApothecaryAccounts(state.snapshot, true);
+              } else if (act === "confirm-del") {
+                state.confirmDeleteAccId = null;
+                await postJson("/api/accounts/delete", { accountId: accId });
+              } else if (act === "toggle-limits") {
+                state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+                renderApothecaryAccounts(state.snapshot, true);
+              } else if (act === "save-limits") {
+                const box = deckEl.querySelector('[data-limit-box="' + CSS.escape(accId) + '"]');
+                const l5 = parseTokenLimit(box && box.querySelector("[data-lim5]") ? box.querySelector("[data-lim5]").value : "");
+                const l7 = parseTokenLimit(box && box.querySelector("[data-lim7]") ? box.querySelector("[data-lim7]").value : "");
+                if (!l5 && !l7) return;
+                const payload = { accountId: accId, plan: "custom" };
+                if (l5) payload.limit5h = l5;
+                if (l7) payload.limit7d = l7;
+                state.editingLimitAccId = null;
+                await postJson("/api/accounts/update", payload);
+              }
+            });
+          });
+        }
+
+        const syncSel = $("syncAccSelect");
+        const prevVal = syncSel.value;
+        const activeChanged = wu.activeAccountId && wu.activeAccountId !== state.lastActiveAccId;
+        state.lastActiveAccId = wu.activeAccountId || state.lastActiveAccId;
+
+        if (document.activeElement !== syncSel) {
+          syncSel.innerHTML = wu.accounts.map((a) =>
+            '<option value="' + esc(a.id) + '">' + esc(a.name) + ' (' + esc(a.planShortLabel || "Pro 1×") + ')' + (a.isActive ? " — Aktif" : "") + '</option>'
+          ).join("");
+          if (activeChanged && wu.accounts.some((a) => a.id === wu.activeAccountId)) {
+            syncSel.value = wu.activeAccountId;
+          } else if (prevVal && wu.accounts.some((a) => a.id === prevVal)) {
+            syncSel.value = prevVal;
+          } else if (wu.activeAccountId) {
+            syncSel.value = wu.activeAccountId;
+          }
+        }
+
+        const learn = wu.learning || {};
+        const statusLine = learn.statusText ||
+          ("Pro 1× baz (" + (learn.observationCount || 0) + " gözlem): 5s ~ " + fmtNum(learn.limit5h || 0) + " · 7g ~ " + fmtNum(learn.limit7d || 0));
+        $("kpiLearnSub").textContent = statusLine;
+        $("learnDetailText").textContent = "5s: " + fmtNum(learn.limit5h || 0) + " · 7g: " + fmtNum(learn.limit7d || 0);
+
+        const recents = learn.recent || [];
+        $("obsCountText").textContent = String(recents.length);
+        const obsEl = $("obsList");
+        obsEl.innerHTML = recents.length
+          ? recents.slice(0, 14).map((o) => {
+              const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+              return '<div class="obs-row-dark mono">' +
+                '<span>' + esc(o.accountName) + ' · ' + (o.window === "5h" ? "5s" : "7g") + ' <strong>%' + o.remainPct + '</strong> (' + t + ')</span>' +
+                '<button class="bl-mini-btn del" data-del-obs="' + esc(o.id) + '" type="button">Sil</button>' +
+              '</div>';
+            }).join("")
+          : '<div class="italic" style="color:var(--pistachio-dim);font-size:11.5px">Henüz kalibrasyon gözlemi kaydedilmedi.</div>';
+
+        obsEl.querySelectorAll("[data-del-obs]").forEach((b) => {
+          b.addEventListener("click", () => postJson("/api/observations/delete", { id: b.dataset.delObs }));
+        });
+      }
+
+      function resolveCtxLimit(m, mult, isCum) {
+        const safeMult = Math.max(1, Number(mult) || 1);
+        if (state.ctxLimit === "auto") {
+          if (isCum && m && m.contextWindowLimit) return Number(m.contextWindowLimit);
+          return Number((m && m.contextWindowLimit) || 512000) * safeMult;
+        }
+        return Number(state.ctxLimit) * safeMult;
+      }
+
+      function render(forceAccounts) {
+        const snap = state.snapshot;
+        if (!snap) return;
+
+        const dot = $("connDot");
+        const modeLbl = $("modeLabel");
+        if (state.paused) {
+          dot.className = "pin-dot warn";
+          modeLbl.textContent = "Akış Duraklatıldı";
+        } else if (snap.demo) {
+          dot.className = "pin-dot warn";
+          modeLbl.textContent = "Çevrimdışı Örnek Veri";
+        } else if (snap.mode === "hybrid") {
+          dot.className = "pin-dot live";
+          modeLbl.textContent = "API + Disk (Canlı)";
+        } else {
+          dot.className = "pin-dot warn";
+          modeLbl.textContent = "Disk Modu";
+        }
+        $("clockLabel").textContent = new Date(snap.serverTime || Date.now()).toLocaleTimeString("tr-TR");
+
+        const s = snap.summary;
+        const rangeLabels = { "24h": "24 Saatlik Sarfiyat", "7d": "7 Günlük Sarfiyat", "all": "Tüm Zamanlar Sarfiyatı" };
+        $("kpiRangeTitle").textContent = rangeLabels[snap.range || state.range] || "Kümülatif Sarfiyat";
+        $("kpiRunning").textContent = s.runningCount + " aktif";
+        $("kpiRunningSub").textContent = s.totalTracked + " ana sohbet · " + s.idleCount + " boşta" + (s.totalChildren ? (" · +" + s.totalChildren + " alt ajan") : "");
+        $("kpiActiveCtx").textContent = fmtNum(s.activeTotals.contextTokens);
+        $("kpiActiveCtxSub").textContent = "Aktif toplam: " + fmtNum(s.activeTotals.totalTokens) + " token";
+        $("kpiTotalTok").textContent = fmtNum(s.allTotals.totalTokens);
+        $("kpiTotalSub").textContent = "Girdi: " + fmtNum(s.allTotals.inputTokens) + " · Önb: " + fmtNum(s.allTotals.cacheReadTokens) + " · Çıktı: " + fmtNum(s.allTotals.outputTokens);
+        $("kpiCacheHit").textContent = s.allTotals.cacheHitPct + "%";
+
+        $("ledgerSummaryText").textContent = s.totalTracked + " ana oturum (" + s.runningCount + " çalışıyor" + (s.totalChildren ? (", +" + s.totalChildren + " bağlı swarm/alt ajan") : "") + ")";
+
+        renderApothecaryAccounts(snap, Boolean(forceAccounts));
+
+        const convs = snap.conversations || [];
+        const runConvs = convs.filter((c) => c.runState === "RUN_STATE_RUNNING" || c.runState === "RUN_STATE_CANCELLING" || (c.activeChildrenCount || 0) > 0);
+        const highConvs = convs.filter((c) => {
+          const em = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          return em && em.currentContextTokens >= 100000;
+        });
+        $("cntAll").textContent = String(convs.length);
+        $("cntRun").textContent = String(runConvs.length);
+        $("cntHigh").textContent = String(highConvs.length);
+
+        const q = state.search.trim().toLowerCase();
+        const filtered = convs.filter((c) => {
+          const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          if (state.filter === "running" && c.runState !== "RUN_STATE_RUNNING" && c.runState !== "RUN_STATE_CANCELLING" && (c.activeChildrenCount || 0) === 0) {
+            return false;
+          }
+          if (state.filter === "highctx" && (!effM || effM.currentContextTokens < 100000)) {
+            return false;
+          }
+          if (q) {
+            const kidHay = (c.children || []).flatMap((ch) => [ch.title, ch.childLabel, ch.id, (ch.metrics && ch.metrics.model) || "", ...((ch.metrics && ch.metrics.lastTools) || [])]);
+            const hay = [c.title, c.id, (c.metrics && c.metrics.model) || "", ...((c.metrics && c.metrics.lastTools) || []), ...kidHay].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const tbody = $("convBody");
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-folio">Arama veya filtre ölçütüne uyan oturum kaydı bulunamadı.</td></tr>';
+          return;
+        }
+
+        function buildStateCell(runState, m, activeKids, isKilled) {
+          if (runState === "RUN_STATE_RUNNING") {
+            const phase = m ? (m.lastStepType === "PLANNER_RESPONSE" && m.lastPlannerHadTools ? "Araç çalışıyor…" : "Düşünüyor…") : "Aktif";
+            return '<span class="st-badge run"><span class="st-glyph"></span>ÇALIŞIYOR</span><span class="st-phase">' + phase + '</span>';
+          }
+          if (runState === "RUN_STATE_CANCELLING") {
+            return '<span class="st-badge warn"><span class="st-glyph"></span>İPTAL</span>';
+          }
+          if (activeKids > 0) {
+            return '<span class="st-badge run"><span class="st-glyph"></span>ALT AJAN (' + activeKids + ')</span><span class="st-phase">Bağlı işçi aktif</span>';
+          }
+          if (isKilled) {
+            return '<span class="st-badge idle"><span class="st-glyph"></span>KAPATILDI</span>';
+          }
+          return '<span class="st-badge idle"><span class="st-glyph"></span>BOŞTA</span>';
+        }
+
+        function buildRowCells(m, isCum, mult) {
+          const ctx = m ? m.currentContextTokens : 0;
+          const cap = resolveCtxLimit(m, mult, isCum);
+          const pct = cap > 0 ? Math.min(100, Math.round((ctx / cap) * 100)) : 0;
+          const cls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
+          const sigma = isCum ? " Σ" : "";
+          const modelStr = (m && m.model) ? esc(m.model) : "—";
+          const toolStr = (m && m.lastTools && m.lastTools.length) ? esc(m.lastTools.slice(0, 2).join(", ")) : "";
+
+          return {
+            modelTd: '<div class="mono" style="font-size:11.5px;font-weight:600">' + modelStr + '</div>' +
+                     (toolStr ? '<div class="conv-subline">' + toolStr + '</div>' : ''),
+            ctxTd: '<div class="ink-bar-top mono"><span><strong>' + fmtNum(ctx) + sigma + '</strong></span><span style="color:var(--ink-muted)">%' + pct + '</span></div>' +
+                   '<div class="ink-bar-track"><div class="ink-bar-fill ' + cls + '" style="width:' + pct + '%"></div></div>',
+            tokTd: m
+              ? '<div class="mono" style="font-weight:700">' + fmtNum(m.totalTokens) + sigma + ' <span style="font-weight:400;color:var(--ink-muted);font-size:10.5px">(' + m.plannerTurns + 't)</span></div>' +
+                '<div class="conv-subline">G:' + fmtNum(m.totalInputTokens) + ' Ö:' + fmtNum(m.totalCacheReadTokens) + ' Ç:' + fmtNum(m.totalOutputTokens) + '</div>'
+              : '<span class="mono" style="color:var(--ink-muted)">—</span>',
+            cacheTd: m ? '<span class="mono" style="font-weight:700">%' + m.cacheHitPct + '</span>' : '—',
+            sparkTd: renderSparkline(m && m.sparkline)
+          };
+        }
+
+        tbody.innerHTML = filtered.map((c) => {
+          const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
+          const isExp = hasKids && state.expandedIds.has(c.id);
+          const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          const isSel = !hasKids && state.selectedId === c.id;
+          const mult = hasKids ? (1 + c.children.length) : 1;
+          const cells = buildRowCells(m, hasKids, mult);
+          const effEpoch = c.effectiveUpdateEpoch || c.updateEpoch;
+
+          const foldBtn = hasKids
+            ? '<button class="fold-btn" data-disc="' + esc(c.id) + '" type="button" aria-label="Alt ajanları aç veya kapat">' +
+                '<svg width="8" height="8" viewBox="0 0 8 8"><path fill="currentColor" d="' + (isExp ? "M1 2.5L4 6L7 2.5Z" : "M2.5 1L6 4L2.5 7Z") + '"/></svg>' +
+              '</button>'
+            : '';
+
+          const treeTd = hasKids
+            ? (c.swarmCount > 0 ? '<span class="atelier-stamp swarm">' + c.swarmCount + ' Swarm</span>' : '') +
+              (c.subagentCount > 0 ? '<span class="atelier-stamp sub">' + c.subagentCount + ' Alt Ajan</span>' : '')
+            : '<span class="italic" style="color:var(--ink-muted);font-size:11.5px">Müstakil</span>';
+
+          const parentRow = '<tr class="' + (hasKids ? "has-children-row " : "") + (isSel ? "selected" : "") + '" data-row-id="' + esc(c.id) + '" data-has-kids="' + (hasKids ? "1" : "0") + '">' +
+            '<td>' + buildStateCell(c.runState, m, hasKids ? (c.activeChildrenCount || 0) : 0, false) + '</td>' +
+            '<td>' +
+              '<div class="title-flex">' + foldBtn + '<span class="conv-subject" title="' + esc(c.title) + '">' + esc(c.title) + '</span></div>' +
+              '<div class="conv-subline">' + esc(c.id.slice(0, 8)) + ' · ' + fmtRelative(effEpoch) + (m ? (' · ' + m.stepCount + ' adım') : '') + '</div>' +
+            '</td>' +
+            '<td>' + treeTd + '</td>' +
+            '<td>' + cells.modelTd + '</td>' +
+            '<td>' + cells.ctxTd + '</td>' +
+            '<td>' + cells.tokTd + '</td>' +
+            '<td class="num">' + cells.cacheTd + '</td>' +
+            '<td>' + cells.sparkTd + '</td>' +
+          '</tr>';
+
+          if (!isExp) return parentRow;
+
+          const ownSel = state.selectedId === c.id;
+          const ownCells = buildRowCells(c.metrics, false, 1);
+          const ownRow = '<tr class="child-specimen ' + (ownSel ? "selected" : "") + '" data-inspect-id="' + esc(c.id) + '">' +
+            '<td>' + buildStateCell(c.runState, c.metrics, 0, false) + '</td>' +
+            '<td style="padding-left:24px">' +
+              '<div class="title-flex"><span class="mono" style="color:var(--ink-muted)">├─</span><span class="atelier-stamp ana">ANA</span><span class="conv-subject" style="font-size:12.5px">Ana Sohbet (Kendi)</span></div>' +
+              '<div class="conv-subline">' + esc(c.id.slice(0, 8)) + ' · ' + fmtRelative(c.updateEpoch) + '</div>' +
+            '</td>' +
+            '<td><span class="italic" style="color:var(--ink-sec);font-size:11.5px">Koordinatör</span></td>' +
+            '<td>' + ownCells.modelTd + '</td>' +
+            '<td>' + ownCells.ctxTd + '</td>' +
+            '<td>' + ownCells.tokTd + '</td>' +
+            '<td class="num">' + ownCells.cacheTd + '</td>' +
+            '<td>' + ownCells.sparkTd + '</td>' +
+          '</tr>';
+
+          const childRows = c.children.map((ch, idx) => {
+            const branch = idx === c.children.length - 1 ? "└─" : "├─";
+            const isSwarm = ch.childKind === "swarm";
+            const kSel = state.selectedId === ch.id;
+            const kCells = buildRowCells(ch.metrics, false, 1);
+            const kTitle = ch.childLabel || ch.title || ch.id.slice(0, 8);
+            return '<tr class="child-specimen ' + (kSel ? "selected" : "") + '" data-inspect-id="' + esc(ch.id) + '">' +
+              '<td>' + buildStateCell(ch.runState, ch.metrics, 0, Boolean(ch.isKilled)) + '</td>' +
+              '<td style="padding-left:24px">' +
+                '<div class="title-flex">' +
+                  '<span class="mono" style="color:var(--ink-muted)">' + branch + '</span>' +
+                  '<span class="atelier-stamp ' + (isSwarm ? "swarm" : "sub") + '">' + (isSwarm ? "SWARM" : "ALT AJAN") + '</span>' +
+                  '<span class="conv-subject" style="font-size:12.5px" title="' + esc(kTitle) + '">' + esc(kTitle) + '</span>' +
+                '</div>' +
+                '<div class="conv-subline">' + esc(ch.id.slice(0, 8)) + ' · ' + fmtRelative(ch.updateEpoch) + '</div>' +
+              '</td>' +
+              '<td><span class="italic" style="color:var(--ink-sec);font-size:11.5px">' + (isSwarm ? "Swarm İşçisi" : "Alt Ajan") + '</span></td>' +
+              '<td>' + kCells.modelTd + '</td>' +
+              '<td>' + kCells.ctxTd + '</td>' +
+              '<td>' + kCells.tokTd + '</td>' +
+              '<td class="num">' + kCells.cacheTd + '</td>' +
+              '<td>' + kCells.sparkTd + '</td>' +
+            '</tr>';
+          }).join("");
+
+          return parentRow + ownRow + childRows;
+        }).join("");
+      }
+
+      function findConv(convId) {
+        const list = (state.snapshot && state.snapshot.conversations) || [];
+        for (const c of list) {
+          if (c.id === convId) return { conv: c, parent: null };
+          for (const ch of (c.children || [])) {
+            if (ch.id === convId) return { conv: ch, parent: c };
+          }
+        }
+        return { conv: null, parent: null };
+      }
+
+      function renderElevationChart(history) {
+        if (!history || !history.length) {
+          $("inspChartRange").textContent = "";
+          return '<div class="empty-folio" style="padding:24px 0">Model turu kaydı yok</div>';
+        }
+        const w = 262, h = 140, pad = 12;
+        const vals = history.map((x) => x.context || 0);
+        const max = Math.max(...vals, 1);
+        $("inspChartRange").textContent = "Tavan: " + fmtNum(max) + " (" + history.length + " tur)";
+        const pts = vals.map((v, i) => {
+          const x = vals.length === 1 ? w / 2 : pad + (i / (vals.length - 1)) * (w - pad * 2);
+          const y = h - pad - (v / max) * (h - pad * 2);
+          return [x, y];
+        });
+        const poly = pts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ");
+        const area = pad + "," + (h - pad) + " " + poly + " " + pts[pts.length - 1][0].toFixed(1) + "," + (h - pad);
+        const dots = pts.map(([x, y]) => '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2.2" fill="#1A1917" />').join("");
+
+        return '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="display:block;background:var(--linen);border:1px solid var(--rule-mid)">' +
+          '<line x1="' + pad + '" y1="' + (h / 2).toFixed(1) + '" x2="' + (w - pad) + '" y2="' + (h / 2).toFixed(1) + '" stroke="#B8AF9E" stroke-dasharray="2,3" />' +
+          '<polygon points="' + area + '" fill="rgba(156, 130, 83, 0.16)" />' +
+          '<polyline fill="none" stroke="#1A1917" stroke-width="1.5" points="' + poly + '" />' +
+          dots +
+        '</svg>';
+      }
+
+      async function inspectConversation(convId) {
+        state.selectedId = convId;
+        if (state.dossierCollapsed) {
+          state.dossierCollapsed = false;
+          $("dossierPlate").classList.remove("collapsed");
+          $("toggleDossierBtn").textContent = "Paftayı Daralt";
+        }
+        render(false);
+
+        const { conv, parent } = findConv(convId);
+        if (conv && conv.isChild) {
+          const kind = conv.childKind === "swarm" ? "SWARM" : "ALT AJAN";
+          $("inspTitle").textContent = kind + " · " + (conv.childLabel || conv.title || convId.slice(0, 8));
+          $("inspMeta").textContent = convId.slice(0, 8) + (parent ? (" (Ana: " + parent.title.slice(0, 34) + ")") : "");
+        } else {
+          $("inspTitle").textContent = (conv && conv.title) || convId;
+          $("inspMeta").textContent = convId;
+        }
+
+        let metrics = (conv && conv.metrics) || null;
+        let history = [];
+
+        if (!state.isOfflineDemo) {
+          try {
+            const res = await fetch("/api/conversation/" + encodeURIComponent(convId));
+            if (res.ok) {
+              const data = await res.json();
+              metrics = data.metrics || metrics;
+              history = data.history || [];
+            }
+          } catch (_) {}
+        }
+        if (!history.length && metrics) {
+          history = buildDemoHistory(metrics);
+        }
+
+        if (!metrics) {
+          $("inspHistory").innerHTML = '<tr><td colspan="7" class="empty-folio">Bu oturum için yerel transcript.jsonl kaydı bulunamadı.</td></tr>';
+          return;
+        }
+
+        $("inspModelTag").textContent = metrics.model || "—";
+        $("inspKpis").innerHTML =
+          '<div class="m-cart"><div class="k">Bağlam</div><div class="v">' + fmtNum(metrics.currentContextTokens) + '</div></div>' +
+          '<div class="m-cart"><div class="k">Toplam</div><div class="v">' + fmtNum(metrics.totalTokens) + '</div></div>' +
+          '<div class="m-cart"><div class="k">Önbellek</div><div class="v">%' + metrics.cacheHitPct + '</div></div>' +
+          '<div class="m-cart"><div class="k">Girdi</div><div class="v">' + fmtNum(metrics.totalInputTokens) + '</div></div>' +
+          '<div class="m-cart"><div class="k">Okunan Önb.</div><div class="v">' + fmtNum(metrics.totalCacheReadTokens) + '</div></div>' +
+          '<div class="m-cart"><div class="k">Çıktı</div><div class="v">' + fmtNum(metrics.totalOutputTokens) + '</div></div>';
+
+        const ctxVal = Number(metrics.currentContextTokens || 0);
+        const ctxCap = state.ctxLimit === "auto" ? Number(metrics.contextWindowLimit || 512000) : Number(state.ctxLimit);
+        const estInstr = Math.min(ctxVal, Number(metrics.estInstructionsTokens || 0));
+        const estConv = Math.max(0, ctxVal - estInstr);
+        const estFree = Math.max(0, ctxCap - ctxVal);
+        const usedPct = ctxCap > 0 ? Math.min(100, Math.round((ctxVal / ctxCap) * 100)) : 0;
+        const instrPct = ctxCap > 0 ? Math.min(100, (estInstr / ctxCap) * 100) : 0;
+        const convPct = ctxCap > 0 ? Math.min(Math.max(0, 100 - instrPct), (estConv / ctxCap) * 100) : 0;
+
+        $("inspCtxCap").textContent = "%" + usedPct + " (" + fmtNum(ctxVal) + " / " + fmtNum(ctxCap) + ")";
+        $("segInstr").style.width = instrPct.toFixed(2) + "%";
+        const segConv = $("segConv");
+        segConv.style.width = convPct.toFixed(2) + "%";
+        segConv.className = "sec-conv" + (usedPct >= 80 ? " crit" : usedPct >= 55 ? " warn" : "");
+        $("inspCtxLegend").innerHTML =
+          '<span>Talimat: ' + fmtNum(estInstr) + '</span>' +
+          '<span>Sohbet: ' + fmtNum(estConv) + '</span>' +
+          '<span>Boş: ' + fmtNum(estFree) + '</span>';
+
+        $("inspChart").innerHTML = renderElevationChart(history);
+
+        const rev = [...history].reverse().slice(0, 45);
+        $("inspHistory").innerHTML = rev.length
+          ? rev.map((h) => {
+              const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+              return '<tr>' +
+                '<td>#' + h.step + '</td>' +
+                '<td>' + t + '</td>' +
+                '<td>' + fmtExact(h.input) + '</td>' +
+                '<td>' + fmtExact(h.cache) + '</td>' +
+                '<td>' + fmtExact(h.output) + '</td>' +
+                '<td><strong>' + fmtNum(h.context) + '</strong></td>' +
+                '<td style="max-width:170px;overflow:hidden;text-overflow:ellipsis">' + esc((h.tools || []).join(", ") || "—") + '</td>' +
+              '</tr>';
+            }).join("")
+          : '<tr><td colspan="7" class="empty-folio">Tur kaydı bulunmuyor.</td></tr>';
+      }
+
+      async function fetchOnce(targetRange) {
+        const r = targetRange || state.range;
+        if (window.location.protocol === "file:") {
+          state.isOfflineDemo = true;
+          state.snapshot = buildDemoSnapshot();
+          render(false);
+          if (!state.selectedId && state.snapshot.conversations[0]) {
+            inspectConversation(state.snapshot.conversations[0].id);
+          }
+          return;
+        }
+        try {
+          const res = await fetch("/api/snapshot?range=" + encodeURIComponent(r));
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (r !== state.range) return;
+          state.isOfflineDemo = false;
+          state.snapshot = data;
+          render(false);
+          if (state.selectedId) {
+            inspectConversation(state.selectedId);
+          } else if (data.conversations && data.conversations[0]) {
+            inspectConversation(data.conversations[0].id);
+          }
+        } catch (_) {
+          if (!state.snapshot) {
+            state.isOfflineDemo = true;
+            state.snapshot = buildDemoSnapshot();
+            render(false);
+            if (state.snapshot.conversations[0]) {
+              inspectConversation(state.snapshot.conversations[0].id);
+            }
+          }
+        }
+      }
+
+      function connectSSE() {
+        if (window.location.protocol === "file:") return;
+        if (state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        }
+        if (state.paused) return;
+
+        try {
+          const es = new EventSource("/api/events?range=" + encodeURIComponent(state.range));
+          state.eventSource = es;
+          es.addEventListener("snapshot", (ev) => {
+            try {
+              const parsed = JSON.parse(ev.data);
+              if (parsed.range && parsed.range !== state.range) return;
+              const first = !state.snapshot;
+              state.isOfflineDemo = false;
+              state.snapshot = parsed;
+              render(false);
+              if (first && parsed.conversations && parsed.conversations[0]) {
+                inspectConversation(parsed.conversations[0].id);
+              }
+            } catch (_) {}
+          });
+          es.onerror = () => {
+            $("connDot").className = "pin-dot err";
+          };
+        } catch (_) {}
+      }
+
+      // Event Listeners
+      $("convBody").addEventListener("click", (e) => {
+        const disc = e.target.closest("[data-disc]");
+        if (disc) {
+          e.stopPropagation();
+          const id = disc.dataset.disc;
+          if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+          else state.expandedIds.add(id);
+          render(false);
+          return;
+        }
+        const tr = e.target.closest("tr");
+        if (!tr) return;
+        if (tr.dataset.inspectId) {
+          inspectConversation(tr.dataset.inspectId);
+        } else if (tr.dataset.rowId) {
+          const id = tr.dataset.rowId;
+          if (tr.dataset.hasKids === "1") {
+            if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+            else state.expandedIds.add(id);
+            render(false);
+          } else {
+            inspectConversation(id);
+          }
+        }
+      });
+
+      document.querySelectorAll(".range-tab[data-range]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const r = btn.dataset.range;
+          if (!r || r === state.range) return;
+          document.querySelectorAll(".range-tab[data-range]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.range = r;
+          if (state.eventSource) {
+            state.eventSource.close();
+            state.eventSource = null;
+          }
+          await fetchOnce(r);
+          if (!state.paused) connectSSE();
+        });
+      });
+
+      document.querySelectorAll(".f-pill[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".f-pill[data-filter]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.filter = btn.dataset.filter;
+          render(false);
+        });
+      });
+
+      $("searchInput").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        render(false);
+      });
+
+      $("ctxLimitSelect").addEventListener("change", (e) => {
+        state.ctxLimit = e.target.value === "auto" ? "auto" : Number(e.target.value);
+        render(false);
+        if (state.selectedId) inspectConversation(state.selectedId);
+      });
+
+      $("pauseBtn").addEventListener("click", () => {
+        state.paused = !state.paused;
+        $("pauseBtn").textContent = state.paused ? "Akışı Sürdür" : "Akışı Duraklat";
+        if (state.paused && state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        } else if (!state.paused) {
+          connectSSE();
+        }
+        render(false);
+      });
+
+      $("refreshBtn").addEventListener("click", () => fetchOnce());
+
+      $("applyLearnedBtn").addEventListener("click", () => {
+        postJson("/api/accounts/apply-learned", {});
+      });
+
+      $("toggleCalBtn").addEventListener("click", () => {
+        state.calOpen = !state.calOpen;
+        $("calDrawer").classList.toggle("open", state.calOpen);
+      });
+
+      $("toggleAddAccBtn").addEventListener("click", () => {
+        state.addAccOpen = !state.addAccOpen;
+        $("addAccRibbon").classList.toggle("open", state.addAccOpen);
+        if (state.addAccOpen) {
+          $("newAccName").value = "";
+          $("newAccName").focus();
+        }
+      });
+
+      $("cancelAddAccBtn").addEventListener("click", () => {
+        state.addAccOpen = false;
+        $("addAccRibbon").classList.remove("open");
+      });
+
+      $("confirmAddAccBtn").addEventListener("click", async () => {
+        const name = $("newAccName").value.trim();
+        const plan = $("newAccPlan").value || "pro";
+        const ok = await postJson("/api/accounts/add", { name, plan });
+        if (ok) {
+          state.addAccOpen = false;
+          $("addAccRibbon").classList.remove("open");
+        }
+      });
+
+      async function submitSync() {
+        const accountId = $("syncAccSelect").value;
+        if (!accountId) return;
+        const r5 = $("syncPct5h").value.trim();
+        const r7 = $("syncPct7d").value.trim();
+        const body = { accountId };
+        let any = false;
+        if (r5 !== "") {
+          const v5 = Number(r5);
+          if (isNaN(v5) || v5 < 0 || v5 > 100) return;
+          body.remainPct5h = v5;
+          any = true;
+        }
+        if (r7 !== "") {
+          const v7 = Number(r7);
+          if (isNaN(v7) || v7 < 0 || v7 > 100) return;
+          body.remainPct7d = v7;
+          any = true;
+        }
+        if (!any) {
+          $("syncPct5h").focus();
+          return;
+        }
+        const ok = await postJson("/api/quota/sync", body);
+        if (ok) {
+          $("syncPct5h").value = "";
+          $("syncPct7d").value = "";
+        }
+      }
+
+      $("syncQuotaBtn").addEventListener("click", submitSync);
+      $("syncPct5h").addEventListener("keydown", (e) => { if (e.key === "Enter") submitSync(); });
+      $("syncPct7d").addEventListener("keydown", (e) => { if (e.key === "Enter") submitSync(); });
+
+      $("reset5hBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "5h" });
+      });
+
+      $("reset7dBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "7d" });
+      });
+
+      $("toggleDossierBtn").addEventListener("click", () => {
+        state.dossierCollapsed = !state.dossierCollapsed;
+        $("dossierPlate").classList.toggle("collapsed", state.dossierCollapsed);
+        $("toggleDossierBtn").textContent = state.dossierCollapsed ? "Paftayı Aç" : "Paftayı Daralt";
+      });
+
+      setInterval(() => {
+        if (state.snapshot && !state.paused) render(false);
+      }, 5000);
+
+      connectSSE();
+      setTimeout(() => {
+        if (!state.snapshot) fetchOnce();
+      }, 850);
+    })();
+  </script>
+  <script src="/themes/theme-switcher.js" data-theme-id="16-french-atelier-zine"></script>
+</body>
+</html>
