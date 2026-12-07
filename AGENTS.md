@@ -1,6 +1,6 @@
 # Antigravity Live Monitor — Proje Kuralları ve Mimari Rehberi
 
-Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. Tüm kodlar, kalıcı hesap/gözlem verileri ve dokümantasyon bu klasörden yönetilir.
+Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. Tüm kodlar, yerleşik arayüz temaları, kalıcı hesap/gözlem verileri ve dokümantasyon bu klasörden yönetilir.
 
 ---
 
@@ -14,18 +14,21 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
    - Belgelenmemiş dahili servisler veya erişim kontrolleri zorlanmaz / kurcalanmaz.
 2. **Sıfır Harici Bağımlılık:**
    - Backend (`server.py`) yalnızca **Python 3 standart kütüphanesi** kullanır (`http.server`, `threading`, `urllib.request`, `json`, `pathlib`). `pip install` gerektirmez.
-   - Frontend (`index.html`) tek dosyadır; build adımı ve harici CDN bağımlılığı yoktur (çevrimdışı da çalışır).
+   - Frontend (`index.html`, `themes/*.html`, `themes/theme-switcher.js`, `drafts/*.html`) bağımlılıksızdır; build adımı ve harici CDN bağımlılığı yoktur (çevrimdışı ve `file://` üzerinden de çalışır).
 3. **Performans & Artımlı Okuma (Incremental Tail):**
    - `transcript.jsonl` dosyaları byte-offset (`offset`, `size`, `mtime_ns`) ile artımlı okunur; değişmemiş dosyalar tekrar okunmaz.
    - Büyük `GENERIC` araç çıktılarında ağır `json.loads` çağrısı hızlı ön-filtre ile atlanır.
    - 7 günlük kota taraması ve klasör taraması önbelleklenir (`_window_cache`, `_recent_disk_ids`).
 4. **Kalıcı Veri Güvenliği (`accounts.json`):**
-   - Kullanıcının hesap profilleri (varsayılan 4, 1–16 arası dinamik), hesap isimleri, geçiş zaman damgaları (`switches`) ve girdiği kota gözlemleri (`observations`) `accounts.json` içinde saklanır.
-   - Kod güncellemelerinde veya yeniden başlatmalarda `accounts.json` **asla sıfırlanmaz veya ezilmez**.
+   - Kullanıcının hesap profilleri (varsayılan 4, 1–16 arası dinamik), hesap isimleri, seçili arayüz teması (`uiTheme`), geçiş zaman damgaları (`switches`) ve girdiği kota gözlemleri (`observations`) `accounts.json` içinde saklanır.
+   - Kod güncellemelerinde, tema değişimlerinde veya yeniden başlatmalarda `accounts.json` içindeki hesap ve gözlem verileri **asla sıfırlanmaz veya ezilmez**.
 5. **Türkçe & Sade Arayüz Kuralları:**
    - Tüm arayüz metinleri, durum etiketleri ve açıklamalar Türkçe ve anlaşılır olmalıdır.
    - Arayüzde gereksiz "0 Token Tüketimi" rozeti bulunmaz.
-   - Tablo yatay taşma yapmadan tek ekrana sığmalıdır (`min-width: 0`, kompakt sütunlar ve `68px` eğilim grafiği).
+   - Tablo yatay taşma yapmadan tek ekrana sığmalıdır (`min-width: 0`, `tabular-nums`, kompakt sütunlar ve eğilim grafiği).
+6. **Sohbete Bağlı Arka Plan Sunucusu Bırakmama:**
+   - Ajanlar `server.py`'yi **asla** sohbete bağlı kalıcı arka plan görevi (`IsDaemon: true`) olarak açık bırakmaz; aksi hâlde Antigravity her yeniden başladığında sohbet kendi kendine uyanır ve gereksiz token harcar.
+   - Doğrulama/test veya izole ekran görüntüsü alımı için geçici olarak başlatıldıysa aynı komutun `finally` bloğunda mutlaka sonlandırılır; normal kullanım için kullanıcı her zaman bağımsız çalışan `start.bat` / `start.sh` dosyalarını kullanır.
 
 ---
 
@@ -37,15 +40,15 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 - Ana sohbet boşta olsa bile bağlı aktif alt ajanı/swarm'ı varsa satırda **`ALT AJAN (N)`** olarak canlı gösterilir.
 
 ### B. Swarm ve Alt Ajan → Ana Sohbet Gruplaması ve Kümülatif Görünüm
-- Ana tabloda en başta yalnızca **ana sohbetler** listelenir; bir ana sohbete bağlı swarm veya alt ajan varsa satırda alt öğe göstergeleri (`▸` oku, sol kenar vurgusu, `Alt Ajanlar` sütununda `⬡ N Swarm` / `↳ N Alt Ajan` rozetleri) ve yanındaki statlarda (`Bağlam`, `Kümülatif Token`, `Cache %`, `Eğilim`) **ana sohbet + tüm bağlı swarm/subagentların kümülatif toplamı** (`Σ`) gösterilir.
-- Alt ajanı olan bir ana sohbete tıklandığında satır açılarak hemen altında önce ana sohbetin kendi bireysel statları (`ANA · Ana Sohbet (Kendi)`), ardından bağlı her swarm işçisi (`@role` etiketiyle `SWARM`) ve alt ajanın (`ALT AJAN`) ayrı ayrı bireysel statları görüntülenir; alt satırlara tıklandığında ilgili sohbet/ajan için detay çekmecesi açılır.
+- Ana tabloda en başta yalnızca **ana sohbetler** listelenir; bir ana sohbete bağlı swarm veya alt ajan varsa satırda alt öğe göstergeleri (`▸` / `+` oku, sol kenar vurgusu, `Alt Ajanlar` sütununda `Swarm` / `Alt Ajan` sayaçları) ve yanındaki statlarda (`Bağlam`, `Kümülatif Token`, `Cache %`, `Eğilim`) **ana sohbet + tüm bağlı swarm/subagentların kümülatif toplamı** (`Σ`) gösterilir.
+- Alt ajanı olan bir ana sohbete tıklandığında satır açılarak hemen altında önce ana sohbetin kendi bireysel statları (`ANA · Ana Sohbet (Kendi)`), ardından bağlı her swarm işçisi (`@role` etiketiyle `SWARM`) ve alt ajanın (`ALT AJAN`) ayrı ayrı bireysel statları görüntülenir; alt satırlara tıklandığında ilgili sohbet/ajan için detay çekmecesi/paneli açılır.
 - Üç katmanlı eşleştirme koruması uygulanır:
   1. `GetConversation` (`rootConversationId` / `parentConversationId`)
   2. Kalıcı bellek önbelleği (`_known_parents` + `_conv_cache`) — geçici API gecikmelerinde silinmez
   3. Disk tabanlı çift yönlü eşleştirme (`SYSTEM_MESSAGE` içindeki `sender=<uuid>` + rol/görev etiketi + ana sohbet loglarındaki UUID'ler)
 
 ### C. Dinamik Çoklu Hesaplı Kota Takibi (1–16 Hesap), Abonelik Planları ve Öğrenen Limit Motoru
-- Hesap kartları yan yana gösterilir (varsayılan 4 hesap; `+ Hesap Ekle` ve kart üzeri kaldırma ile 1–16 arası dinamik olarak artırılıp azaltılabilir); her kartın adı kart üzerinden tek tıkla (`✎` veya isme tıklayarak) düzenlenebilir.
+- Hesap kartları yan yana veya kenar panelinde gösterilir (varsayılan 4 hesap; `+ Hesap Ekle` ve kart üzeri kaldırma ile 1–16 arası dinamik olarak artırılıp azaltılabilir); her kartın adı kart üzerinden tek tıkla (`✎` veya isme tıklayarak) düzenlenebilir.
 - **Çok Katmanlı Abonelik Planı Desteği (v1.1 — `PLAN_TIERS`):** Her bir hesap bağımsız olarak farklı bir Google AI abonelik planına atanabilir (ör. Hesap 1 `Pro 1×`, Hesap 2 `Ultra 5×`, Hesap 3 `Ultra 20×`, Hesap 4 `Özel Limit`):
   - **`pro` (`AI Pro (1×)`, `1×` — varsayılan):** Google AI Pro temel planı (`accounts.json` içinde `plan` alanı bulunmayan eski kayıtlar bellek içinde veri kaybı olmadan `pro` olarak yüklenir)
   - **`ultra-5x` (`AI Ultra (5×)`, `5×`):** Google AI Ultra — 20 TB katmanı (`5×` Pro sınırı)
@@ -53,38 +56,65 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
   - **`custom` (`Özel Limit`, manuel):** Kullanıcının belirlediği manuel 5 saatlik / 7 günlük limitler korunur
 - Özel olmayan bir plana (`pro`, `ultra-5x`, `ultra-20x`) geçildiğinde hesabın `limit5h` ve `limit7d` değerleri Pro (`1×`) temel limitine göre orantılı biçimde otomatik ölçeklenir; `custom` seçildiğinde mevcut limitler korunur.
 - **Aktif Yap** tıklandığında zaman damgalı geçiş (`switches`) kaydedilir; her model turu oluştuğu andaki aktif hesaba yazılır.
-- **Plan-Normalize Öğrenen Kota Tahmin Motoru:** Kullanıcının ara ara girdiği kalan `%` gözlemlerindeki (`observations`) aynı hesap içi `Δ%` / `Δtoken` fark çiftleri ve tekil örnekler, gözlemin yapıldığı hesabın plan çarpanına bölünerek **ortak AI Pro (`1×`) temeline** normalize edilir. OLS regresyonu ile:
-  - `Toplam Token (In+Cache+Out)`
-  - `Cache Dışı Token (In+Out)`
-  - `Sadece Output Token`
-  metriklerinin her biri için **%1 başına token**, **keşfedilen AI Pro (`1×`) %100 temel limiti** ve **uyum %** hesaplanır; en yüksek uyumlu metrik `★ En İyi Uyum` olarak işaretlenir. Öğrenilen limitler uygulandığında (`auto-apply` veya tek tıkla uygulama) her `custom` dışı hesabın limitleri `round(pro_base_limit * plan_multiplier)` ile kendi planına göre otomatik ölçeklenir; `custom` hesaplara dokunulmaz.
+- **Plan-Normalize Öğrenen Kota Tahmin Motoru:** Kullanıcının ara ara girdiği kalan `%` gözlemlerindeki (`observations`) aynı hesap içi `Δ%` / `Δtoken` fark çiftleri ve tekil örnekler, gözlemin yapıldığı hesabın plan çarpanına bölünerek **ortak AI Pro (`1×`) temeline** normalize edilir. OLS / ağırlıklı regresyon ile token ağırlıkları ve **keşfedilen AI Pro (`1×`) %100 temel limiti** hesaplanır. Öğrenilen limitler uygulandığında her `custom` dışı hesabın limitleri `round(pro_base_limit * plan_multiplier)` ile kendi planına göre otomatik ölçeklenir; `custom` hesaplara dokunulmaz.
+
+### D. 9 Yerleşik Canlı Arayüz Teması ve Mimari Geçiş Motoru (`UI_THEMES`)
+Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbirinden farklı** 9 yerleşik üretim arayüzü içerir (varsayılan: `02-linear-graphite`):
+1. **`01-swiss-editorial` (`01 · İsviçre Editoryal (Kağıt)`, açık):** Arşiv kağıdı `#F6F4EF`, serif başlık, kartız yatay cetvelli KPI şeridi ve 20 bölmeli fiziksel kota cetvelleri.
+2. **`02-linear-graphite` (`02 · Grafit Mühendislik`, koyu — varsayılan):** Mat nötr grafit `#0D0D0E`, 40px üst komut çubuğu ve açılır/kapanır sol kota rayı + tam boy telemetri tablosu.
+3. **`03-bloomberg-terminal` (`03 · Borsa & Telemetri Terminali`, koyu):** `#050505` zemin, `0px` keskin köşeler, %100 tabular monospace, ASCII blok barlar ve sağa kenetli denetçi paneli.
+4. **`04-teenage-engineering` (`04 · Endüstriyel Donanım (TE)`, açık):** Eloksallı sıcak alüminyum `#E4E2DD` şasi, `MOD-01..04` donanım yuvaları, `#FF4F00` mekanik tuşlar ve 20 segmentli LCD barlar.
+5. **`05-nordic-daylight` (`05 · İskandinav Gün Işığı`, açık):** `#FAFAFA` ferah tuval, sekmeli üst görünüm seçici (`Genel Bakış & Sohbetler` / `Hesap Kotaları & Kalibrasyon`) ve tek satır aktif hesap şeridi.
+6. **`06-brutalist-mono` (`06 · Brutalist Teknik Katalog`, açık):** Fildişi `#F2EFE9` üzerinde `2px` siyah `#0A0A0A` mimari pafta ızgarası, `#FFE600` vurgu blokları ve 45° çizgili barlar.
+7. **`07-macos-native` (`07 · Masaüstü Sistem Monitörü`, koyu/açık):** `100vh` kilitli 3 bölmeli masaüstü uygulaması (sol kaynak/hesap kenar çubuğu, orta süreç ağacı, alta kenetli 3 sütunlu tur denetçisi).
+8. **`08-solarized-cockpit` (`08 · Sıcak Obsidyen & Bakır`, koyu):** Volkanik taş `#161412` ve yanık bakır `#D97742` gece kokpiti, yatay akordeon hesap şeridi ve geniş defter tablosu.
+9. **`09-classic` (`09 · Klasik Koyu (Orijinal)`, koyu):** Orijinal koyu panel düzeni.
+
+- **Bukalemun Tema Seçici (`themes/theme-switcher.js`):** 9 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾`), **`Alt+1`..`Alt+9`** klavye kısayollarıyla anında geçiş yapar, seçimi `POST /api/ui/theme` + `Cookie: ag_theme` + `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
+- **Karşılaştırma Galerisi (`/drafts`):** Tekli tam ekran önizleme, **2'li yan yana canlı karşılaştırma (`Yan Yana (2'li)`)**, 8'li mimari katalog ve `[H]` ile gizlenebilir üst çubuk sunar.
 
 ---
 
 ## 3. Dosya Yapısı
 
-| Dosya | Görev |
+| Dosya / Klasör | Görev |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
-| `index.html` | Karanlık temalı, bağımlılıksız canlı web arayüzü (KPI kartları, dinamik hesap paneli, öğrenme motoru, sohbet tablosu, detay çekmecesi) |
-| `accounts.json` | Hesapların isimleri, limitleri, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı veri) |
-| `start.bat` | Port `8765` açıksa doğrudan tarayıcıyı açan, kapalıysa sunucuyu başlatıp tarayıcıyı açan Windows başlatıcısı |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 9-tema yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
+| `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 9 tema arası geçiş sağlar) |
+| `themes/` | 9 yerleşik üretim teması (`01-swiss-editorial.html` .. `09-classic.html`) ve paylaşımlı sıfır-bağımlılık bukalemun seçici (`themes/theme-switcher.js`) |
+| `drafts/` | Yan yana canlı tasarım karşılaştırma galerisi (`drafts/index.html` ve referans şablonlar) |
+| `docs/screenshots/` | İzole/anonimleştirilmiş örnek verilerle üretilmiş `1440×900` tema ve galeri ekran görüntüleri |
+| `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` tercihi, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
+| `turns_history.jsonl` | Tur bazlı sayısal token defteri (kalıcı yerel veri — `.gitignore` ile korunur) |
+| `start.bat` / `stop.bat` | Port `8765` açıksa doğrudan tarayıcıyı açan, kapalıysa sunucuyu arka planda başlatan / durduran Windows betikleri |
+| `start.sh` / `stop.sh` | macOS ve Linux arka plan başlatıcı / durdurucu betikleri |
 | `AGENTS.md` | Proje kuralları ve mimari rehberi (bu dosya) |
-| `README.md` | Kullanım ve kurulum özeti |
+| `README.md` | İngilizce & Türkçe kullanım, tema vitrini ve kurulum kılavuzu |
 
 ---
 
-## 4. Yerel API Uç Noktaları (`http://127.0.0.1:8765`)
+## 4. Yerel API Uç Noktaları ve CLI Seçenekleri (`http://127.0.0.1:8765`)
 
-- `GET /` — Canlı dashboard (`index.html`)
-- `GET /api/snapshot?limit=80` — Anlık sohbetler, KPI özeti, desteklenen abonelik planları (`plans`), tüm hesapların kotası (her hesapta `plan`, `planLabel`, `planShortLabel`, `planMultiplier`) ve Pro (`1×`) temelli öğrenme motoru sonuçları
-- `GET /api/events?limit=80` — Gerçek zamanlı SSE akışı (yalnızca değişiklik olduğunda veri gönderir)
+### HTTP / SSE Uç Noktaları
+- `GET /` (veya `GET /?theme=<01..09|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
+- `GET /themes/<id>.html` ve `GET /themes/theme-switcher.js` — Tema dosyalarını ve bukalemun tema seçici betiğini güvenli `pathlib` doğrulamasıyla sunar
+- `GET /drafts` — Tekli / 2'li yan yana canlı arayüz karşılaştırma galerisi (`drafts/index.html`)
+- `GET /api/ui/themes` — Mevcut aktif `uiTheme` kimliğini ve 9 yerleşik temanın meta verisini döndürür
+- `POST /api/ui/theme` — Aktif arayüz temasını değiştirir (`{"theme": "01-swiss-editorial"}`), `accounts.json` içine diğer alanlara dokunmadan kaydeder ve `Set-Cookie: ag_theme=<id>` ayarlar
+- `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası ve Pro (`1×`) temelli öğrenme motoru sonuçları
+- `GET /api/events?limit=60&range=7d` — Gerçek zamanlı SSE akışı (yalnızca fark imzası değiştiğinde veri gönderir)
 - `GET /api/conversation/<id>` — Seçili sohbetin tur bazlı token dökümü ve bağlam geçmişi
 - `POST /api/accounts/switch` — Aktif hesabı değiştirir (`{"accountId": "acc-2"}`)
-- `POST /api/accounts/add` — Yeni hesap profili ekler (`{"name": "İş", "plan": "ultra-5x"}`, en fazla 16 hesap; limitler seçili plana ve öğrenilen Pro `1×` bazına göre otomatik ölçeklenir)
-- `POST /api/accounts/delete` — Hesap profilini kaldırır (`{"accountId": "acc-4"}`, en az 1 hesap kalmalıdır; aktif hesap silinirse kalan ilk hesaba otomatik geçilir, geçmiş öğrenme gözlemleri korunur)
-- `POST /api/accounts/update` — Hesap adı, abonelik planı (`plan`: `pro` | `ultra-5x` | `ultra-20x` | `custom`), limit veya kota bazını günceller; `custom` dışı bir plana geçildiğinde `limit5h`/`limit7d` değerlerini Pro (`1×`) temeline göre otomatik ölçekler (aynı istekte açıkça limit verilmişse verilen değerler kullanılır)
-- `POST /api/accounts/calibrate` — Manuel 5s/7g sıfırlama veya yüzde kalibrasyonu
-- `POST /api/accounts/apply-learned` — Keşfedilen AI Pro (`1×`) temel metrik ve limitlerini her `custom` dışı hesabın plan çarpanıyla ölçekleyerek uygular (`custom` hesaplara dokunmaz)
-- `POST /api/observations/add` — Yeni kalan `%` gözlemi ekler ve plan-normalize öğrenme motorunu çalıştırır
-- `POST /api/observations/delete` — Hatalı gözlem kaydını siler
+- `POST /api/accounts/add` — Yeni hesap profili ekler (`{"name": "İş", "plan": "ultra-5x"}`, en fazla 16 hesap)
+- `POST /api/accounts/delete` — Hesap profilini kaldırır (`{"accountId": "acc-4"}`, en az 1 hesap kalmalıdır)
+- `POST /api/accounts/update` — Hesap adı, abonelik planı (`pro` | `ultra-5x` | `ultra-20x` | `custom`) veya manuel limitleri günceller
+- `POST /api/quota/sync` & `POST /api/accounts/calibrate` — Kalan `%` gözlemi / kalibrasyon kaydı ekler ve öğrenme motorunu günceller
+- `POST /api/quota/reset` — Seçili hesap için 5 saatlik / 7 günlük pencere sıfırlama işaretçisi kaydeder
+- `POST /api/accounts/apply-learned` — Keşfedilen AI Pro (`1×`) temel limitlerini `custom` dışı tüm hesaplara plan çarpanıyla uygular
+- `POST /api/observations/add` & `POST /api/observations/delete` — Gözlem ekler veya hatalı gözlem kaydını siler
+
+### CLI Seçenekleri (`python server.py`)
+- `--host 127.0.0.1` / `--port 8765` — Dinlenecek adres ve port
+- `--brain-dir <yol>` — Antigravity `brain` dizini (test ve izole ekran görüntüsü alımında geçici dizin verilebilir)
+- `--accounts-file <yol>` ve `--turns-file <yol>` — Kalıcı `accounts.json` ve `turns_history.jsonl` dosya yolları
+- `--backfill-turns` — Tüm geçmiş sayısal tur kayıtlarını `turns_history.jsonl` içine tarayıp çıkar

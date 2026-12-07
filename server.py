@@ -66,6 +66,116 @@ PLAN_TIERS: list[dict[str, Any]] = [
 ]
 PLAN_BY_ID: dict[str, dict[str, Any]] = {p["id"]: p for p in PLAN_TIERS}
 
+DEFAULT_UI_THEME = "02-linear-graphite"
+
+UI_THEMES: list[dict[str, Any]] = [
+    {
+        "id": "01-swiss-editorial",
+        "num": "01",
+        "label": "01 · İsviçre Editoryal (Kağıt)",
+        "shortLabel": "01 İsviçre",
+        "mode": "light",
+        "file": "01-swiss-editorial.html",
+    },
+    {
+        "id": "02-linear-graphite",
+        "num": "02",
+        "label": "02 · Grafit Mühendislik",
+        "shortLabel": "02 Grafit",
+        "mode": "dark",
+        "file": "02-linear-graphite.html",
+    },
+    {
+        "id": "03-bloomberg-terminal",
+        "num": "03",
+        "label": "03 · Borsa & Telemetri Terminali",
+        "shortLabel": "03 Terminal",
+        "mode": "dark",
+        "file": "03-bloomberg-terminal.html",
+    },
+    {
+        "id": "04-teenage-engineering",
+        "num": "04",
+        "label": "04 · Endüstriyel Donanım (TE)",
+        "shortLabel": "04 Endüstriyel",
+        "mode": "light",
+        "file": "04-teenage-engineering.html",
+    },
+    {
+        "id": "05-nordic-daylight",
+        "num": "05",
+        "label": "05 · İskandinav Gün Işığı",
+        "shortLabel": "05 İskandinav",
+        "mode": "light",
+        "file": "05-nordic-daylight.html",
+    },
+    {
+        "id": "06-brutalist-mono",
+        "num": "06",
+        "label": "06 · Brutalist Teknik Katalog",
+        "shortLabel": "06 Brutalist",
+        "mode": "light",
+        "file": "06-brutalist-mono.html",
+    },
+    {
+        "id": "07-macos-native",
+        "num": "07",
+        "label": "07 · Masaüstü Sistem Monitörü",
+        "shortLabel": "07 Masaüstü",
+        "mode": "dark",
+        "file": "07-macos-native.html",
+    },
+    {
+        "id": "08-solarized-cockpit",
+        "num": "08",
+        "label": "08 · Sıcak Obsidyen & Bakır",
+        "shortLabel": "08 Obsidyen",
+        "mode": "dark",
+        "file": "08-solarized-cockpit.html",
+    },
+    {
+        "id": "09-classic",
+        "num": "09",
+        "label": "09 · Klasik Koyu (Orijinal)",
+        "shortLabel": "09 Klasik",
+        "mode": "dark",
+        "file": "09-classic.html",
+    },
+]
+THEME_BY_ID: dict[str, dict[str, Any]] = {t["id"]: t for t in UI_THEMES}
+THEME_BY_NUM: dict[str, str] = {}
+for _t in UI_THEMES:
+    THEME_BY_NUM[_t["num"]] = _t["id"]
+    THEME_BY_NUM[str(int(_t["num"]))] = _t["id"]
+
+
+def _normalize_theme_id(raw: Any) -> str | None:
+    if raw is None:
+        return None
+    s = str(raw).strip().lower()
+    if not s:
+        return None
+    if s.endswith(".html"):
+        s = s[:-5]
+    if s in THEME_BY_ID:
+        return s
+    if s in THEME_BY_NUM:
+        return THEME_BY_NUM[s]
+    return None
+
+
+def _parse_cookie_value(cookie_header: str | None, key: str) -> str | None:
+    if not cookie_header:
+        return None
+    for chunk in cookie_header.split(";"):
+        part = chunk.strip()
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        if k.strip() == key:
+            return v.strip()
+    return None
+
 MAX_SWITCH_HISTORY = 5000
 MAX_OBSERVATION_HISTORY = 5000
 
@@ -82,6 +192,24 @@ def _is_claude_model(model: Any) -> bool:
     """Return True if the model identifier belongs to Claude/Anthropic."""
     m = str(model or "").lower()
     return "claude" in m or "anthropic" in m
+
+
+def _infer_context_window(model: Any) -> int:
+    """Infer effective Antigravity context window cap (tokens) from model ID."""
+    m = str(model or "").lower()
+    if not m:
+        return 512_000
+    if "1m" in m or "1000k" in m:
+        return 1_000_000
+    if "claude" in m or "anthropic" in m:
+        return 200_000
+    if "gemini-4" in m or "neon" in m or "argon" in m or "carbon" in m:
+        return 512_000
+    if "gemini-3" in m or "gemini-2" in m or "gemini-1.5" in m:
+        return 1_000_000
+    if "gpt-4" in m or "o1" in m or "o3" in m:
+        return 200_000
+    return 512_000
 
 
 def _clean_title(text: str, max_len: int = 80) -> str:
@@ -126,6 +254,7 @@ class TranscriptState:
         "total_cache_read_tokens",
         "total_output_tokens",
         "current_context_tokens",
+        "base_instructions_tokens",
         "last_input_tokens",
         "last_cache_read_tokens",
         "last_output_tokens",
@@ -161,6 +290,7 @@ class TranscriptState:
         self.total_cache_read_tokens = 0
         self.total_output_tokens = 0
         self.current_context_tokens = 0
+        self.base_instructions_tokens = 0
         self.last_input_tokens = 0
         self.last_cache_read_tokens = 0
         self.last_output_tokens = 0
@@ -193,6 +323,7 @@ class TranscriptState:
         self.total_cache_read_tokens = 0
         self.total_output_tokens = 0
         self.current_context_tokens = 0
+        self.base_instructions_tokens = 0
         self.last_input_tokens = 0
         self.last_cache_read_tokens = 0
         self.last_output_tokens = 0
@@ -350,6 +481,8 @@ class TranscriptState:
                 ctx = inp + cache + out
                 if ctx > 0:
                     self.current_context_tokens = ctx
+                if self.base_instructions_tokens == 0 and (inp + cache) > 0:
+                    self.base_instructions_tokens = inp + cache
 
                 tool_calls = rec.get("tool_calls") or []
                 tools = [
@@ -434,6 +567,9 @@ class TranscriptState:
             else 0.0
         )
         sparkline = [h["context"] for h in self.history[-24:]]
+        ctx_limit = _infer_context_window(self.model)
+        est_instr = min(self.base_instructions_tokens, self.current_context_tokens)
+        est_conv = max(0, self.current_context_tokens - est_instr)
         return {
             "model": self.model,
             "totalInputTokens": self.total_input_tokens,
@@ -445,6 +581,9 @@ class TranscriptState:
                 + self.total_output_tokens
             ),
             "currentContextTokens": self.current_context_tokens,
+            "contextWindowLimit": ctx_limit,
+            "estInstructionsTokens": est_instr,
+            "estConversationTokens": est_conv,
             "lastTurn": {
                 "input": self.last_input_tokens,
                 "cache": self.last_cache_read_tokens,
@@ -500,8 +639,15 @@ class MonitorEngine:
     MIN_ACCOUNTS = 1
     MAX_ACCOUNTS = 16
 
-    def __init__(self, brain_dir: Path) -> None:
+    def __init__(
+        self,
+        brain_dir: Path,
+        accounts_file: Path = ACCOUNTS_FILE,
+        turns_history_file: Path = TURNS_HISTORY_FILE,
+    ) -> None:
         self.brain_dir = brain_dir
+        self.accounts_file = accounts_file
+        self.turns_history_file = turns_history_file
         self.ls_address = _normalize_ls_address(
             os.environ.get("ANTIGRAVITY_LS_ADDRESS", "")
         )
@@ -528,10 +674,10 @@ class MonitorEngine:
     def _load_ledger_index(self) -> dict[str, int]:
         """Load per-conversation max recorded turn index from turns_history.jsonl."""
         index: dict[str, int] = {}
-        if not TURNS_HISTORY_FILE.exists():
+        if not self.turns_history_file.exists():
             return index
         try:
-            with TURNS_HISTORY_FILE.open("r", encoding="utf-8", errors="replace") as f:
+            with self.turns_history_file.open("r", encoding="utf-8", errors="replace") as f:
                 for line in f:
                     line = line.strip()
                     if not line:
@@ -580,7 +726,7 @@ class MonitorEngine:
             if not to_write:
                 return 0
             try:
-                with TURNS_HISTORY_FILE.open("a", encoding="utf-8") as f:
+                with self.turns_history_file.open("a", encoding="utf-8") as f:
                     f.write("\n".join(to_write) + "\n")
                 self._ledger_max_turn[cid] = new_max
                 return len(to_write)
@@ -632,7 +778,7 @@ class MonitorEngine:
                     json.dumps(rec, ensure_ascii=False, separators=(",", ":"))
                     for rec in collected
                 ]
-                with TURNS_HISTORY_FILE.open("a", encoding="utf-8") as f:
+                with self.turns_history_file.open("a", encoding="utf-8") as f:
                     f.write("\n".join(lines) + "\n")
                 for rec in collected:
                     cid = rec["conv"]
@@ -643,10 +789,10 @@ class MonitorEngine:
 
         total_lines = 0
         size_bytes = 0
-        if TURNS_HISTORY_FILE.exists():
+        if self.turns_history_file.exists():
             try:
-                size_bytes = TURNS_HISTORY_FILE.stat().st_size
-                with TURNS_HISTORY_FILE.open("r", encoding="utf-8", errors="replace") as f:
+                size_bytes = self.turns_history_file.stat().st_size
+                with self.turns_history_file.open("r", encoding="utf-8", errors="replace") as f:
                     for ln in f:
                         if ln.strip():
                             total_lines += 1
@@ -657,7 +803,7 @@ class MonitorEngine:
             "newTurnsWritten": written,
             "totalTurnsInLedger": total_lines,
             "fileSizeBytes": size_bytes,
-            "path": str(TURNS_HISTORY_FILE),
+            "path": str(self.turns_history_file),
         }
 
     def _invalidate_caches(self) -> None:
@@ -683,6 +829,7 @@ class MonitorEngine:
         now = time.time()
         return {
             "activeAccountId": "acc-1",
+            "uiTheme": DEFAULT_UI_THEME,
             "quotaModel": "weighted-v1",
             "weights": {
                 "input": self.PRIOR_W_IN,
@@ -733,9 +880,9 @@ class MonitorEngine:
         return 1.0
 
     def _load_accounts_cfg(self) -> dict[str, Any]:
-        if ACCOUNTS_FILE.exists():
+        if self.accounts_file.exists():
             try:
-                data = json.loads(ACCOUNTS_FILE.read_text(encoding="utf-8"))
+                data = json.loads(self.accounts_file.read_text(encoding="utf-8"))
                 if isinstance(data, dict) and data.get("accounts"):
                     for acc in data["accounts"]:
                         if isinstance(acc, dict) and acc.get("plan") not in PLAN_BY_ID:
@@ -745,6 +892,7 @@ class MonitorEngine:
                     }
                     if valid_ids and data.get("activeAccountId") not in valid_ids:
                         data["activeAccountId"] = data["accounts"][0]["id"]
+                    data["uiTheme"] = _normalize_theme_id(data.get("uiTheme")) or DEFAULT_UI_THEME
                     return data
             except Exception:
                 pass
@@ -754,11 +902,28 @@ class MonitorEngine:
 
     def _save_accounts_cfg(self, cfg: dict[str, Any]) -> None:
         try:
-            ACCOUNTS_FILE.write_text(
+            self.accounts_file.parent.mkdir(parents=True, exist_ok=True)
+            self.accounts_file.write_text(
                 json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8"
             )
         except OSError:
             pass
+
+    def get_ui_theme(self) -> str:
+        with self._lock:
+            return _normalize_theme_id(self._accounts_cfg.get("uiTheme")) or DEFAULT_UI_THEME
+
+    def set_ui_theme(self, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload.get("theme") or payload.get("uiTheme") or payload.get("id") or ""
+        norm = _normalize_theme_id(raw)
+        if not norm:
+            return {"ok": False, "error": "Invalid theme id", "themes": UI_THEMES}
+        with self._lock:
+            if self._accounts_cfg.get("uiTheme") != norm:
+                self._accounts_cfg["uiTheme"] = norm
+                self._save_accounts_cfg(self._accounts_cfg)
+                self._invalidate_caches()
+        return {"ok": True, "uiTheme": norm, "theme": THEME_BY_ID[norm]}
 
     def _account_for_epoch(self, ep: float) -> str:
         switches = self._accounts_cfg.get("switches") or []
@@ -2471,6 +2636,15 @@ class MonitorEngine:
                 cum_cache = sum(m["totalCacheReadTokens"] for m in valid_metrics)
                 cum_out = sum(m["totalOutputTokens"] for m in valid_metrics)
                 cum_ctx = sum(m["currentContextTokens"] for m in valid_metrics)
+                cum_ctx_limit = sum(
+                    int(m.get("contextWindowLimit") or 512_000) for m in valid_metrics
+                )
+                cum_est_instr = sum(
+                    int(m.get("estInstructionsTokens") or 0) for m in valid_metrics
+                )
+                cum_est_conv = sum(
+                    int(m.get("estConversationTokens") or 0) for m in valid_metrics
+                )
                 cum_turns = sum(m["plannerTurns"] for m in valid_metrics)
                 cum_steps = sum(m["stepCount"] for m in valid_metrics)
                 prompt = cum_in + cum_cache
@@ -2508,6 +2682,9 @@ class MonitorEngine:
                     "totalOutputTokens": cum_out,
                     "totalTokens": cum_in + cum_cache + cum_out,
                     "currentContextTokens": cum_ctx,
+                    "contextWindowLimit": cum_ctx_limit,
+                    "estInstructionsTokens": cum_est_instr,
+                    "estConversationTokens": cum_est_conv,
                     "cacheHitPct": hit,
                     "plannerTurns": cum_turns,
                     "stepCount": cum_steps,
@@ -2608,6 +2785,8 @@ class MonitorEngine:
                 "zeroTokenVerified": True,
                 "range": range_key,
                 "allLoaded": self._all_loaded,
+                "uiTheme": _normalize_theme_id(self._accounts_cfg.get("uiTheme")) or DEFAULT_UI_THEME,
+                "themes": UI_THEMES,
                 "plans": PLAN_TIERS,
                 "summary": {
                     "totalTracked": len(top_items),
@@ -2641,6 +2820,9 @@ class MonitorEngine:
 def make_handler(engine: MonitorEngine):
     index_path = APP_DIR / "index.html"
     favicon_path = APP_DIR / "favicon.svg"
+    themes_dir = (APP_DIR / "themes").resolve()
+    drafts_dir = (APP_DIR / "drafts").resolve()
+    drafts_v2_dir = (APP_DIR / "drafts-v2").resolve()
 
     class MonitorHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -2649,14 +2831,71 @@ def make_handler(engine: MonitorEngine):
             # Keep terminal quiet unless needed
             return
 
-        def _send_json(self, obj: Any, status: int = 200) -> None:
+        def _send_json(
+            self,
+            obj: Any,
+            status: int = 200,
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if extra_headers:
+                for hk, hv in extra_headers.items():
+                    self.send_header(hk, hv)
             self.end_headers()
             self.wfile.write(body)
+
+        def _serve_static_in_dir(
+            self,
+            base_dir: Path,
+            rel_name: str,
+            allowed_exts: tuple[str, ...],
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
+            if (
+                not rel_name
+                or "/" in rel_name
+                or "\\" in rel_name
+                or ".." in rel_name
+                or "\x00" in rel_name
+            ):
+                self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+                return
+            ext = Path(rel_name).suffix.lower()
+            if ext not in allowed_exts:
+                self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+                return
+            try:
+                candidate = (base_dir / rel_name).resolve()
+                if (
+                    candidate.parent != base_dir
+                    or candidate.suffix.lower() not in allowed_exts
+                    or not candidate.is_file()
+                ):
+                    self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+                    return
+                content = candidate.read_bytes()
+            except OSError:
+                self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+                return
+
+            ctype = (
+                "application/javascript; charset=utf-8"
+                if ext == ".js"
+                else "text/html; charset=utf-8"
+            )
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-store")
+            if extra_headers:
+                for hk, hv in extra_headers.items():
+                    self.send_header(hk, hv)
+            self.end_headers()
+            self.wfile.write(content)
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
@@ -2664,8 +2903,23 @@ def make_handler(engine: MonitorEngine):
             qs = parse_qs(parsed.query)
 
             if path in ("/", "/index.html"):
+                chosen_theme: str | None = None
+                if "theme" in qs:
+                    q_val = (qs.get("theme") or [""])[0]
+                    chosen_theme = _normalize_theme_id(q_val)
+                    if not chosen_theme:
+                        self.send_error(HTTPStatus.NOT_FOUND, "Theme not found")
+                        return
+                else:
+                    cookie_val = _parse_cookie_value(self.headers.get("Cookie"), "ag_theme")
+                    chosen_theme = _normalize_theme_id(cookie_val) or engine.get_ui_theme()
+
+                theme_file = themes_dir / f"{chosen_theme}.html"
                 try:
-                    html = index_path.read_bytes()
+                    if theme_file.is_file():
+                        html = theme_file.read_bytes()
+                    else:
+                        html = index_path.read_bytes()
                 except OSError:
                     self.send_error(HTTPStatus.NOT_FOUND, "index.html not found")
                     return
@@ -2673,8 +2927,50 @@ def make_handler(engine: MonitorEngine):
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html)))
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("X-UI-Theme", chosen_theme)
                 self.end_headers()
                 self.wfile.write(html)
+                return
+
+            if path in ("/theme-switcher.js", "/themes/theme-switcher.js"):
+                self._serve_static_in_dir(themes_dir, "theme-switcher.js", (".js",))
+                return
+
+            if path in ("/themes", "/themes/"):
+                active_id = engine.get_ui_theme()
+                self._serve_static_in_dir(
+                    themes_dir,
+                    f"{active_id}.html",
+                    (".html",),
+                    extra_headers={"X-UI-Theme": active_id},
+                )
+                return
+
+            if path.startswith("/themes/"):
+                rel_name = path[len("/themes/"):]
+                self._serve_static_in_dir(themes_dir, rel_name, (".html", ".js"))
+                return
+
+            if path in ("/drafts", "/drafts/"):
+                self._serve_static_in_dir(drafts_dir, "index.html", (".html",))
+                return
+
+            if path.startswith("/drafts/"):
+                rel_name = path[len("/drafts/"):]
+                self._serve_static_in_dir(drafts_dir, rel_name, (".html",))
+                return
+
+            if path in ("/drafts-v2", "/drafts-v2/"):
+                self._serve_static_in_dir(drafts_v2_dir, "index.html", (".html",))
+                return
+
+            if path.startswith("/drafts-v2/"):
+                rel_name = path[len("/drafts-v2/"):]
+                self._serve_static_in_dir(drafts_v2_dir, rel_name, (".html",))
+                return
+
+            if path == "/api/ui/themes":
+                self._send_json({"uiTheme": engine.get_ui_theme(), "themes": UI_THEMES})
                 return
 
             if path in ("/favicon.svg", "/favicon.ico"):
@@ -2738,6 +3034,7 @@ def make_handler(engine: MonitorEngine):
                         sig_payload = {
                             "mode": snap["mode"],
                             "range": snap.get("range"),
+                            "uiTheme": snap.get("uiTheme"),
                             "summary": snap["summary"],
                             "acc": [
                                 (
@@ -2855,6 +3152,16 @@ def make_handler(engine: MonitorEngine):
                 res = engine.delete_observation(str(payload.get("id", "")))
                 self._send_json(res, status=200 if res.get("ok") else 400)
                 return
+            if path == "/api/ui/theme":
+                res = engine.set_ui_theme(payload)
+                if res.get("ok"):
+                    cookie_hdr = (
+                        f"ag_theme={res['uiTheme']}; Path=/; Max-Age=31536000; SameSite=Lax"
+                    )
+                    self._send_json(res, status=200, extra_headers={"Set-Cookie": cookie_hdr})
+                else:
+                    self._send_json(res, status=400)
+                return
 
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
@@ -2881,13 +3188,27 @@ def main() -> None:
         help="Path to Antigravity brain directory",
     )
     parser.add_argument(
+        "--accounts-file",
+        default=str(ACCOUNTS_FILE),
+        help="Path to persistent accounts.json configuration file",
+    )
+    parser.add_argument(
+        "--turns-file",
+        default=str(TURNS_HISTORY_FILE),
+        help="Path to persistent turns_history.jsonl file",
+    )
+    parser.add_argument(
         "--backfill-turns",
         action="store_true",
         help="Backfill all historical numeric turn metrics into turns_history.jsonl and exit",
     )
     args = parser.parse_args()
 
-    engine = MonitorEngine(Path(args.brain_dir))
+    engine = MonitorEngine(
+        Path(args.brain_dir),
+        accounts_file=Path(args.accounts_file),
+        turns_history_file=Path(args.turns_file),
+    )
     if args.backfill_turns:
         stats = engine.backfill_turns_history()
         print(json.dumps(stats, ensure_ascii=False, indent=2), flush=True)

@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Live Monitor — Arayüz Taslakları (01–08)</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bar-bg: #161615;
+      --bar-surface: #1f1f1d;
+      --bar-hover: #282825;
+      --bar-active: #2d2c28;
+      --bar-border: #2e2d29;
+      --bar-border-strong: #42403a;
+      --bar-ink: #f2f0ea;
+      --bar-muted: #9e9a90;
+      --bar-dim: #6f6c64;
+      --accent: #d44a27;
+      --live-ok: #2e8b57;
+      --sheet-bg: #f3f1eb;
+      --sheet-card: #ffffff;
+      --sheet-ink: #151514;
+      --sheet-muted: #5c5952;
+      --sheet-border: #d5d1c7;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: #111110;
+      color: var(--bar-ink);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.35;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* TOP SWITCHER CHROME */
+    .switcher-header {
+      flex: 0 0 auto;
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--bar-border-strong);
+      user-select: none;
+      z-index: 30;
+    }
+
+    .app-shell.is-collapsed .switcher-header {
+      display: none;
+    }
+
+    .utility-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 38px;
+      padding: 4px 12px;
+      border-bottom: 1px solid var(--bar-border);
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .brand-mark {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--bar-ink);
+      white-space: nowrap;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 14px;
+      background: var(--bar-border-strong);
+      flex: 0 0 auto;
+    }
+
+    .mode-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--bar-muted);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--live-ok);
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .status-dot.is-file {
+      background: #c88728;
+    }
+
+    .active-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .active-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--bar-ink);
+      background: var(--bar-active);
+      border: 1px solid var(--bar-border-strong);
+      padding: 1px 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .active-title {
+      font-weight: 600;
+      color: var(--bar-ink);
+      font-size: 12.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .active-sub {
+      color: var(--bar-muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .actions-cluster {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--bar-border-strong);
+      background: var(--bar-surface);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      border-right: 1px solid var(--bar-border);
+      background: transparent;
+      color: var(--bar-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .seg-btn:last-child {
+      border-right: 0;
+    }
+
+    .seg-btn:hover {
+      color: var(--bar-ink);
+      background: var(--bar-hover);
+    }
+
+    .seg-btn.is-active {
+      background: var(--bar-ink);
+      color: var(--bar-bg);
+      font-weight: 600;
+    }
+
+    .ctrl-btn,
+    .ctrl-link {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 26px;
+      padding: 0 9px;
+      border: 1px solid var(--bar-border-strong);
+      background: var(--bar-surface);
+      color: var(--bar-ink);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 2px;
+    }
+
+    .ctrl-btn:hover,
+    .ctrl-link:hover {
+      background: var(--bar-hover);
+      border-color: #5a574f;
+    }
+
+    .ctrl-link.is-primary {
+      background: #252320;
+      border-color: #6b665c;
+      font-weight: 600;
+    }
+
+    .ctrl-link.is-primary:hover {
+      background: var(--bar-ink);
+      color: var(--bar-bg);
+      border-color: var(--bar-ink);
+    }
+
+    .ctrl-link.is-subtle {
+      color: var(--bar-muted);
+      border-color: var(--bar-border);
+      background: transparent;
+    }
+
+    .ctrl-link.is-subtle:hover {
+      color: var(--bar-ink);
+      border-color: var(--bar-border-strong);
+    }
+
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--bar-muted);
+      border: 1px solid var(--bar-border-strong);
+      padding: 0 4px;
+      line-height: 1.4;
+    }
+
+    /* 8-TAB DIRECT RAIL */
+    .tab-rail {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      background: var(--bar-bg);
+    }
+
+    .draft-tab {
+      appearance: none;
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      height: 40px;
+      padding: 0 10px;
+      border: 0;
+      border-right: 1px solid var(--bar-border);
+      background: var(--bar-bg);
+      color: var(--bar-muted);
+      font-family: var(--font-sans);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .draft-tab:last-child {
+      border-right: 0;
+    }
+
+    .draft-tab:hover {
+      background: var(--bar-surface);
+      color: var(--bar-ink);
+    }
+
+    .draft-tab.is-active {
+      background: var(--bar-active);
+      color: var(--bar-ink);
+    }
+
+    .draft-tab.is-active::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .tab-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--bar-dim);
+      flex: 0 0 auto;
+    }
+
+    .draft-tab.is-active .tab-num,
+    .draft-tab:hover .tab-num {
+      color: var(--bar-ink);
+    }
+
+    .swatch-pair {
+      display: inline-flex;
+      width: 12px;
+      height: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      flex: 0 0 auto;
+      overflow: hidden;
+    }
+
+    .swatch-pair span {
+      flex: 1 1 50%;
+      height: 100%;
+    }
+
+    .tab-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .tab-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-tag {
+      font-size: 10px;
+      color: var(--bar-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .draft-tab.is-active .tab-tag {
+      color: var(--bar-muted);
+    }
+
+    /* VIEWPORT STAGE */
+    .stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      background: #111110;
+    }
+
+    .single-stage,
+    .split-stage {
+      width: 100%;
+      height: 100%;
+    }
+
+    .split-stage {
+      display: none;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .app-shell[data-view="split"] .single-stage {
+      display: none;
+    }
+
+    .app-shell[data-view="split"] .split-stage {
+      display: grid;
+    }
+
+    .preview-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #ffffff;
+    }
+
+    .split-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      border-right: 2px solid var(--bar-border-strong);
+    }
+
+    .split-pane:last-child {
+      border-right: 0;
+    }
+
+    .split-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 32px;
+      padding: 0 10px;
+      background: var(--bar-surface);
+      border-bottom: 1px solid var(--bar-border-strong);
+    }
+
+    .split-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--bar-muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .split-select {
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: 340px;
+      height: 23px;
+      background: var(--bar-bg);
+      color: var(--bar-ink);
+      border: 1px solid var(--bar-border-strong);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      padding: 0 6px;
+    }
+
+    /* CATALOG OVERLAY (8-DRAFT ARCHITECTURAL INDEX) */
+    .catalog-view {
+      display: none;
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      background: var(--sheet-bg);
+      color: var(--sheet-ink);
+      padding: 28px 28px 40px;
+      z-index: 20;
+    }
+
+    .app-shell[data-view="catalog"] .catalog-view {
+      display: block;
+    }
+
+    .catalog-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    .catalog-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 16px;
+      margin-bottom: 22px;
+      border-bottom: 2px solid var(--sheet-ink);
+    }
+
+    .catalog-head h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--sheet-ink);
+    }
+
+    .catalog-head p {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--sheet-muted);
+    }
+
+    .catalog-meta {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--sheet-muted);
+      text-align: right;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .spec-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--sheet-card);
+      border: 1px solid var(--sheet-border);
+      padding: 16px;
+      min-height: 235px;
+    }
+
+    .spec-card.is-current {
+      border-color: var(--sheet-ink);
+      outline: 1px solid var(--sheet-ink);
+    }
+
+    .spec-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--sheet-border);
+    }
+
+    .spec-idx {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sheet-ink);
+    }
+
+    .spec-file {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--sheet-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .spec-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--sheet-ink);
+      margin-bottom: 4px;
+    }
+
+    .spec-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: #3e3c37;
+      margin-bottom: 8px;
+    }
+
+    .spec-desc {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--sheet-muted);
+      margin-bottom: 14px;
+    }
+
+    .palette-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: 14px;
+      border: 1px solid #bdb8ad;
+      margin-bottom: 12px;
+    }
+
+    .spec-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .spec-btn,
+    .spec-link {
+      flex: 1 1 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      padding: 0 10px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--sheet-ink);
+    }
+
+    .spec-btn {
+      background: var(--sheet-ink);
+      color: #ffffff;
+    }
+
+    .spec-btn:hover {
+      background: #2e2d2a;
+    }
+
+    .spec-link {
+      background: transparent;
+      color: var(--sheet-ink);
+      border-color: #9e998e;
+    }
+
+    .spec-link:hover {
+      border-color: var(--sheet-ink);
+      background: var(--sheet-bg);
+    }
+
+    /* FLOATING MINI RESTORE DOCK WHEN TOP BAR IS COLLAPSED (BOTTOM-RIGHT, NEVER BLOCKS DRAFT HEADER) */
+    .collapsed-dock {
+      display: none;
+      position: fixed;
+      right: 12px;
+      bottom: 10px;
+      z-index: 60;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      background: var(--bar-bg);
+      border: 1px solid var(--bar-border-strong);
+      color: var(--bar-ink);
+    }
+
+    .app-shell.is-collapsed .collapsed-dock {
+      display: inline-flex;
+    }
+
+    .dock-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 0 6px;
+      color: var(--bar-ink);
+      white-space: nowrap;
+    }
+
+    .dock-btn {
+      appearance: none;
+      height: 22px;
+      padding: 0 7px;
+      border: 1px solid var(--bar-border-strong);
+      background: var(--bar-surface);
+      color: var(--bar-ink);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .dock-btn:hover {
+      background: var(--bar-hover);
+    }
+
+    @media (max-width: 1180px) {
+      .active-sub {
+        display: none;
+      }
+      .catalog-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .tab-rail {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .draft-tab {
+        border-bottom: 1px solid var(--bar-border);
+      }
+    }
+
+    @media (max-width: 720px) {
+      .utility-row {
+        flex-wrap: wrap;
+      }
+      .catalog-grid {
+        grid-template-columns: 1fr;
+      }
+      .split-stage {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell" data-view="single">
+    <header class="switcher-header" id="switcherHeader">
+      <div class="utility-row">
+        <div class="brand-cluster">
+          <span class="brand-mark">Antigravity Taslak Seçici</span>
+          <span class="divider-v" aria-hidden="true"></span>
+          <span class="mode-status" id="envBadge" title="Veri kaynağı kipi">
+            <span class="status-dot" id="envDot"></span>
+            <span id="envText">CANLI VERİ</span>
+          </span>
+          <span class="divider-v" aria-hidden="true"></span>
+          <div class="active-summary" id="activeSummary">
+            <span class="active-code" id="activeCode">01 / 08</span>
+            <span class="active-title" id="activeTitle">İsviçre Tipografik / Kağıt Editoryal</span>
+            <span class="active-sub" id="activeSub">— Açık Tema, Mürekkep &amp; Kağıt</span>
+          </div>
+        </div>
+
+        <div class="actions-cluster">
+          <div class="seg-group" role="tablist" aria-label="Görünüm kipi">
+            <button type="button" class="seg-btn is-active" data-set-view="single">Tekli Önizleme</button>
+            <button type="button" class="seg-btn" data-set-view="split">Yan Yana (2'li)</button>
+            <button type="button" class="seg-btn" data-set-view="catalog">Katalog (8)</button>
+          </div>
+
+          <button type="button" class="ctrl-btn" id="prevBtn" title="Önceki taslak (Sol Ok)">‹</button>
+          <button type="button" class="ctrl-btn" id="nextBtn" title="Sonraki taslak (Sağ Ok)">›</button>
+          <button type="button" class="ctrl-btn" id="reloadBtn" title="Aktif taslak çerçevesini yenile">Yenile</button>
+
+          <a class="ctrl-link is-primary" id="openFullLink" href="./01-swiss-editorial.html" target="_blank" rel="noopener">
+            Yeni Sekmede Tam Ekran Aç ↗
+          </a>
+
+          <button type="button" class="ctrl-btn" id="collapseBtn" title="Üst çubuğu gizleyerek %100 ekran yüksekliğinde incele (Kısayol: H)">
+            Üst Çubuğu Gizle <span class="kbd-hint">H</span>
+          </button>
+
+          <a class="ctrl-link is-subtle" id="wave2Link" href="../drafts-v2/index.html" title="2. Dalga deneysel taslak galerisine geç (10–17)">
+            2. Dalga (10–17)
+          </a>
+
+          <a class="ctrl-link is-subtle" id="rootAppLink" href="../index.html" title="Ana canlı panele dön">
+            Ana Panel
+          </a>
+        </div>
+      </div>
+
+      <nav class="tab-rail" id="tabRail" aria-label="8 Taslak Sekmesi"></nav>
+    </header>
+
+    <main class="stage">
+      <!-- SINGLE FULL-VIEWPORT IFRAME -->
+      <section class="single-stage" aria-label="Aktif Taslak Önizlemesi">
+        <iframe
+          id="singleFrame"
+          class="preview-frame"
+          src="about:blank"
+          title="Taslak Canlı Önizleme"
+        ></iframe>
+      </section>
+
+      <!-- SIDE-BY-SIDE 2-UP COMPARISON -->
+      <section class="split-stage" aria-label="Yan Yana Karşılaştırma">
+        <div class="split-pane">
+          <div class="split-bar">
+            <span class="split-label">Sol Panel</span>
+            <select id="leftSelect" class="split-select" aria-label="Sol taslak seçimi"></select>
+            <a id="leftOpenLink" class="ctrl-link" href="./01-swiss-editorial.html" target="_blank" rel="noopener">Tam Ekran ↗</a>
+          </div>
+          <iframe id="leftFrame" class="preview-frame" src="about:blank" title="Sol Taslak Önizleme"></iframe>
+        </div>
+
+        <div class="split-pane">
+          <div class="split-bar">
+            <span class="split-label">Sağ Panel</span>
+            <select id="rightSelect" class="split-select" aria-label="Sağ taslak seçimi"></select>
+            <a id="rightOpenLink" class="ctrl-link" href="./02-linear-graphite.html" target="_blank" rel="noopener">Tam Ekran ↗</a>
+          </div>
+          <iframe id="rightFrame" class="preview-frame" src="about:blank" title="Sağ Taslak Önizleme"></iframe>
+        </div>
+      </section>
+
+      <!-- 8-DRAFT ARCHITECTURAL INDEX -->
+      <section class="catalog-view" id="catalogView" aria-label="Taslak Kataloğu">
+        <div class="catalog-inner">
+          <div class="catalog-head">
+            <div>
+              <h1>Antigravity Live Monitor — 8 Arayüz Taslağı</h1>
+              <p>Tüm taslaklar sıfır harici bağımlılıkla gerçek canlı veriye (<code>/api/snapshot</code> &amp; <code>/api/events</code>) bağlanır; çevrimdışı açıldığında örnek veriyle çalışır.</p>
+            </div>
+            <div class="catalog-meta">
+              <div>Klavye Geçişi: <strong>1</strong>–<strong>8</strong> veya <strong>←</strong> / <strong>→</strong></div>
+              <div>Tam Boyut İnceleme: <strong>H</strong> (Üst Çubuğu Gizle/Göster)</div>
+            </div>
+          </div>
+
+          <div class="catalog-grid" id="catalogGrid">
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">01</span><span class="spec-file">01-swiss-editorial.html</span></div>
+                <h2 class="spec-title">İsviçre Tipografik / Kağıt Editoryal</h2>
+                <div class="spec-sub">Açık Tema, Mürekkep &amp; Kağıt</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./01-swiss-editorial.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">02</span><span class="spec-file">02-linear-graphite.html</span></div>
+                <h2 class="spec-title">Grafit Mühendislik</h2>
+                <div class="spec-sub">Mat Kömür, 1px Keskin Kenar, Sıfır Glow</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./02-linear-graphite.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">03</span><span class="spec-file">03-bloomberg-terminal.html</span></div>
+                <h2 class="spec-title">Borsa / Telemetri Terminali</h2>
+                <div class="spec-sub">Yüksek Yoğunluklu Tabular Monospace, Kehribar &amp; Yeşil</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./03-bloomberg-terminal.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">04</span><span class="spec-file">04-teenage-engineering.html</span></div>
+                <h2 class="spec-title">Endüstriyel Donanım / Dieter Rams</h2>
+                <div class="spec-sub">Sıcak Gri Alüminyum, Turuncu Mekanik Aksan</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./04-teenage-engineering.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">05</span><span class="spec-file">05-nordic-daylight.html</span></div>
+                <h2 class="spec-title">İskandinav Gün Işığı</h2>
+                <div class="spec-sub">Ferah Beyaz/Kül, Yumuşak Kontrast, Kurumsal SaaS</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./05-nordic-daylight.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">06</span><span class="spec-file">06-brutalist-mono.html</span></div>
+                <h2 class="spec-title">Brutalist Teknik Katalog</h2>
+                <div class="spec-sub">Yüksek Kontrast Siyah/Krem, Kalın Çizgiler, Etiketli Izgara</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./06-brutalist-mono.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">07</span><span class="spec-file">07-macos-native.html</span></div>
+                <h2 class="spec-title">Masaüstü Sistem Monitörü</h2>
+                <div class="spec-sub">Activity Monitor / macOS Yerel Uygulama Hissi, Sol Kenar Çubuklu</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./07-macos-native.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+            <article class="spec-card">
+              <div>
+                <div class="spec-top"><span class="spec-idx">08</span><span class="spec-file">08-solarized-cockpit.html</span></div>
+                <h2 class="spec-title">Sıcak Bakır &amp; Arduvaz Gece Kokpiti</h2>
+                <div class="spec-sub">Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar</div>
+              </div>
+              <div class="spec-actions">
+                <a class="spec-link" href="./08-solarized-cockpit.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- COMPACT BOTTOM-RIGHT RESTORE CONTROL FOR 100% VIEWPORT MODE -->
+    <div class="collapsed-dock" id="collapsedDock" role="toolbar" aria-label="Hızlı Taslak Geçişi">
+      <button type="button" class="dock-btn" id="dockPrevBtn" title="Önceki Taslak">‹</button>
+      <span class="dock-label" id="dockLabel">01 · İsviçre Editoryal</span>
+      <button type="button" class="dock-btn" id="dockNextBtn" title="Sonraki Taslak">›</button>
+      <a class="dock-btn" id="dockOpenLink" href="./01-swiss-editorial.html" target="_blank" rel="noopener">Yeni Sekme ↗</a>
+      <button type="button" class="dock-btn" id="expandBtn">Üst Çubuğu Göster [H]</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var DRAFTS = [
+        {
+          num: "01",
+          key: "1",
+          file: "01-swiss-editorial.html",
+          shortTitle: "İsviçre Editoryal",
+          shortTag: "Kağıt & Mürekkep",
+          title: "İsviçre Tipografik / Kağıt Editoryal",
+          subtitle: "Açık Tema, Mürekkep & Kağıt",
+          desc: "Arşiv kağıdı zemin, keskin yatay cetvel çizgileri, editoryal tipografi ve kart karmaşası olmayan tek şeritli hesap/veri cetveli.",
+          swatches: ["#F6F4EF", "#FFFFFF", "#141413", "#C83E2B"]
+        },
+        {
+          num: "02",
+          key: "2",
+          file: "02-linear-graphite.html",
+          shortTitle: "Grafit Mühendislik",
+          shortTag: "Mat Kömür · 1px",
+          title: "Grafit Mühendislik",
+          subtitle: "Mat Kömür, 1px Keskin Kenar, Sıfır Glow",
+          desc: "Nötr mat karbon yüzey, sıfır gölge ve sıfır gradyan, yan rayda kompakt hesap kotaları ve yüksek yoğunluklu mühendislik tablosu.",
+          swatches: ["#0D0D0E", "#1C1C1F", "#EDEDEF", "#2EA043"]
+        },
+        {
+          num: "03",
+          key: "3",
+          file: "03-bloomberg-terminal.html",
+          shortTitle: "Borsa Terminali",
+          shortTag: "Monospace · Kehribar",
+          title: "Borsa / Telemetri Terminali",
+          subtitle: "Yüksek Yoğunluklu Tabular Monospace, Kehribar & Yeşil",
+          desc: "0px köşe yarıçaplı tam monospace telemetri masası, üst veri bandı, blok segmentli kota sayaçları ve sabit sağ denetim paneli.",
+          swatches: ["#050505", "#141614", "#FF9F1C", "#33D17A"]
+        },
+        {
+          num: "04",
+          key: "4",
+          file: "04-teenage-engineering.html",
+          shortTitle: "Endüstriyel Rams",
+          shortTag: "Alüminyum & Turuncu",
+          title: "Endüstriyel Donanım / Dieter Rams",
+          subtitle: "Sıcak Gri Alüminyum, Turuncu Mekanik Aksan",
+          desc: "Eloksallı alüminyum şasi modülleri, teknik köşe etiketleri, fiziksel mekanik anahtar hissi ve LCD segmentli kota göstergeleri.",
+          swatches: ["#E4E2DD", "#F7F6F2", "#181818", "#FF4F00"]
+        },
+        {
+          num: "05",
+          key: "5",
+          file: "05-nordic-daylight.html",
+          shortTitle: "İskandinav Gün Işığı",
+          shortTag: "Ferah Beyaz SaaS",
+          title: "İskandinav Gün Işığı",
+          subtitle: "Ferah Beyaz/Kül, Yumuşak Kontrast, Kurumsal SaaS",
+          desc: "Ferah beyaz çalışma alanı, sekmeli üst düzen ile kutu yığılmasını önleyen sade ürün hiyerarşisi ve yüksek okunabilirlikli tablo.",
+          swatches: ["#FAFAFA", "#FFFFFF", "#111827", "#1D4ED8"]
+        },
+        {
+          num: "06",
+          key: "6",
+          file: "06-brutalist-mono.html",
+          shortTitle: "Brutalist Katalog",
+          shortTag: "Siyah/Krem Izgara",
+          title: "Brutalist Teknik Katalog",
+          subtitle: "Yüksek Kontrast Siyah/Krem, Kalın Çizgiler, Etiketli Izgara",
+          desc: "Mimari pafta disiplininde 2px siyah sınır çizgileri, fildişi zemin, net blok vurgular ve büyük tabular rakamlarla teknik şema düzeni.",
+          swatches: ["#F2EFE9", "#0A0A0A", "#FFE600", "#E63926"]
+        },
+        {
+          num: "07",
+          key: "7",
+          file: "07-macos-native.html",
+          shortTitle: "Masaüstü Monitör",
+          shortTag: "3 Bölmeli Uygulama",
+          title: "Masaüstü Sistem Monitörü",
+          subtitle: "Activity Monitor / macOS Yerel Uygulama Hissi, Sol Kenar Çubuklu",
+          desc: "100vh sabit pencere mimarisi: solda hesaplar ve filtre kenar çubuğu, ortada zebra satırlı süreç tablosu, altta/sağda yerleşik denetçi.",
+          swatches: ["#1E1E1E", "#252526", "#E5E5E7", "#0A84FF"]
+        },
+        {
+          num: "08",
+          key: "8",
+          file: "08-solarized-cockpit.html",
+          shortTitle: "Bakır Gece Kokpiti",
+          shortTag: "Obsidyen & Bakır",
+          title: "Sıcak Bakır & Arduvaz Gece Kokpiti",
+          subtitle: "Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar",
+          desc: "Soğuk mavi tonlardan arındırılmış sıcak volkanik taş ve bakır/terrakotta paleti, yatay akordeon hesap şeritleri ve ferah gece okuma düzeni.",
+          swatches: ["#161412", "#1F1C19", "#EDE6DC", "#D97742"]
+        }
+      ];
+
+      var isFileProtocol = window.location.protocol === "file:";
+
+      function resolveDraftUrl(filename) {
+        if (isFileProtocol) {
+          return "./" + filename;
+        }
+        var pathname = window.location.pathname || "";
+        if (pathname.endsWith("/") || pathname.endsWith(".html")) {
+          return "./" + filename;
+        }
+        return pathname.replace(/\/+$/, "") + "/" + filename;
+      }
+
+      function resolveRootAppUrl() {
+        return isFileProtocol ? "../index.html" : "/";
+      }
+
+      function resolveWave2Url() {
+        return isFileProtocol ? "../drafts-v2/index.html" : "/drafts-v2";
+      }
+
+      var state = {
+        activeIndex: 0,
+        leftIndex: 0,
+        rightIndex: 1,
+        view: "single",
+        collapsed: false,
+        splitLoaded: false
+      };
+
+      var appShell = document.getElementById("appShell");
+      var tabRail = document.getElementById("tabRail");
+      var catalogGrid = document.getElementById("catalogGrid");
+      var singleFrame = document.getElementById("singleFrame");
+      var leftFrame = document.getElementById("leftFrame");
+      var rightFrame = document.getElementById("rightFrame");
+      var leftSelect = document.getElementById("leftSelect");
+      var rightSelect = document.getElementById("rightSelect");
+      var leftOpenLink = document.getElementById("leftOpenLink");
+      var rightOpenLink = document.getElementById("rightOpenLink");
+
+      var activeCode = document.getElementById("activeCode");
+      var activeTitle = document.getElementById("activeTitle");
+      var activeSub = document.getElementById("activeSub");
+      var openFullLink = document.getElementById("openFullLink");
+      var rootAppLink = document.getElementById("rootAppLink");
+      var wave2Link = document.getElementById("wave2Link");
+      var dockLabel = document.getElementById("dockLabel");
+      var dockOpenLink = document.getElementById("dockOpenLink");
+      var envDot = document.getElementById("envDot");
+      var envText = document.getElementById("envText");
+
+      function setupEnvironmentBadge() {
+        rootAppLink.href = resolveRootAppUrl();
+        if (wave2Link) wave2Link.href = resolveWave2Url();
+        if (isFileProtocol) {
+          envDot.classList.add("is-file");
+          envText.textContent = "DOSYA KİPİ (file://)";
+        } else {
+          envDot.classList.remove("is-file");
+          envText.textContent = "CANLI VERİ (" + (window.location.host || "127.0.0.1:8765") + ")";
+        }
+      }
+
+      function parseHashIndex() {
+        var raw = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+        if (!raw) return 0;
+        for (var i = 0; i < DRAFTS.length; i++) {
+          var d = DRAFTS[i];
+          if (
+            raw === d.key ||
+            raw === d.num ||
+            raw === d.file.toLowerCase() ||
+            raw === d.file.replace(/\.html$/i, "").toLowerCase()
+          ) {
+            return i;
+          }
+        }
+        return 0;
+      }
+
+      function buildTabsAndCatalog() {
+        tabRail.innerHTML = "";
+        catalogGrid.innerHTML = "";
+        leftSelect.innerHTML = "";
+        rightSelect.innerHTML = "";
+
+        DRAFTS.forEach(function (d, idx) {
+          var url = resolveDraftUrl(d.file);
+
+          // 1. Top tab button
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "draft-tab" + (idx === state.activeIndex ? " is-active" : "");
+          btn.setAttribute("data-idx", String(idx));
+          btn.title = d.num + " — " + d.title + " (" + d.subtitle + ") [Tuş: " + d.key + "]";
+
+          var numSpan = document.createElement("span");
+          numSpan.className = "tab-num";
+          numSpan.textContent = d.num;
+
+          var swatch = document.createElement("span");
+          swatch.className = "swatch-pair";
+          var s1 = document.createElement("span");
+          s1.style.background = d.swatches[0];
+          var s2 = document.createElement("span");
+          s2.style.background = d.swatches[3];
+          swatch.appendChild(s1);
+          swatch.appendChild(s2);
+
+          var txt = document.createElement("span");
+          txt.className = "tab-text";
+          var tName = document.createElement("span");
+          tName.className = "tab-name";
+          tName.textContent = d.shortTitle;
+          var tTag = document.createElement("span");
+          tTag.className = "tab-tag";
+          tTag.textContent = d.shortTag;
+          txt.appendChild(tName);
+          txt.appendChild(tTag);
+
+          btn.appendChild(numSpan);
+          btn.appendChild(swatch);
+          btn.appendChild(txt);
+          btn.addEventListener("click", function () {
+            selectDraft(idx, true);
+          });
+          tabRail.appendChild(btn);
+
+          // 2. Split view select options
+          var optL = document.createElement("option");
+          optL.value = String(idx);
+          optL.textContent = d.num + " — " + d.title;
+          leftSelect.appendChild(optL);
+
+          var optR = document.createElement("option");
+          optR.value = String(idx);
+          optR.textContent = d.num + " — " + d.title;
+          rightSelect.appendChild(optR);
+
+          // 3. Catalog card
+          var card = document.createElement("article");
+          card.className = "spec-card" + (idx === state.activeIndex ? " is-current" : "");
+          card.setAttribute("data-card-idx", String(idx));
+
+          var topWrap = document.createElement("div");
+
+          var topRow = document.createElement("div");
+          topRow.className = "spec-top";
+          var cIdx = document.createElement("span");
+          cIdx.className = "spec-idx";
+          cIdx.textContent = "TASLAK " + d.num;
+          var cFile = document.createElement("span");
+          cFile.className = "spec-file";
+          cFile.textContent = d.file;
+          topRow.appendChild(cIdx);
+          topRow.appendChild(cFile);
+
+          var h2 = document.createElement("h2");
+          h2.className = "spec-title";
+          h2.textContent = d.title;
+
+          var sub = document.createElement("div");
+          sub.className = "spec-sub";
+          sub.textContent = d.subtitle;
+
+          var desc = document.createElement("p");
+          desc.className = "spec-desc";
+          desc.textContent = d.desc;
+
+          topWrap.appendChild(topRow);
+          topWrap.appendChild(h2);
+          topWrap.appendChild(sub);
+          topWrap.appendChild(desc);
+
+          var bottomWrap = document.createElement("div");
+
+          var pBar = document.createElement("div");
+          pBar.className = "palette-bar";
+          d.swatches.forEach(function (hex) {
+            var cell = document.createElement("span");
+            cell.style.background = hex;
+            cell.title = hex;
+            pBar.appendChild(cell);
+          });
+
+          var actions = document.createElement("div");
+          actions.className = "spec-actions";
+
+          var previewBtn = document.createElement("button");
+          previewBtn.type = "button";
+          previewBtn.className = "spec-btn";
+          previewBtn.textContent = "Burada Önizle";
+          previewBtn.addEventListener("click", function () {
+            selectDraft(idx, true);
+          });
+
+          var fullLink = document.createElement("a");
+          fullLink.className = "spec-link";
+          fullLink.href = url;
+          fullLink.target = "_blank";
+          fullLink.rel = "noopener";
+          fullLink.textContent = "Yeni Sekmede Aç ↗";
+
+          actions.appendChild(previewBtn);
+          actions.appendChild(fullLink);
+
+          bottomWrap.appendChild(pBar);
+          bottomWrap.appendChild(actions);
+
+          card.appendChild(topWrap);
+          card.appendChild(bottomWrap);
+          catalogGrid.appendChild(card);
+        });
+
+        leftSelect.value = String(state.leftIndex);
+        rightSelect.value = String(state.rightIndex);
+      }
+
+      function updateActiveUI() {
+        var d = DRAFTS[state.activeIndex];
+        var url = resolveDraftUrl(d.file);
+
+        activeCode.textContent = d.num + " / 08";
+        activeTitle.textContent = d.title;
+        activeSub.textContent = "— " + d.subtitle;
+        openFullLink.href = url;
+        dockLabel.textContent = d.num + " · " + d.shortTitle;
+        dockOpenLink.href = url;
+        document.title = d.num + " · " + d.shortTitle + " — Antigravity Taslaklar";
+
+        var tabs = tabRail.querySelectorAll(".draft-tab");
+        for (var i = 0; i < tabs.length; i++) {
+          tabs[i].classList.toggle("is-active", i === state.activeIndex);
+        }
+
+        var cards = catalogGrid.querySelectorAll(".spec-card");
+        for (var j = 0; j < cards.length; j++) {
+          cards[j].classList.toggle("is-current", j === state.activeIndex);
+        }
+      }
+
+      function selectDraft(index, forceSingleView) {
+        var count = DRAFTS.length;
+        var next = ((index % count) + count) % count;
+        state.activeIndex = next;
+
+        var d = DRAFTS[next];
+        var url = resolveDraftUrl(d.file);
+
+        if (forceSingleView && state.view !== "single") {
+          setView("single");
+        }
+
+        if (singleFrame.getAttribute("data-loaded-file") !== d.file) {
+          singleFrame.setAttribute("data-loaded-file", d.file);
+          singleFrame.src = url;
+        }
+
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", "#" + d.num);
+        } else {
+          window.location.hash = d.num;
+        }
+
+        updateActiveUI();
+      }
+
+      function syncSplitFrames() {
+        var leftDraft = DRAFTS[state.leftIndex];
+        var rightDraft = DRAFTS[state.rightIndex];
+        var leftUrl = resolveDraftUrl(leftDraft.file);
+        var rightUrl = resolveDraftUrl(rightDraft.file);
+
+        leftSelect.value = String(state.leftIndex);
+        rightSelect.value = String(state.rightIndex);
+        leftOpenLink.href = leftUrl;
+        rightOpenLink.href = rightUrl;
+
+        if (leftFrame.getAttribute("data-loaded-file") !== leftDraft.file) {
+          leftFrame.setAttribute("data-loaded-file", leftDraft.file);
+          leftFrame.src = leftUrl;
+        }
+        if (rightFrame.getAttribute("data-loaded-file") !== rightDraft.file) {
+          rightFrame.setAttribute("data-loaded-file", rightDraft.file);
+          rightFrame.src = rightUrl;
+        }
+        state.splitLoaded = true;
+      }
+
+      function setView(viewName) {
+        state.view = viewName;
+        appShell.setAttribute("data-view", viewName);
+
+        var viewBtns = document.querySelectorAll("[data-set-view]");
+        for (var i = 0; i < viewBtns.length; i++) {
+          var isMatch = viewBtns[i].getAttribute("data-set-view") === viewName;
+          viewBtns[i].classList.toggle("is-active", isMatch);
+        }
+
+        if (viewName === "split") {
+          if (!state.splitLoaded) {
+            state.leftIndex = state.activeIndex;
+            state.rightIndex = (state.activeIndex + 1) % DRAFTS.length;
+          }
+          syncSplitFrames();
+        }
+      }
+
+      function toggleCollapsed(forceValue) {
+        state.collapsed = typeof forceValue === "boolean" ? forceValue : !state.collapsed;
+        appShell.classList.toggle("is-collapsed", state.collapsed);
+      }
+
+      function reloadActiveFrames() {
+        if (state.view === "split") {
+          leftFrame.src = resolveDraftUrl(DRAFTS[state.leftIndex].file);
+          rightFrame.src = resolveDraftUrl(DRAFTS[state.rightIndex].file);
+        } else {
+          singleFrame.src = resolveDraftUrl(DRAFTS[state.activeIndex].file);
+        }
+      }
+
+      function isEditableTarget(el) {
+        if (!el) return false;
+        var tag = (el.tagName || "").toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+        if (el.isContentEditable) return true;
+        return false;
+      }
+
+      function handleKeyNav(e) {
+        if (e.defaultPrevented) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (isEditableTarget(e.target)) return;
+
+        var k = e.key;
+        if (k >= "1" && k <= "8") {
+          e.preventDefault();
+          selectDraft(parseInt(k, 10) - 1, state.view === "catalog");
+          return;
+        }
+        if (k === "ArrowLeft" || k === "[") {
+          e.preventDefault();
+          selectDraft(state.activeIndex - 1, false);
+          return;
+        }
+        if (k === "ArrowRight" || k === "]") {
+          e.preventDefault();
+          selectDraft(state.activeIndex + 1, false);
+          return;
+        }
+        if (k === "h" || k === "H") {
+          e.preventDefault();
+          toggleCollapsed();
+        }
+      }
+
+      function bindIframeShortcuts(frame) {
+        frame.addEventListener("load", function () {
+          try {
+            var doc = frame.contentWindow;
+            if (doc && doc.addEventListener) {
+              doc.addEventListener("keydown", handleKeyNav);
+            }
+          } catch (_err) {
+            // Cross-origin or file:// sandbox restriction: parent shortcuts still work
+          }
+        });
+      }
+
+      // Wire controls
+      document.getElementById("prevBtn").addEventListener("click", function () {
+        selectDraft(state.activeIndex - 1, false);
+      });
+      document.getElementById("nextBtn").addEventListener("click", function () {
+        selectDraft(state.activeIndex + 1, false);
+      });
+      document.getElementById("dockPrevBtn").addEventListener("click", function () {
+        selectDraft(state.activeIndex - 1, false);
+      });
+      document.getElementById("dockNextBtn").addEventListener("click", function () {
+        selectDraft(state.activeIndex + 1, false);
+      });
+      document.getElementById("reloadBtn").addEventListener("click", reloadActiveFrames);
+      document.getElementById("collapseBtn").addEventListener("click", function () {
+        toggleCollapsed(true);
+      });
+      document.getElementById("expandBtn").addEventListener("click", function () {
+        toggleCollapsed(false);
+      });
+
+      var viewSwitchers = document.querySelectorAll("[data-set-view]");
+      for (var i = 0; i < viewSwitchers.length; i++) {
+        viewSwitchers[i].addEventListener("click", function (ev) {
+          var v = ev.currentTarget.getAttribute("data-set-view");
+          setView(v);
+        });
+      }
+
+      leftSelect.addEventListener("change", function () {
+        state.leftIndex = parseInt(leftSelect.value, 10) || 0;
+        syncSplitFrames();
+      });
+
+      rightSelect.addEventListener("change", function () {
+        state.rightIndex = parseInt(rightSelect.value, 10) || 0;
+        syncSplitFrames();
+      });
+
+      window.addEventListener("keydown", handleKeyNav);
+      window.addEventListener("hashchange", function () {
+        var idx = parseHashIndex();
+        if (idx !== state.activeIndex) {
+          selectDraft(idx, false);
+        }
+      });
+
+      bindIframeShortcuts(singleFrame);
+      bindIframeShortcuts(leftFrame);
+      bindIframeShortcuts(rightFrame);
+
+      // Initialize
+      setupEnvironmentBadge();
+      state.activeIndex = parseHashIndex();
+      state.leftIndex = state.activeIndex;
+      state.rightIndex = (state.activeIndex + 1) % DRAFTS.length;
+      buildTabsAndCatalog();
+      selectDraft(state.activeIndex, false);
+    })();
+  </script>
+</body>
+</html>

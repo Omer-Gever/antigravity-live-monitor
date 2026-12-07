@@ -1,0 +1,2604 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Sistem Monitörü — Masaüstü Görünümü</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --win-bg: #1e1e1e;
+      --toolbar-bg: #2b2b2d;
+      --toolbar-border: #3a3a3c;
+      --sidebar-bg: #252526;
+      --panel-bg: #1e1e1e;
+      --inspector-bg: #232325;
+      --surface-elev: #2f2f32;
+      --surface-input: #1b1b1d;
+      --row-even: #1e1e1e;
+      --row-odd: #232325;
+      --row-hover: #2c2d30;
+      --row-selected: #1b3a6b;
+      --row-selected-text: #ffffff;
+      --row-child: #19191b;
+      --border: #38383a;
+      --border-soft: #2c2c2e;
+      --text: #e5e5e7;
+      --text-sec: #a1a1a6;
+      --text-muted: #727277;
+      --accent: #0a84ff;
+      --accent-soft: #183454;
+      --green: #30d158;
+      --amber: #ff9f0a;
+      --red: #ff453a;
+      --bar-track: #343437;
+      --bar-neutral: #8e8e93;
+      --seg-bg: #1c1c1e;
+      --seg-active: #3a3a3d;
+      --btn-bg: #363639;
+      --btn-hover: #424246;
+      --btn-border: #4a4a4e;
+    }
+
+    [data-theme="light"] {
+      --win-bg: #ffffff;
+      --toolbar-bg: #ececee;
+      --toolbar-border: #d1d1d6;
+      --sidebar-bg: #f3f3f5;
+      --panel-bg: #ffffff;
+      --inspector-bg: #f7f7f9;
+      --surface-elev: #e5e5ea;
+      --surface-input: #ffffff;
+      --row-even: #ffffff;
+      --row-odd: #f6f6f8;
+      --row-hover: #eaeaf0;
+      --row-selected: #0058d0;
+      --row-selected-text: #ffffff;
+      --row-child: #f1f1f4;
+      --border: #d1d1d6;
+      --border-soft: #e4e4e8;
+      --text: #1d1d1f;
+      --text-sec: #515154;
+      --text-muted: #86868b;
+      --accent: #0066cc;
+      --accent-soft: #dcebfa;
+      --green: #1d9a3c;
+      --amber: #c96e00;
+      --red: #d72b21;
+      --bar-track: #dcdce2;
+      --bar-neutral: #6e6e73;
+      --seg-bg: #dcdce0;
+      --seg-active: #ffffff;
+      --btn-bg: #ffffff;
+      --btn-hover: #f2f2f5;
+      --btn-border: #c7c7cc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--win-bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      font-size: 12.5px;
+      line-height: 1.38;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* App Window Shell (100vh locked) */
+    .app-window {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Top Native OS Toolbar */
+    .title-toolbar {
+      height: 48px;
+      flex-shrink: 0;
+      background: var(--toolbar-bg);
+      border-bottom: 1px solid var(--toolbar-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
+      user-select: none;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      padding: 0 9px;
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      border-radius: 5px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .back-link:hover {
+      background: var(--btn-hover);
+    }
+
+    .app-title-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .app-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .app-subtitle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--text-sec);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .status-dot.ok { background: var(--green); }
+    .status-dot.warn { background: var(--amber); }
+    .status-dot.err { background: var(--red); }
+
+    /* Activity Monitor Top Telemetry Readout Box */
+    .toolbar-center {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .telemetry-well {
+      display: flex;
+      align-items: center;
+      background: var(--surface-input);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      height: 32px;
+      padding: 0 4px;
+    }
+    .well-item {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 10px;
+      border-right: 1px solid var(--border-soft);
+      line-height: 1.15;
+    }
+    .well-item:last-child {
+      border-right: none;
+    }
+    .well-lbl {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+    .well-val {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Native Segmented Control */
+    .segmented {
+      display: inline-flex;
+      background: var(--seg-bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px;
+      height: 26px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sec);
+      padding: 0 9px;
+      font-size: 11.5px;
+      font-weight: 500;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn:hover {
+      color: var(--text);
+    }
+    .seg-btn.active {
+      background: var(--seg-active);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.14);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .os-btn {
+      height: 26px;
+      padding: 0 9px;
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      border-radius: 5px;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .os-btn:hover {
+      background: var(--btn-hover);
+    }
+    .os-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .os-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .os-btn.danger {
+      background: var(--red);
+      border-color: var(--red);
+      color: #ffffff;
+    }
+
+    .os-select, .os-input {
+      height: 26px;
+      background: var(--surface-input);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text);
+      font-size: 11.5px;
+      padding: 0 7px;
+      outline: none;
+    }
+    .os-select:focus, .os-input:focus {
+      border-color: var(--accent);
+    }
+    .search-box {
+      width: 185px;
+    }
+
+    /* Main Workspace: Left Sidebar + Right Split Content */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 262px minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sidebar-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sb-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .sb-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sb-nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .sb-nav-item:hover {
+      background: var(--row-hover);
+    }
+    .sb-nav-item.active {
+      background: var(--accent-soft);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .sb-count {
+      font-size: 10.5px;
+      color: var(--text-sec);
+      background: var(--surface-elev);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* Sidebar Accounts List */
+    .sb-add-box {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      margin-bottom: 6px;
+      background: var(--surface-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .sb-add-box.open {
+      display: flex;
+    }
+
+    .acc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sb-acc-item {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sb-acc-item.active {
+      border-color: var(--accent);
+    }
+
+    .sb-acc-row1 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .sb-acc-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+    .sb-acc-name {
+      font-weight: 600;
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .sb-acc-name:hover {
+      text-decoration: underline;
+    }
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-elev);
+      color: var(--text-sec);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mini-btn:hover {
+      color: var(--text);
+      background: var(--btn-hover);
+    }
+    .mini-btn.active-flag {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      cursor: default;
+    }
+    .mini-btn.del-flag:hover {
+      background: var(--red);
+      border-color: var(--red);
+      color: #ffffff;
+    }
+
+    .sb-acc-row2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .sb-plan-sel {
+      height: 21px;
+      font-size: 10.5px;
+      padding: 0 4px;
+      background: var(--surface-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .sb-plan-meta {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .sb-bar-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sb-bar-line {
+      display: grid;
+      grid-template-columns: 22px 1fr 42px;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+    }
+    .sb-bar-lbl {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .track {
+      height: 5px;
+      background: var(--bar-track);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      background: var(--accent);
+    }
+    .fill.ok { background: var(--green); }
+    .fill.warn { background: var(--amber); }
+    .fill.crit { background: var(--red); }
+
+    .sb-bar-pct {
+      text-align: right;
+      font-weight: 600;
+    }
+    .sb-acc-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+
+    .sb-inline-box {
+      padding: 6px;
+      background: var(--surface-input);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 10.5px;
+    }
+    .sb-inline-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sb-inline-input {
+      width: 100%;
+      height: 22px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text);
+      padding: 0 5px;
+      font-size: 11px;
+    }
+
+    /* Docked Sidebar Quota Sync Widget */
+    .sidebar-dock {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      background: var(--toolbar-bg);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dock-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-sec);
+    }
+    .dock-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 4px;
+    }
+    .dock-resets {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .learn-note {
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+    .obs-drawer {
+      display: none;
+      max-height: 110px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+      padding-top: 5px;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .obs-drawer.open {
+      display: flex;
+    }
+    .obs-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      padding: 2px 4px;
+      background: var(--surface-input);
+      border-radius: 3px;
+    }
+
+    /* Center + Bottom Split Pane */
+    .main-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--panel-bg);
+    }
+
+    /* Sub-bar above process table */
+    .sub-toolbar {
+      height: 32px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--sidebar-bg);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-sec);
+    }
+
+    /* Native Process Table Container */
+    .table-region {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    table.proc-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+
+    table.proc-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      height: 26px;
+      background: var(--toolbar-bg);
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border-soft);
+      padding: 0 8px;
+      text-align: left;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-sec);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+    }
+    table.proc-table thead th:last-child {
+      border-right: none;
+    }
+    table.proc-table thead th.num,
+    table.proc-table tbody td.num {
+      text-align: right;
+    }
+
+    /* Column proportions — fits 100% desktop width cleanly */
+    col.c-status { width: 108px; }
+    col.c-title  { width: 27%; }
+    col.c-tree   { width: 132px; }
+    col.c-model  { width: 17%; }
+    col.c-ctx    { width: 128px; }
+    col.c-tok    { width: 168px; }
+    col.c-cache  { width: 64px; }
+    col.c-spark  { width: 78px; }
+
+    table.proc-table tbody tr {
+      height: 36px;
+      border-bottom: 1px solid var(--border-soft);
+      cursor: pointer;
+    }
+    table.proc-table tbody tr:nth-child(even) {
+      background: var(--row-odd);
+    }
+    table.proc-table tbody tr:nth-child(odd) {
+      background: var(--row-even);
+    }
+    table.proc-table tbody tr.child-row {
+      background: var(--row-child);
+      height: 32px;
+    }
+    table.proc-table tbody tr:hover {
+      background: var(--row-hover);
+    }
+    table.proc-table tbody tr.selected {
+      background: var(--row-selected);
+      color: var(--row-selected-text);
+    }
+    table.proc-table tbody tr.selected .muted-cell,
+    table.proc-table tbody tr.selected .proc-meta,
+    table.proc-table tbody tr.selected .tok-sub {
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    table.proc-table tbody td {
+      padding: 4px 8px;
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-right: 1px solid var(--border-soft);
+    }
+    table.proc-table tbody td:last-child {
+      border-right: none;
+    }
+
+    .state-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .phase-sub {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .proc-name-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .disc-btn {
+      width: 16px;
+      height: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface-elev);
+      color: var(--text);
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      padding: 0;
+    }
+    .proc-title {
+      font-weight: 600;
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .proc-meta {
+      font-size: 10px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tag-box {
+      display: inline-block;
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-elev);
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-sec);
+      margin-right: 3px;
+    }
+    .tag-box.swarm {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    .tag-box.sub {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tag-box.self {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .ctx-cell-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      margin-bottom: 3px;
+    }
+    .tok-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    /* Bottom Docked Inspector Pane */
+    .inspector-pane {
+      height: 245px;
+      flex-shrink: 0;
+      border-top: 1px solid var(--toolbar-border);
+      background: var(--inspector-bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .inspector-pane.collapsed {
+      height: 28px;
+    }
+
+    .inspector-bar {
+      height: 28px;
+      flex-shrink: 0;
+      background: var(--toolbar-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      user-select: none;
+    }
+    .insp-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .insp-label {
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: var(--text-sec);
+    }
+    .insp-subject {
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .inspector-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 300px 270px minmax(0, 1fr);
+      overflow: hidden;
+    }
+    .inspector-pane.collapsed .inspector-body {
+      display: none;
+    }
+
+    .insp-col {
+      padding: 10px 12px;
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      min-width: 0;
+    }
+    .insp-col:last-child {
+      border-right: none;
+      padding: 0;
+    }
+
+    .insp-sec-head {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 9px;
+    }
+    .spec-cell {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px 6px;
+    }
+    .spec-cell .k {
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+    .spec-cell .v {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .seg-bar {
+      height: 7px;
+      background: var(--bar-track);
+      border-radius: 2px;
+      display: flex;
+      overflow: hidden;
+      margin: 5px 0 6px;
+    }
+    .seg-instr {
+      height: 100%;
+      background: var(--bar-neutral);
+    }
+    .seg-conv {
+      height: 100%;
+      background: var(--accent);
+    }
+    .seg-conv.warn { background: var(--amber); }
+    .seg-conv.crit { background: var(--red); }
+
+    .bd-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-sec);
+    }
+
+    /* Turn Log Table inside Docked Inspector */
+    .turn-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .turn-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--sidebar-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 4px 8px;
+      text-align: right;
+      font-size: 10px;
+      color: var(--text-sec);
+    }
+    .turn-table thead th:first-child,
+    .turn-table thead th:nth-child(2),
+    .turn-table thead th:last-child,
+    .turn-table tbody td:first-child,
+    .turn-table tbody td:nth-child(2),
+    .turn-table tbody td:last-child {
+      text-align: left;
+    }
+    .turn-table tbody td {
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--border-soft);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .empty-msg {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1024px) {
+      .toolbar-center .telemetry-well {
+        display: none;
+      }
+      .workspace {
+        grid-template-columns: 225px minmax(0, 1fr);
+      }
+      .inspector-body {
+        grid-template-columns: 260px minmax(0, 1fr);
+      }
+      .insp-col:nth-child(2) {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-window">
+    <!-- Native OS Toolbar -->
+    <header class="title-toolbar">
+      <div class="toolbar-left">
+        <a href="/drafts" class="back-link" title="Taslak galerisine dön">← Taslaklar</a>
+        <div class="app-title-group">
+          <div class="app-title">Antigravity Sistem Monitörü</div>
+          <div class="app-subtitle">
+            <span id="connDot" class="status-dot ok"></span>
+            <span id="modeText">Bağlanıyor…</span>
+            <span>·</span>
+            <span id="syncTimeText" class="mono">--:--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar-center">
+        <div class="segmented" role="group" aria-label="Zaman Aralığı">
+          <button class="seg-btn" data-range="24h" type="button">24 Saat</button>
+          <button class="seg-btn active" data-range="7d" type="button">7 Gün</button>
+          <button class="seg-btn" data-range="all" type="button">Tümü</button>
+        </div>
+
+        <div class="telemetry-well">
+          <div class="well-item">
+            <span class="well-lbl">Aktif İşlem</span>
+            <span id="kpiRunning" class="well-val mono">0</span>
+          </div>
+          <div class="well-item">
+            <span class="well-lbl">Anlık Bağlam</span>
+            <span id="kpiActiveCtx" class="well-val mono">0</span>
+          </div>
+          <div class="well-item">
+            <span id="kpiRangeLbl" class="well-lbl">7g Kümülatif</span>
+            <span id="kpiAllTotal" class="well-val mono">0</span>
+          </div>
+          <div class="well-item">
+            <span class="well-lbl">Önbellek</span>
+            <span id="kpiCacheHit" class="well-val mono">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <input id="searchInput" class="os-input search-box" type="search" placeholder="Sohbet, ID, model, araç…" aria-label="Sohbet ara" />
+        <select id="ctxLimitSelect" class="os-select" title="Bağlam referans tavanı" aria-label="Bağlam tavanı">
+          <option value="auto" selected>Tavan: Oto</option>
+          <option value="200000">Tavan: 200K</option>
+          <option value="512000">Tavan: 512K</option>
+          <option value="1000000">Tavan: 1M</option>
+        </select>
+        <button id="pauseBtn" class="os-btn" type="button">Duraklat</button>
+        <button id="refreshBtn" class="os-btn" type="button">Yenile</button>
+        <button id="themeBtn" class="os-btn" type="button" title="Açık / Koyu masaüstü görünümü">Tema: Koyu</button>
+      </div>
+    </header>
+
+    <!-- 3-Pane App Workspace -->
+    <div class="workspace">
+      <!-- Left Source-List Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-scroll">
+          <div>
+            <div class="sb-section-head">
+              <span>Görünümler</span>
+            </div>
+            <div class="sb-nav-list">
+              <button class="sb-nav-item active" data-filter="all" type="button">
+                <span>Tüm Sohbetler</span>
+                <span id="cntAll" class="sb-count mono">0</span>
+              </button>
+              <button class="sb-nav-item" data-filter="running" type="button">
+                <span>Aktif İşlenenler</span>
+                <span id="cntRun" class="sb-count mono">0</span>
+              </button>
+              <button class="sb-nav-item" data-filter="highctx" type="button">
+                <span>Yüksek Bağlam (&gt;100K)</span>
+                <span id="cntHigh" class="sb-count mono">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="sb-section-head">
+              <span>Hesaplar (<span id="accCountLbl">0</span>)</span>
+              <button id="toggleAddAccBtn" class="mini-btn" type="button">+ Hesap</button>
+            </div>
+
+            <div id="addAccBox" class="sb-add-box">
+              <input id="newAccName" class="sb-inline-input" type="text" maxlength="40" placeholder="Hesap adı (isteğe bağlı)" />
+              <select id="newAccPlan" class="sb-plan-sel" style="width:100%"></select>
+              <div class="sb-inline-row">
+                <button id="confirmAddAccBtn" class="os-btn primary" style="flex:1;height:22px;justify-content:center" type="button">Ekle</button>
+                <button id="cancelAddAccBtn" class="os-btn" style="flex:1;height:22px;justify-content:center" type="button">İptal</button>
+              </div>
+            </div>
+
+            <div id="accountsList" class="acc-list"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Docked Quota Calibration Utility -->
+        <div class="sidebar-dock">
+          <div class="dock-title">
+            <span>Kota Kalibrasyonu</span>
+            <button id="historyToggleBtn" class="mini-btn" type="button">Geçmiş (0)</button>
+          </div>
+          <select id="syncAccSelect" class="os-select" style="width:100%;height:24px" aria-label="Kalibre edilecek hesap"></select>
+          <div class="dock-inputs">
+            <input id="syncPct5h" class="os-input mono" style="height:24px;width:100%" type="number" min="0" max="100" step="0.5" placeholder="5s %" aria-label="5 saatlik kalan yüzde" />
+            <input id="syncPct7d" class="os-input mono" style="height:24px;width:100%" type="number" min="0" max="100" step="0.5" placeholder="7g %" aria-label="7 günlük kalan yüzde" />
+            <button id="syncQuotaBtn" class="os-btn primary" style="height:24px" type="button">Kaydet</button>
+          </div>
+          <div class="dock-resets">
+            <button id="reset5hBtn" class="os-btn" style="height:22px;justify-content:center;font-size:10.5px" type="button">5s Yenilendi</button>
+            <button id="reset7dBtn" class="os-btn" style="height:22px;justify-content:center;font-size:10.5px" type="button">7g Yenilendi</button>
+          </div>
+          <div id="modelStatusText" class="learn-note mono">AI Pro (1x) baz modeli hazırlanıyor…</div>
+          <div id="obsList" class="obs-drawer"></div>
+        </div>
+      </aside>
+
+      <!-- Center Process Table + Bottom Docked Inspector -->
+      <main class="main-pane">
+        <div class="sub-toolbar">
+          <span id="procSummaryLine">0 ana sohbet listeleniyor</span>
+          <span id="tokenBreakdownLine" class="mono">Girdi: 0 · Önbellek: 0 · Çıktı: 0</span>
+        </div>
+
+        <div class="table-region">
+          <table class="proc-table">
+            <colgroup>
+              <col class="c-status" />
+              <col class="c-title" />
+              <col class="c-tree" />
+              <col class="c-model" />
+              <col class="c-ctx" />
+              <col class="c-tok" />
+              <col class="c-cache" />
+              <col class="c-spark" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Durum</th>
+                <th>İşlem / Sohbet</th>
+                <th>Ajan Ağacı</th>
+                <th>Model ve Son Araç</th>
+                <th>Anlık Bağlam</th>
+                <th>Kümülatif Token</th>
+                <th class="num">Cache</th>
+                <th>Eğilim</th>
+              </tr>
+            </thead>
+            <tbody id="convBody">
+              <tr><td colspan="8" class="empty-msg">Veriler yükleniyor…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Docked Split Inspector Strip -->
+        <section id="inspectorPane" class="inspector-pane">
+          <div class="inspector-bar">
+            <div class="insp-title-wrap">
+              <span class="insp-label">Denetçi</span>
+              <span id="inspTitle" class="insp-subject">İncelemek için tablodan bir sohbet veya alt ajan seçin</span>
+              <span id="inspMeta" class="mono" style="font-size:10.5px;color:var(--text-muted)"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button id="toggleInspectorBtn" class="mini-btn" type="button">Daralt</button>
+            </div>
+          </div>
+
+          <div class="inspector-body">
+            <!-- Panel 1: Metrics & Context Window Split -->
+            <div class="insp-col">
+              <div class="insp-sec-head">
+                <span>Bireysel Telemetri</span>
+                <span id="inspModelTag" class="mono"></span>
+              </div>
+              <div id="inspKpis" class="spec-grid">
+                <div class="spec-cell"><div class="k">Bağlam</div><div class="v mono">—</div></div>
+                <div class="spec-cell"><div class="k">Toplam</div><div class="v mono">—</div></div>
+                <div class="spec-cell"><div class="k">Cache %</div><div class="v mono">—</div></div>
+                <div class="spec-cell"><div class="k">Input</div><div class="v mono">—</div></div>
+                <div class="spec-cell"><div class="k">Cache</div><div class="v mono">—</div></div>
+                <div class="spec-cell"><div class="k">Output</div><div class="v mono">—</div></div>
+              </div>
+              <div id="inspCtxBox">
+                <div class="bd-legend">
+                  <span>Bağlam Penceresi Doluluğu</span>
+                  <span id="inspCtxCap" class="mono">—</span>
+                </div>
+                <div class="seg-bar">
+                  <div id="segInstr" class="seg-instr" style="width:0%"></div>
+                  <div id="segConv" class="seg-conv" style="width:0%"></div>
+                </div>
+                <div id="inspCtxLegend" class="bd-legend mono">
+                  <span>Talimat: —</span>
+                  <span>Sohbet: —</span>
+                  <span>Boş: —</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: Technical Context Growth Plot -->
+            <div class="insp-col">
+              <div class="insp-sec-head">
+                <span>Bağlam Büyümesi</span>
+                <span id="inspChartRange" class="mono"></span>
+              </div>
+              <div id="inspChart">
+                <div class="empty-msg" style="padding:28px 0">Sohbet seçilmedi</div>
+              </div>
+            </div>
+
+            <!-- Panel 3: Turn-by-Turn Token Log -->
+            <div class="insp-col">
+              <table class="turn-table mono">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Saat</th>
+                    <th>Input</th>
+                    <th>Cache</th>
+                    <th>Output</th>
+                    <th>Bağlam</th>
+                    <th>Araçlar</th>
+                  </tr>
+                </thead>
+                <tbody id="inspHistory">
+                  <tr><td colspan="7" class="empty-msg" style="padding:28px 0">Tur dökümü görüntülemek için bir satıra tıklayın.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_PLANS = [
+      { id: "pro", label: "AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0, description: "Standart Pro plan (1× referans baz)" },
+      { id: "ultra-5x", label: "AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0, description: "Google AI Ultra 5× planı" },
+      { id: "ultra-20x", label: "AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0, description: "Google AI Ultra 20× planı" },
+      { id: "custom", label: "Özel Limit", shortLabel: "Özel", multiplier: null, description: "Manuel 5s ve 7g token limiti" }
+    ];
+
+    function buildDemoSnapshot() {
+      const nowSec = Math.floor(Date.now() / 1000);
+      return {
+        demo: true,
+        mode: "disk",
+        range: "7d",
+        serverTime: new Date().toISOString(),
+        plans: DEFAULT_PLANS,
+        summary: {
+          runningCount: 2,
+          idleCount: 3,
+          totalTracked: 5,
+          totalChildren: 4,
+          activeTotals: { contextTokens: 412800, totalTokens: 6480200 },
+          allTotals: {
+            totalTokens: 28450000,
+            inputTokens: 3120000,
+            cacheReadTokens: 23890000,
+            outputTokens: 1440000,
+            cacheHitPct: 88
+          }
+        },
+        windowUsage: {
+          activeAccountId: "acc-1",
+          plans: DEFAULT_PLANS,
+          accounts: [
+            {
+              id: "acc-1",
+              name: "Ana Geliştirici",
+              isActive: true,
+              plan: "ultra-5x",
+              planLabel: "AI Ultra (5×)",
+              planShortLabel: "Ultra 5×",
+              planMultiplier: 5.0,
+              limit5h: 75000000,
+              limit7d: 550000000,
+              last5h: { remainPct: 78.4, effectiveUsed: 16200000, limit: 75000000, nextRollOffEpoch: nowSec + 8100 },
+              last7d: { remainPct: 86.2, effectiveUsed: 75900000, limit: 550000000, turns: 194 }
+            },
+            {
+              id: "acc-2",
+              name: "Kişisel Pro",
+              isActive: false,
+              plan: "pro",
+              planLabel: "AI Pro (1×)",
+              planShortLabel: "Pro 1×",
+              planMultiplier: 1.0,
+              limit5h: 15000000,
+              limit7d: 110000000,
+              last5h: { remainPct: 31.5, effectiveUsed: 10275000, limit: 15000000, nextRollOffEpoch: nowSec + 4200 },
+              last7d: { remainPct: 64.0, effectiveUsed: 39600000, limit: 110000000, turns: 88 }
+            },
+            {
+              id: "acc-3",
+              name: "Kurumsal Stüdyo",
+              isActive: false,
+              plan: "ultra-20x",
+              planLabel: "AI Ultra (20×)",
+              planShortLabel: "Ultra 20×",
+              planMultiplier: 20.0,
+              limit5h: 300000000,
+              limit7d: 2200000000,
+              last5h: { remainPct: 94.8, effectiveUsed: 15600000, limit: 300000000, nextRollOffEpoch: nowSec + 14400 },
+              last7d: { remainPct: 97.1, effectiveUsed: 63800000, limit: 2200000000, turns: 112 }
+            },
+            {
+              id: "acc-4",
+              name: "Test Ortamı",
+              isActive: false,
+              plan: "custom",
+              planLabel: "Özel Limit",
+              planShortLabel: "Özel",
+              planMultiplier: null,
+              limit5h: 40000000,
+              limit7d: 240000000,
+              last5h: { remainPct: 100.0, effectiveUsed: 0, limit: 40000000, nextRollOffEpoch: 0 },
+              last7d: { remainPct: 91.5, effectiveUsed: 20400000, limit: 240000000, turns: 29 }
+            }
+          ],
+          learning: {
+            observationCount: 9,
+            limit5h: 15000000,
+            limit7d: 110000000,
+            consistencyPct: 94,
+            statusText: "AI Pro (1x) baz: 5s ~ 15.00M · 7g ~ 110.00M (9 gözlem, uyum %94)",
+            recent: [
+              { id: "obs-1", accountName: "Ana Geliştirici", window: "5h", remainPct: 78.5, at: nowSec - 900 },
+              { id: "obs-2", accountName: "Kişisel Pro", window: "5h", remainPct: 32.0, at: nowSec - 3800 },
+              { id: "obs-3", accountName: "Ana Geliştirici", window: "7d", remainPct: 86.5, at: nowSec - 7200 }
+            ]
+          }
+        },
+        conversations: [
+          {
+            id: "8a91c4e2-51f0-4c9a-9f18-2b19a7c60101",
+            title: "Arayüz Tasarım Taslakları ve Yerel Telemetri Mimarisi",
+            runState: "RUN_STATE_RUNNING",
+            updateEpoch: nowSec - 12,
+            effectiveUpdateEpoch: nowSec - 4,
+            hasChildren: true,
+            swarmCount: 3,
+            subagentCount: 0,
+            activeChildrenCount: 2,
+            metrics: {
+              model: "gemini-2.5-pro",
+              models: ["gemini-2.5-pro"],
+              currentContextTokens: 96400,
+              contextWindowLimit: 1000000,
+              estInstructionsTokens: 22400,
+              totalTokens: 1420000,
+              totalInputTokens: 164000,
+              totalCacheReadTokens: 1182000,
+              totalOutputTokens: 74000,
+              plannerTurns: 18,
+              stepCount: 54,
+              cacheHitPct: 88,
+              lastStepType: "PLANNER_RESPONSE",
+              lastPlannerHadTools: true,
+              lastTools: ["swarm", "read_board"],
+              sparkline: [28000, 41000, 53000, 68000, 79000, 88000, 96400]
+            },
+            cumulativeMetrics: {
+              model: "gemini-2.5-pro",
+              models: ["gemini-2.5-pro"],
+              currentContextTokens: 294800,
+              contextWindowLimit: 4000000,
+              totalTokens: 4860000,
+              totalInputTokens: 540000,
+              totalCacheReadTokens: 4030000,
+              totalOutputTokens: 290000,
+              plannerTurns: 62,
+              stepCount: 184,
+              cacheHitPct: 88,
+              lastStepType: "PLANNER_RESPONSE",
+              lastPlannerHadTools: true,
+              lastTools: ["write_file", "read_file"],
+              sparkline: [64000, 112000, 158000, 196000, 238000, 271000, 294800]
+            },
+            children: [
+              {
+                id: "3a4f9c1d-34ba-4ae6-9202-d8b48313e620",
+                isChild: true,
+                childKind: "swarm",
+                childLabel: "@designer-d",
+                title: "Masaüstü ve Gece Kokpiti Taslakları",
+                runState: "RUN_STATE_RUNNING",
+                updateEpoch: nowSec - 4,
+                metrics: {
+                  model: "gemini-2.5-pro",
+                  currentContextTokens: 78200,
+                  contextWindowLimit: 1000000,
+                  estInstructionsTokens: 21000,
+                  totalTokens: 1340000,
+                  totalInputTokens: 148000,
+                  totalCacheReadTokens: 1110000,
+                  totalOutputTokens: 82000,
+                  plannerTurns: 16,
+                  stepCount: 46,
+                  cacheHitPct: 88,
+                  lastStepType: "PLANNER_RESPONSE",
+                  lastPlannerHadTools: true,
+                  lastTools: ["write_file"],
+                  sparkline: [24000, 36000, 48000, 59000, 67000, 78200]
+                }
+              },
+              {
+                id: "5c12e8b0-8a19-4f77-a201-9901f2d4c210",
+                isChild: true,
+                childKind: "swarm",
+                childLabel: "@hub-server",
+                title: "Sunucu /drafts Rotalaması ve Galeri",
+                runState: "RUN_STATE_IDLE",
+                updateEpoch: nowSec - 140,
+                metrics: {
+                  model: "gemini-2.5-pro",
+                  currentContextTokens: 64100,
+                  contextWindowLimit: 1000000,
+                  estInstructionsTokens: 21000,
+                  totalTokens: 1120000,
+                  totalInputTokens: 120000,
+                  totalCacheReadTokens: 930000,
+                  totalOutputTokens: 70000,
+                  plannerTurns: 15,
+                  stepCount: 44,
+                  cacheHitPct: 89,
+                  lastStepType: "PLANNER_RESPONSE",
+                  lastPlannerHadTools: false,
+                  lastTools: ["edit_file", "post_message"],
+                  sparkline: [22000, 35000, 44000, 52000, 64100]
+                }
+              },
+              {
+                id: "7f04a91e-1d2c-44b8-8b20-10493e88b402",
+                isChild: true,
+                childKind: "swarm",
+                childLabel: "@verifier",
+                title: "Kalite ve Sözdizimi Doğrulama İşçisi",
+                runState: "RUN_STATE_RUNNING",
+                updateEpoch: nowSec - 19,
+                metrics: {
+                  model: "gemini-2.5-pro",
+                  currentContextTokens: 56100,
+                  contextWindowLimit: 1000000,
+                  estInstructionsTokens: 21000,
+                  totalTokens: 980000,
+                  totalInputTokens: 108000,
+                  totalCacheReadTokens: 808000,
+                  totalOutputTokens: 64000,
+                  plannerTurns: 13,
+                  stepCount: 40,
+                  cacheHitPct: 88,
+                  lastStepType: "PLANNER_RESPONSE",
+                  lastPlannerHadTools: false,
+                  lastTools: ["swarm_wait"],
+                  sparkline: [21000, 31000, 39000, 48000, 56100]
+                }
+              }
+            ]
+          },
+          {
+            id: "9d22f0a4-7b11-48d3-9a6c-4501bc928311",
+            title: "Artımlı transcript.jsonl Okuyucu Performans İyileştirmesi",
+            runState: "RUN_STATE_RUNNING",
+            updateEpoch: nowSec - 28,
+            effectiveUpdateEpoch: nowSec - 28,
+            hasChildren: true,
+            swarmCount: 0,
+            subagentCount: 1,
+            activeChildrenCount: 0,
+            metrics: {
+              model: "gemini-2.5-pro",
+              currentContextTokens: 118000,
+              contextWindowLimit: 1000000,
+              estInstructionsTokens: 19800,
+              totalTokens: 1620200,
+              totalInputTokens: 185000,
+              totalCacheReadTokens: 1345200,
+              totalOutputTokens: 90000,
+              plannerTurns: 21,
+              stepCount: 67,
+              cacheHitPct: 88,
+              lastStepType: "PLANNER_RESPONSE",
+              lastPlannerHadTools: false,
+              lastTools: ["run_command", "read_file"],
+              sparkline: [32000, 54000, 71000, 89000, 104000, 118000]
+            },
+            cumulativeMetrics: {
+              model: "gemini-2.5-pro",
+              currentContextTokens: 164200,
+              contextWindowLimit: 2000000,
+              totalTokens: 2180200,
+              totalInputTokens: 245000,
+              totalCacheReadTokens: 1815200,
+              totalOutputTokens: 120000,
+              plannerTurns: 29,
+              stepCount: 89,
+              cacheHitPct: 88,
+              lastStepType: "PLANNER_RESPONSE",
+              lastPlannerHadTools: false,
+              lastTools: ["run_command", "read_file"],
+              sparkline: [42000, 72000, 99000, 128000, 149000, 164200]
+            },
+            children: [
+              {
+                id: "1b77c3d9-6e45-4c02-98a1-3349f0019a77",
+                isChild: true,
+                childKind: "subagent",
+                childLabel: "code-explorer",
+                title: "Byte-offset önbellek doğrulaması",
+                runState: "RUN_STATE_IDLE",
+                updateEpoch: nowSec - 420,
+                metrics: {
+                  model: "gemini-2.5-flash",
+                  currentContextTokens: 46200,
+                  contextWindowLimit: 1000000,
+                  estInstructionsTokens: 16000,
+                  totalTokens: 560000,
+                  totalInputTokens: 60000,
+                  totalCacheReadTokens: 470000,
+                  totalOutputTokens: 30000,
+                  plannerTurns: 8,
+                  stepCount: 22,
+                  cacheHitPct: 89,
+                  lastTools: ["grep_search"],
+                  sparkline: [18000, 26000, 35000, 46200]
+                }
+              }
+            ]
+          },
+          {
+            id: "4e19b7a2-0c38-4b11-8e77-78123a904f55",
+            title: "Plan-Normalize OLS Kota Tahmin Motoru Kalibrasyonu",
+            runState: "RUN_STATE_IDLE",
+            updateEpoch: nowSec - 3900,
+            effectiveUpdateEpoch: nowSec - 3900,
+            hasChildren: false,
+            swarmCount: 0,
+            subagentCount: 0,
+            activeChildrenCount: 0,
+            metrics: {
+              model: "claude-sonnet-4-5",
+              currentContextTokens: 146500,
+              contextWindowLimit: 200000,
+              estInstructionsTokens: 18500,
+              totalTokens: 8940000,
+              totalInputTokens: 910000,
+              totalCacheReadTokens: 7620000,
+              totalOutputTokens: 410000,
+              plannerTurns: 44,
+              stepCount: 132,
+              cacheHitPct: 89,
+              lastTools: ["edit_file"],
+              sparkline: [48000, 74000, 98000, 116000, 132000, 146500]
+            }
+          },
+          {
+            id: "6a80d11c-92f4-4d05-b310-6198c002e188",
+            title: "Windows Başlatıcı Betiği (start.bat) Port Kontrolü",
+            runState: "RUN_STATE_IDLE",
+            updateEpoch: nowSec - 19400,
+            effectiveUpdateEpoch: nowSec - 19400,
+            hasChildren: false,
+            swarmCount: 0,
+            subagentCount: 0,
+            activeChildrenCount: 0,
+            metrics: {
+              model: "gemini-2.5-flash",
+              currentContextTokens: 34800,
+              contextWindowLimit: 1000000,
+              estInstructionsTokens: 17200,
+              totalTokens: 410000,
+              totalInputTokens: 52000,
+              totalCacheReadTokens: 328000,
+              totalOutputTokens: 30000,
+              plannerTurns: 7,
+              stepCount: 19,
+              cacheHitPct: 86,
+              lastTools: ["write_file"],
+              sparkline: [17200, 22400, 28900, 34800]
+            }
+          }
+        ]
+      };
+    }
+
+    function buildDemoHistory(m) {
+      const pts = (m && m.sparkline && m.sparkline.length) ? m.sparkline : [22000, 38000, 54000, 71000];
+      const now = Date.now();
+      return pts.map((ctx, idx) => ({
+        step: (idx + 1) * 3,
+        at: new Date(now - (pts.length - idx) * 95000).toISOString(),
+        input: Math.round(ctx * 0.14),
+        cache: Math.round(ctx * 0.86),
+        output: 1850 + idx * 420,
+        context: ctx,
+        tools: idx === pts.length - 1 ? (m?.lastTools || ["read_file"]) : ["read_file", "edit_file"]
+      }));
+    }
+
+    const state = {
+      snapshot: null,
+      isOfflineDemo: false,
+      range: "7d",
+      filter: "all",
+      search: "",
+      ctxLimit: "auto",
+      paused: false,
+      eventSource: null,
+      selectedId: null,
+      expandedIds: new Set(["8a91c4e2-51f0-4c9a-9f18-2b19a7c60101"]),
+      inspectorCollapsed: false,
+      historyOpen: false,
+      addAccountOpen: false,
+      editingLimitAccId: null,
+      confirmDeleteAccId: null,
+      renamingAccId: null,
+      lastActiveAccId: null,
+      theme: "dark"
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtNum(n) {
+      if (n == null || isNaN(n)) return "0";
+      const v = Number(n);
+      if (v >= 1_000_000_000) return (v / 1_000_000_000).toFixed(2) + "B";
+      if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + "M";
+      if (v >= 1_000) return (v / 1_000).toFixed(1) + "K";
+      return String(Math.round(v));
+    }
+
+    function fmtExact(n) {
+      return Number(n || 0).toLocaleString("tr-TR");
+    }
+
+    function fmtRelative(epochSec) {
+      if (!epochSec) return "bilinmiyor";
+      const diff = Math.max(0, Math.floor(Date.now() / 1000 - epochSec));
+      if (diff < 5) return "az önce";
+      if (diff < 60) return `${diff} sn önce`;
+      if (diff < 3600) return `${Math.floor(diff / 60)} dk önce`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} sa önce`;
+      return `${Math.floor(diff / 86400)} gün önce`;
+    }
+
+    function fmtCountdown(targetEpoch) {
+      if (!targetEpoch) return "hazır";
+      const diff = Math.max(0, Math.floor(targetEpoch - Date.now() / 1000));
+      if (diff <= 0) return "sıfırlanıyor";
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      return h > 0 ? `${h}s ${m}dk` : `${m}dk`;
+    }
+
+    function parseTokenLimit(raw) {
+      const cleaned = String(raw || "").trim().replace(/[\s_]/g, "");
+      if (!cleaned) return null;
+      const m = cleaned.match(/^(\d+(?:[.,]\d+)*)([kmb])?$/i);
+      if (!m) return null;
+      let numStr = m[1];
+      const suffix = (m[2] || "").toLowerCase();
+      if (!suffix && /^\d{1,3}(\.\d{3})+$/.test(numStr)) {
+        numStr = numStr.replace(/\./g, "");
+      } else {
+        numStr = numStr.replace(",", ".");
+      }
+      const base = parseFloat(numStr);
+      if (isNaN(base) || base <= 0) return null;
+      const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+      return Math.round(base * mult);
+    }
+
+    function fmtLimitInput(n) {
+      const v = Number(n || 0);
+      if (!v) return "";
+      if (v >= 1_000_000 && v % 100_000 === 0) return `${Number((v / 1_000_000).toFixed(2))}M`;
+      if (v >= 1_000 && v % 1_000 === 0) return `${Math.round(v / 1_000)}K`;
+      return String(Math.round(v));
+    }
+
+    function getPlans(snap) {
+      if (Array.isArray(snap?.plans) && snap.plans.length) return snap.plans;
+      if (Array.isArray(snap?.windowUsage?.plans) && snap.windowUsage.plans.length) return snap.windowUsage.plans;
+      return DEFAULT_PLANS;
+    }
+
+    async function postJson(url, body) {
+      if (!state.isOfflineDemo) {
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+          if (res.ok) {
+            await fetchOnce();
+            return true;
+          }
+        } catch (_) {
+          // Fall through to local offline simulation if backend unreachable
+        }
+      }
+      applyDemoMutation(url, body);
+      render(true);
+      return true;
+    }
+
+    function applyDemoMutation(url, body) {
+      const wu = state.snapshot?.windowUsage;
+      if (!wu) return;
+      const plans = getPlans(state.snapshot);
+      const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
+      const base5 = wu.learning?.limit5h || 15000000;
+      const base7 = wu.learning?.limit7d || 110000000;
+
+      if (url === "/api/accounts/switch") {
+        wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
+        wu.activeAccountId = body.accountId;
+      } else if (url === "/api/accounts/add") {
+        if (wu.accounts.length >= 16) return;
+        const p = planMap[body.plan] || planMap.pro;
+        const mult = p.multiplier || 1;
+        const id = "acc-" + Date.now();
+        const l5 = Math.round(base5 * mult);
+        const l7 = Math.round(base7 * mult);
+        wu.accounts.push({
+          id,
+          name: body.name || `Hesap ${wu.accounts.length + 1}`,
+          isActive: false,
+          plan: p.id,
+          planLabel: p.label,
+          planShortLabel: p.shortLabel,
+          planMultiplier: p.multiplier,
+          limit5h: l5,
+          limit7d: l7,
+          last5h: { remainPct: 100, effectiveUsed: 0, limit: l5, nextRollOffEpoch: 0 },
+          last7d: { remainPct: 100, effectiveUsed: 0, limit: l7, turns: 0 }
+        });
+      } else if (url === "/api/accounts/delete") {
+        if (wu.accounts.length <= 1) return;
+        const wasActive = wu.accounts.find((a) => a.id === body.accountId)?.isActive;
+        wu.accounts = wu.accounts.filter((a) => a.id !== body.accountId);
+        if (wasActive && wu.accounts[0]) {
+          wu.accounts[0].isActive = true;
+          wu.activeAccountId = wu.accounts[0].id;
+        }
+      } else if (url === "/api/accounts/update") {
+        const acc = wu.accounts.find((a) => a.id === body.accountId);
+        if (!acc) return;
+        if (body.name) acc.name = body.name;
+        if (body.plan && planMap[body.plan]) {
+          const p = planMap[body.plan];
+          acc.plan = p.id;
+          acc.planLabel = p.label;
+          acc.planShortLabel = p.shortLabel;
+          acc.planMultiplier = p.multiplier;
+          if (p.multiplier) {
+            acc.limit5h = Math.round(base5 * p.multiplier);
+            acc.limit7d = Math.round(base7 * p.multiplier);
+          }
+        }
+        if (body.limit5h) acc.limit5h = body.limit5h;
+        if (body.limit7d) acc.limit7d = body.limit7d;
+        acc.last5h.limit = acc.limit5h;
+        acc.last7d.limit = acc.limit7d;
+      } else if (url === "/api/quota/sync") {
+        const acc = wu.accounts.find((a) => a.id === body.accountId);
+        if (!acc) return;
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (body.remainPct5h != null) {
+          acc.last5h.remainPct = body.remainPct5h;
+          acc.last5h.effectiveUsed = Math.round(acc.limit5h * (1 - body.remainPct5h / 100));
+          wu.learning.recent.unshift({ id: "obs-" + Date.now(), accountName: acc.name, window: "5h", remainPct: body.remainPct5h, at: nowSec });
+        }
+        if (body.remainPct7d != null) {
+          acc.last7d.remainPct = body.remainPct7d;
+          acc.last7d.effectiveUsed = Math.round(acc.limit7d * (1 - body.remainPct7d / 100));
+          wu.learning.recent.unshift({ id: "obs-" + (Date.now() + 1), accountName: acc.name, window: "7d", remainPct: body.remainPct7d, at: nowSec });
+        }
+      } else if (url === "/api/quota/reset") {
+        const acc = wu.accounts.find((a) => a.id === body.accountId);
+        if (!acc) return;
+        if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
+        if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+      } else if (url === "/api/observations/delete") {
+        wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
+      }
+    }
+
+    function renderSparkline(values, isSelected) {
+      if (!values || values.length < 2) {
+        return `<span class="mono muted-cell">—</span>`;
+      }
+      const w = 66, h = 20, pad = 2;
+      const max = Math.max(...values, 1);
+      const min = Math.min(...values, 0);
+      const span = Math.max(max - min, 1);
+      const pts = values.map((v, i) => {
+        const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - min) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const stroke = isSelected ? "#ffffff" : "var(--accent)";
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
+        <polyline fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+      </svg>`;
+    }
+
+    function renderSidebarAccounts(snap, force = false) {
+      const wu = snap.windowUsage;
+      if (!wu || !wu.accounts) return;
+
+      $("accCountLbl").textContent = String(wu.accounts.length);
+      $("toggleAddAccBtn").disabled = wu.accounts.length >= 16;
+
+      const plans = getPlans(snap);
+      const newPlanSel = $("newAccPlan");
+      if (!newPlanSel.options.length) {
+        newPlanSel.innerHTML = plans.map((p) => `<option value="${esc(p.id)}">${esc(p.label || p.shortLabel)}</option>`).join("");
+      }
+
+      const listEl = $("accountsList");
+      const activeEl = document.activeElement;
+      const busy = !force && (
+        Boolean(state.confirmDeleteAccId) ||
+        Boolean(state.renamingAccId) ||
+        (activeEl && listEl.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT"))
+      );
+
+      if (!busy) {
+        const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
+        const canDelete = wu.accounts.length > 1;
+
+        listEl.innerHTML = wu.accounts.map((acc) => {
+          const w5 = acc.last5h || {};
+          const w7 = acc.last7d || {};
+          const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
+          const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
+          const cls5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "ok";
+          const cls7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "ok";
+
+          const planId = planById[acc.plan] ? acc.plan : "pro";
+          const isCustom = planId === "custom";
+          const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
+          const isConfirmDel = canDelete && state.confirmDeleteAccId === acc.id;
+          const isRenaming = state.renamingAccId === acc.id;
+
+          const planOpts = plans.map((p) =>
+            `<option value="${esc(p.id)}" ${p.id === planId ? "selected" : ""}>${esc(p.shortLabel || p.label)}</option>`
+          ).join("");
+
+          const nameBlock = isRenaming
+            ? `<div class="sb-inline-row" style="width:100%">
+                 <input class="sb-inline-input" data-rename-inp="${esc(acc.id)}" type="text" value="${esc(acc.name)}" maxlength="40" />
+                 <button class="mini-btn" data-act="save-rename" data-acc="${esc(acc.id)}" type="button">Tamam</button>
+               </div>`
+            : `<div class="sb-acc-name-wrap">
+                 <span class="status-dot ${acc.isActive ? "ok" : ""}"></span>
+                 <span class="sb-acc-name" data-act="start-rename" data-acc="${esc(acc.id)}" title="Adı düzenlemek için tıklayın">${esc(acc.name)}</span>
+               </div>
+               <div style="display:flex;gap:3px;flex-shrink:0">
+                 ${acc.isActive
+                   ? `<span class="mini-btn active-flag">Aktif</span>`
+                   : `<button class="mini-btn" data-act="switch" data-acc="${esc(acc.id)}" type="button">Seç</button>`}
+                 ${canDelete
+                   ? `<button class="mini-btn del-flag" data-act="ask-del" data-acc="${esc(acc.id)}" type="button" title="Hesabı kaldır">×</button>`
+                   : ""}
+               </div>`;
+
+          const confirmHtml = isConfirmDel
+            ? `<div class="sb-inline-box">
+                 <span>Bu hesap profili silinsin mi?</span>
+                 <div class="sb-inline-row">
+                   <button class="os-btn danger" style="height:21px;flex:1;justify-content:center;font-size:10.5px" data-act="confirm-del" data-acc="${esc(acc.id)}" type="button">Sil</button>
+                   <button class="os-btn" style="height:21px;flex:1;justify-content:center;font-size:10.5px" data-act="cancel-del" data-acc="${esc(acc.id)}" type="button">İptal</button>
+                 </div>
+               </div>`
+            : "";
+
+          const customEditorHtml = isEditingLimits
+            ? `<div class="sb-inline-box" data-limit-box="${esc(acc.id)}">
+                 <div class="sb-inline-row">
+                   <span class="mono" style="width:22px">5s</span>
+                   <input class="sb-inline-input mono" data-lim5 type="text" value="${esc(fmtLimitInput(w5.limit || acc.limit5h))}" placeholder="45M" />
+                 </div>
+                 <div class="sb-inline-row">
+                   <span class="mono" style="width:22px">7g</span>
+                   <input class="sb-inline-input mono" data-lim7 type="text" value="${esc(fmtLimitInput(w7.limit || acc.limit7d))}" placeholder="360M" />
+                 </div>
+                 <button class="os-btn primary" style="height:21px;justify-content:center;font-size:10.5px" data-act="save-limits" data-acc="${esc(acc.id)}" type="button">Limitleri Kaydet</button>
+               </div>`
+            : "";
+
+          return `<div class="sb-acc-item ${acc.isActive ? "active" : ""}">
+            <div class="sb-acc-row1">${nameBlock}</div>
+            ${confirmHtml}
+            <div class="sb-acc-row2">
+              <select class="sb-plan-sel" data-plan-sel="${esc(acc.id)}" aria-label="Abonelik planı">${planOpts}</select>
+              ${isCustom
+                ? `<button class="mini-btn" data-act="toggle-limits" data-acc="${esc(acc.id)}" type="button">${isEditingLimits ? "Kapat" : "Limitler"}</button>`
+                : `<span class="sb-plan-meta mono">${fmtNum(w5.limit || acc.limit5h)} / 5s</span>`}
+            </div>
+            ${customEditorHtml}
+            <div class="sb-bar-group mono">
+              <div class="sb-bar-line">
+                <span class="sb-bar-lbl">5s</span>
+                <div class="track"><div class="fill ${cls5}" style="width:${p5.toFixed(1)}%"></div></div>
+                <span class="sb-bar-pct">${p5.toFixed(0)}%</span>
+              </div>
+              <div class="sb-bar-line">
+                <span class="sb-bar-lbl">7g</span>
+                <div class="track"><div class="fill ${cls7}" style="width:${p7.toFixed(1)}%"></div></div>
+                <span class="sb-bar-pct">${p7.toFixed(0)}%</span>
+              </div>
+            </div>
+            <div class="sb-acc-foot mono">
+              <span>5s: ${fmtCountdown(w5.nextRollOffEpoch)}</span>
+              <span>7g: ${fmtExact(w7.turns || 0)} tur</span>
+            </div>
+          </div>`;
+        }).join("");
+
+        listEl.querySelectorAll("[data-plan-sel]").forEach((sel) => {
+          sel.addEventListener("change", async () => {
+            const accId = sel.dataset.planSel;
+            const plan = sel.value;
+            if (plan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
+            await postJson("/api/accounts/update", { accountId: accId, plan });
+          });
+        });
+
+        listEl.querySelectorAll("[data-rename-inp]").forEach((inp) => {
+          inp.focus();
+          inp.select();
+          inp.addEventListener("keydown", async (ev) => {
+            if (ev.key === "Enter") {
+              const name = inp.value.trim();
+              const accId = inp.dataset.renameInp;
+              state.renamingAccId = null;
+              if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+              else renderSidebarAccounts(state.snapshot, true);
+            } else if (ev.key === "Escape") {
+              state.renamingAccId = null;
+              renderSidebarAccounts(state.snapshot, true);
+            }
+          });
+        });
+
+        listEl.querySelectorAll("[data-act]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const act = btn.dataset.act;
+            const accId = btn.dataset.acc;
+            if (act === "switch") {
+              await postJson("/api/accounts/switch", { accountId: accId });
+            } else if (act === "start-rename") {
+              state.renamingAccId = accId;
+              renderSidebarAccounts(state.snapshot, true);
+            } else if (act === "save-rename") {
+              const inp = listEl.querySelector(`[data-rename-inp="${CSS.escape(accId)}"]`);
+              const name = inp ? inp.value.trim() : "";
+              state.renamingAccId = null;
+              if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+              else renderSidebarAccounts(state.snapshot, true);
+            } else if (act === "ask-del") {
+              state.confirmDeleteAccId = accId;
+              renderSidebarAccounts(state.snapshot, true);
+            } else if (act === "cancel-del") {
+              state.confirmDeleteAccId = null;
+              renderSidebarAccounts(state.snapshot, true);
+            } else if (act === "confirm-del") {
+              state.confirmDeleteAccId = null;
+              await postJson("/api/accounts/delete", { accountId: accId });
+            } else if (act === "toggle-limits") {
+              state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+              renderSidebarAccounts(state.snapshot, true);
+            } else if (act === "save-limits") {
+              const box = listEl.querySelector(`[data-limit-box="${CSS.escape(accId)}"]`);
+              const l5 = parseTokenLimit(box?.querySelector("[data-lim5]")?.value);
+              const l7 = parseTokenLimit(box?.querySelector("[data-lim7]")?.value);
+              if (!l5 && !l7) return;
+              const payload = { accountId: accId, plan: "custom" };
+              if (l5) payload.limit5h = l5;
+              if (l7) payload.limit7d = l7;
+              state.editingLimitAccId = null;
+              await postJson("/api/accounts/update", payload);
+            }
+          });
+        });
+      }
+
+      // Sync dropdown & learning status
+      const syncSel = $("syncAccSelect");
+      const prevVal = syncSel.value;
+      const activeChanged = wu.activeAccountId && wu.activeAccountId !== state.lastActiveAccId;
+      state.lastActiveAccId = wu.activeAccountId || state.lastActiveAccId;
+
+      if (document.activeElement !== syncSel) {
+        syncSel.innerHTML = wu.accounts.map((a) =>
+          `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.planShortLabel || "Pro 1×")})${a.isActive ? " - Aktif" : ""}</option>`
+        ).join("");
+        if (activeChanged && wu.accounts.some((a) => a.id === wu.activeAccountId)) {
+          syncSel.value = wu.activeAccountId;
+        } else if (prevVal && wu.accounts.some((a) => a.id === prevVal)) {
+          syncSel.value = prevVal;
+        } else if (wu.activeAccountId) {
+          syncSel.value = wu.activeAccountId;
+        }
+      }
+
+      const learn = wu.learning || {};
+      $("modelStatusText").textContent = learn.statusText ||
+        `Pro 1× baz (${learn.observationCount || 0} gözlem): 5s ~ ${fmtNum(learn.limit5h || 0)} · 7g ~ ${fmtNum(learn.limit7d || 0)}`;
+
+      const recents = learn.recent || [];
+      $("historyToggleBtn").textContent = `Geçmiş (${recents.length})`;
+      const obsEl = $("obsList");
+      obsEl.classList.toggle("open", state.historyOpen);
+      obsEl.innerHTML = recents.length
+        ? recents.slice(0, 12).map((o) => {
+            const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+            return `<div class="obs-item mono">
+              <span>${esc(o.accountName)} · ${o.window === "5h" ? "5s" : "7g"} <strong>${o.remainPct}%</strong> (${t})</span>
+              <button class="mini-btn del-flag" data-del-obs="${esc(o.id)}" type="button">×</button>
+            </div>`;
+          }).join("")
+        : `<div class="learn-note">Henüz gözlem kaydı yok.</div>`;
+
+      obsEl.querySelectorAll("[data-del-obs]").forEach((b) => {
+        b.addEventListener("click", () => postJson("/api/observations/delete", { id: b.dataset.delObs }));
+      });
+    }
+
+    function resolveCtxLimit(m, mult = 1, isCum = false) {
+      const safeMult = Math.max(1, Number(mult) || 1);
+      if (state.ctxLimit === "auto") {
+        if (isCum && m && m.contextWindowLimit) return Number(m.contextWindowLimit);
+        return Number(m?.contextWindowLimit || 512000) * safeMult;
+      }
+      return Number(state.ctxLimit) * safeMult;
+    }
+
+    function render(forceAccounts = false) {
+      const snap = state.snapshot;
+      if (!snap) return;
+
+      // Toolbar connection state
+      const dot = $("connDot");
+      const modeText = $("modeText");
+      if (state.paused) {
+        dot.className = "status-dot warn";
+        modeText.textContent = "Akış Duraklatıldı";
+      } else if (snap.demo) {
+        dot.className = "status-dot warn";
+        modeText.textContent = "Çevrimdışı Önizleme Verisi";
+      } else if (snap.mode === "hybrid") {
+        dot.className = "status-dot ok";
+        modeText.textContent = "API + Disk (Canlı)";
+      } else {
+        dot.className = "status-dot warn";
+        modeText.textContent = "Disk Modu";
+      }
+      $("syncTimeText").textContent = new Date(snap.serverTime || Date.now()).toLocaleTimeString("tr-TR");
+
+      const s = snap.summary;
+      const rMap = { "24h": "24s Kümülatif", "7d": "7g Kümülatif", "all": "Toplam Token" };
+      $("kpiRangeLbl").textContent = rMap[snap.range || state.range] || "Kümülatif";
+      $("kpiRunning").textContent = `${s.runningCount} aktif`;
+      $("kpiActiveCtx").textContent = fmtNum(s.activeTotals.contextTokens);
+      $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
+      $("kpiCacheHit").textContent = `${s.allTotals.cacheHitPct}%`;
+
+      $("procSummaryLine").textContent =
+        `${s.totalTracked} ana sohbet (${s.runningCount} çalışıyor, ${s.idleCount} boşta` +
+        (s.totalChildren ? `, +${s.totalChildren} bağlı ajan)` : ")");
+      $("tokenBreakdownLine").textContent =
+        `Girdi: ${fmtNum(s.allTotals.inputTokens)} · Önbellek: ${fmtNum(s.allTotals.cacheReadTokens)} · Çıktı: ${fmtNum(s.allTotals.outputTokens)}`;
+
+      // Sidebar view counts
+      const convs = snap.conversations || [];
+      const runConvs = convs.filter((c) => c.runState === "RUN_STATE_RUNNING" || c.runState === "RUN_STATE_CANCELLING" || (c.activeChildrenCount || 0) > 0);
+      const highConvs = convs.filter((c) => {
+        const em = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+        return em && em.currentContextTokens >= 100000;
+      });
+      $("cntAll").textContent = String(convs.length);
+      $("cntRun").textContent = String(runConvs.length);
+      $("cntHigh").textContent = String(highConvs.length);
+
+      renderSidebarAccounts(snap, forceAccounts);
+
+      // Filter conversations
+      const q = state.search.trim().toLowerCase();
+      const filtered = convs.filter((c) => {
+        const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+        if (state.filter === "running" && c.runState !== "RUN_STATE_RUNNING" && c.runState !== "RUN_STATE_CANCELLING" && (c.activeChildrenCount || 0) === 0) {
+          return false;
+        }
+        if (state.filter === "highctx" && (!effM || effM.currentContextTokens < 100000)) {
+          return false;
+        }
+        if (q) {
+          const kidHay = (c.children || []).flatMap((ch) => [ch.title, ch.childLabel, ch.id, ch.metrics?.model || "", ...(ch.metrics?.lastTools || [])]);
+          const hay = [c.title, c.id, c.metrics?.model || "", ...(c.metrics?.lastTools || []), ...kidHay].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = $("convBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-msg">Seçili görünüm veya arama kriterine uygun sohbet bulunamadı.</td></tr>`;
+        return;
+      }
+
+      const buildStatus = (runState, m, activeKids, isKilled) => {
+        if (runState === "RUN_STATE_RUNNING") {
+          const phase = m ? (m.lastStepType === "PLANNER_RESPONSE" && m.lastPlannerHadTools ? "Araç çalışıyor" : "Düşünüyor") : "Aktif";
+          return `<span class="state-tag"><span class="status-dot ok"></span>Çalışıyor</span><span class="phase-sub mono">${phase}</span>`;
+        }
+        if (runState === "RUN_STATE_CANCELLING") {
+          return `<span class="state-tag"><span class="status-dot warn"></span>İptal</span>`;
+        }
+        if (activeKids > 0) {
+          return `<span class="state-tag"><span class="status-dot ok"></span>Alt Ajan (${activeKids})</span>`;
+        }
+        if (isKilled) {
+          return `<span class="state-tag muted-cell"><span class="status-dot"></span>Kapatıldı</span>`;
+        }
+        return `<span class="state-tag muted-cell"><span class="status-dot"></span>Boşta</span>`;
+      };
+
+      const buildMetrics = (m, isCum, mult, isSel) => {
+        const ctx = m ? m.currentContextTokens : 0;
+        const cap = resolveCtxLimit(m, mult, isCum);
+        const pct = cap > 0 ? Math.min(100, Math.round((ctx / cap) * 100)) : 0;
+        const fillCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
+        const sigma = isCum ? " Σ" : "";
+        const modelStr = m?.model ? esc(m.model) : "—";
+        const toolStr = (m?.lastTools && m.lastTools.length) ? esc(m.lastTools.slice(0, 2).join(", ")) : "";
+
+        return {
+          modelTd: `<div class="mono" style="font-size:11.5px;font-weight:500">${modelStr}</div>` +
+                   (toolStr ? `<div class="proc-meta mono">${toolStr}</div>` : ""),
+          ctxTd: `<div class="ctx-cell-top mono"><span>${fmtNum(ctx)}${sigma}</span><span class="muted-cell">${pct}%</span></div>` +
+                 `<div class="track"><div class="fill ${fillCls}" style="width:${pct}%"></div></div>`,
+          tokTd: m
+            ? `<div class="mono" style="font-weight:600">${fmtNum(m.totalTokens)}${sigma} <span class="tok-sub">(${m.plannerTurns}t)</span></div>` +
+              `<div class="tok-sub mono">G:${fmtNum(m.totalInputTokens)} Ö:${fmtNum(m.totalCacheReadTokens)} Ç:${fmtNum(m.totalOutputTokens)}</div>`
+            : `<span class="muted-cell">—</span>`,
+          cacheTd: m ? `<span class="mono" style="font-weight:600">${m.cacheHitPct}%</span>` : "—",
+          sparkTd: renderSparkline(m?.sparkline, isSel)
+        };
+      };
+
+      const rowsHtml = filtered.map((c) => {
+        const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
+        const isExp = hasKids && state.expandedIds.has(c.id);
+        const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+        const isSel = !hasKids && state.selectedId === c.id;
+        const mult = hasKids ? (1 + c.children.length) : 1;
+        const cells = buildMetrics(m, hasKids, mult, isSel);
+        const effEpoch = c.effectiveUpdateEpoch || c.updateEpoch;
+
+        const caretBtn = hasKids
+          ? `<button class="disc-btn" data-disc="${esc(c.id)}" type="button" aria-label="Alt ajanları aç/kapat">
+               <svg width="8" height="8" viewBox="0 0 8 8"><path fill="currentColor" d="${isExp ? "M1 2.5L4 6L7 2.5Z" : "M2.5 1L6 4L2.5 7Z"}"/></svg>
+             </button>`
+          : "";
+
+        const treeCell = hasKids
+          ? `${c.swarmCount > 0 ? `<span class="tag-box swarm">${c.swarmCount} Swarm</span>` : ""}` +
+            `${c.subagentCount > 0 ? `<span class="tag-box sub">${c.subagentCount} Alt</span>` : ""}`
+          : `<span class="proc-meta">Tekil</span>`;
+
+        const mainRow = `<tr class="${isSel ? "selected" : ""}" data-row-id="${esc(c.id)}" data-has-kids="${hasKids ? "1" : "0"}">
+          <td>${buildStatus(c.runState, m, hasKids ? (c.activeChildrenCount || 0) : 0, false)}</td>
+          <td>
+            <div class="proc-name-line">${caretBtn}<span class="proc-title" title="${esc(c.title)}">${esc(c.title)}</span></div>
+            <div class="proc-meta mono">${esc(c.id.slice(0, 8))} · ${fmtRelative(effEpoch)}${m ? ` · ${m.stepCount} adım` : ""}</div>
+          </td>
+          <td>${treeCell}</td>
+          <td>${cells.modelTd}</td>
+          <td>${cells.ctxTd}</td>
+          <td>${cells.tokTd}</td>
+          <td class="num">${cells.cacheTd}</td>
+          <td>${cells.sparkTd}</td>
+        </tr>`;
+
+        if (!isExp) return mainRow;
+
+        // Child 0: Main chat own stats
+        const ownSel = state.selectedId === c.id;
+        const ownCells = buildMetrics(c.metrics, false, 1, ownSel);
+        const selfRow = `<tr class="child-row ${ownSel ? "selected" : ""}" data-inspect-id="${esc(c.id)}">
+          <td>${buildStatus(c.runState, c.metrics, 0, false)}</td>
+          <td style="padding-left:24px">
+            <div class="proc-name-line"><span class="mono muted-cell">├─</span><span class="tag-box self">ANA</span><span class="proc-title">Ana Sohbet (Kendi)</span></div>
+            <div class="proc-meta mono">${esc(c.id.slice(0, 8))} · ${fmtRelative(c.updateEpoch)}</div>
+          </td>
+          <td><span class="proc-meta">Koordinatör</span></td>
+          <td>${ownCells.modelTd}</td>
+          <td>${ownCells.ctxTd}</td>
+          <td>${ownCells.tokTd}</td>
+          <td class="num">${ownCells.cacheTd}</td>
+          <td>${ownCells.sparkTd}</td>
+        </tr>`;
+
+        const kidRows = c.children.map((ch, idx) => {
+          const isLast = idx === c.children.length - 1;
+          const branch = isLast ? "└─" : "├─";
+          const isSwarm = ch.childKind === "swarm";
+          const kSel = state.selectedId === ch.id;
+          const kCells = buildMetrics(ch.metrics, false, 1, kSel);
+          const kTitle = ch.childLabel || ch.title || ch.id.slice(0, 8);
+          return `<tr class="child-row ${kSel ? "selected" : ""}" data-inspect-id="${esc(ch.id)}">
+            <td>${buildStatus(ch.runState, ch.metrics, 0, Boolean(ch.isKilled))}</td>
+            <td style="padding-left:24px">
+              <div class="proc-name-line">
+                <span class="mono muted-cell">${branch}</span>
+                <span class="tag-box ${isSwarm ? "swarm" : "sub"}">${isSwarm ? "SWARM" : "ALT AJAN"}</span>
+                <span class="proc-title" title="${esc(kTitle)}">${esc(kTitle)}</span>
+              </div>
+              <div class="proc-meta mono">${esc(ch.id.slice(0, 8))} · ${fmtRelative(ch.updateEpoch)}</div>
+            </td>
+            <td><span class="proc-meta">${isSwarm ? "Swarm işçisi" : "Alt ajan"}</span></td>
+            <td>${kCells.modelTd}</td>
+            <td>${kCells.ctxTd}</td>
+            <td>${kCells.tokTd}</td>
+            <td class="num">${kCells.cacheTd}</td>
+            <td>${kCells.sparkTd}</td>
+          </tr>`;
+        }).join("");
+
+        return mainRow + selfRow + kidRows;
+      }).join("");
+
+      tbody.innerHTML = rowsHtml;
+    }
+
+    function findConv(convId) {
+      for (const c of (state.snapshot?.conversations || [])) {
+        if (c.id === convId) return { conv: c, parent: null };
+        for (const ch of (c.children || [])) {
+          if (ch.id === convId) return { conv: ch, parent: c };
+        }
+      }
+      return { conv: null, parent: null };
+    }
+
+    function renderInspectorChart(history) {
+      if (!history || !history.length) {
+        $("inspChartRange").textContent = "";
+        return `<div class="empty-msg" style="padding:24px 0">Model turu kaydı yok</div>`;
+      }
+      const w = 246, h = 135, pad = 10;
+      const vals = history.map((x) => x.context || 0);
+      const max = Math.max(...vals, 1);
+      $("inspChartRange").textContent = `Tavan: ${fmtNum(max)} (${history.length}t)`;
+      const pts = vals.map((v, i) => {
+        const x = vals.length === 1 ? w / 2 : pad + (i / (vals.length - 1)) * (w - pad * 2);
+        const y = h - pad - (v / max) * (h - pad * 2);
+        return [x, y];
+      });
+      const poly = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const dots = pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="var(--accent)" />`).join("");
+      return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block;background:var(--panel-bg);border:1px solid var(--border);border-radius:4px">
+        <line x1="${pad}" y1="${ (h / 2).toFixed(1) }" x2="${w - pad}" y2="${ (h / 2).toFixed(1) }" stroke="var(--border-soft)" stroke-dasharray="2,2" />
+        <polyline fill="none" stroke="var(--accent)" stroke-width="1.6" points="${poly}" />
+        ${dots}
+      </svg>`;
+    }
+
+    async function inspectConversation(convId) {
+      state.selectedId = convId;
+      if (state.inspectorCollapsed) {
+        state.inspectorCollapsed = false;
+        $("inspectorPane").classList.remove("collapsed");
+        $("toggleInspectorBtn").textContent = "Daralt";
+      }
+      render();
+
+      const { conv, parent } = findConv(convId);
+      if (conv && conv.isChild) {
+        const kind = conv.childKind === "swarm" ? "SWARM" : "ALT AJAN";
+        $("inspTitle").textContent = `${kind} · ${conv.childLabel || conv.title || convId.slice(0, 8)}`;
+        $("inspMeta").textContent = `${convId.slice(0, 8)}` + (parent ? ` (Ana: ${parent.title.slice(0, 32)})` : "");
+      } else {
+        $("inspTitle").textContent = conv?.title || convId;
+        $("inspMeta").textContent = convId;
+      }
+
+      let metrics = conv?.metrics || null;
+      let history = [];
+
+      if (!state.isOfflineDemo) {
+        try {
+          const res = await fetch(`/api/conversation/${encodeURIComponent(convId)}`);
+          if (res.ok) {
+            const data = await res.json();
+            metrics = data.metrics || metrics;
+            history = data.history || [];
+          }
+        } catch (_) {}
+      }
+      if (!history.length && metrics) {
+        history = buildDemoHistory(metrics);
+      }
+
+      if (!metrics) {
+        $("inspHistory").innerHTML = `<tr><td colspan="7" class="empty-msg">Bu sohbet için yerel transcript.jsonl kaydı bulunamadı.</td></tr>`;
+        return;
+      }
+
+      $("inspModelTag").textContent = metrics.model || "—";
+      $("inspKpis").innerHTML = `
+        <div class="spec-cell"><div class="k">Bağlam</div><div class="v mono">${fmtNum(metrics.currentContextTokens)}</div></div>
+        <div class="spec-cell"><div class="k">Toplam</div><div class="v mono">${fmtNum(metrics.totalTokens)}</div></div>
+        <div class="spec-cell"><div class="k">Cache %</div><div class="v mono">${metrics.cacheHitPct}%</div></div>
+        <div class="spec-cell"><div class="k">Input</div><div class="v mono">${fmtNum(metrics.totalInputTokens)}</div></div>
+        <div class="spec-cell"><div class="k">Cache</div><div class="v mono">${fmtNum(metrics.totalCacheReadTokens)}</div></div>
+        <div class="spec-cell"><div class="k">Output</div><div class="v mono">${fmtNum(metrics.totalOutputTokens)}</div></div>
+      `;
+
+      const ctxVal = Number(metrics.currentContextTokens || 0);
+      const ctxCap = state.ctxLimit === "auto" ? Number(metrics.contextWindowLimit || 512000) : Number(state.ctxLimit);
+      const estInstr = Math.min(ctxVal, Number(metrics.estInstructionsTokens || 0));
+      const estConv = Math.max(0, ctxVal - estInstr);
+      const estFree = Math.max(0, ctxCap - ctxVal);
+      const usedPct = ctxCap > 0 ? Math.min(100, Math.round((ctxVal / ctxCap) * 100)) : 0;
+      const instrPct = ctxCap > 0 ? Math.min(100, (estInstr / ctxCap) * 100) : 0;
+      const convPct = ctxCap > 0 ? Math.min(Math.max(0, 100 - instrPct), (estConv / ctxCap) * 100) : 0;
+
+      $("inspCtxCap").textContent = `%${usedPct} (${fmtNum(ctxVal)} / ${fmtNum(ctxCap)})`;
+      $("segInstr").style.width = `${instrPct.toFixed(2)}%`;
+      const segConv = $("segConv");
+      segConv.style.width = `${convPct.toFixed(2)}%`;
+      segConv.className = "seg-conv" + (usedPct >= 80 ? " crit" : usedPct >= 55 ? " warn" : "");
+      $("inspCtxLegend").innerHTML = `
+        <span>Talimat: ${fmtNum(estInstr)}</span>
+        <span>Sohbet: ${fmtNum(estConv)}</span>
+        <span>Boş: ${fmtNum(estFree)}</span>
+      `;
+
+      $("inspChart").innerHTML = renderInspectorChart(history);
+
+      const rev = [...history].reverse().slice(0, 40);
+      $("inspHistory").innerHTML = rev.length
+        ? rev.map((h) => {
+            const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "-";
+            return `<tr>
+              <td>${h.step}</td>
+              <td>${t}</td>
+              <td>${fmtExact(h.input)}</td>
+              <td>${fmtExact(h.cache)}</td>
+              <td>${fmtExact(h.output)}</td>
+              <td><strong>${fmtNum(h.context)}</strong></td>
+              <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis">${esc((h.tools || []).join(", ") || "—")}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="7" class="empty-msg">Tur kaydı yok</td></tr>`;
+    }
+
+    async function fetchOnce(targetRange = state.range) {
+      if (window.location.protocol === "file:") {
+        state.isOfflineDemo = true;
+        state.snapshot = buildDemoSnapshot();
+        render();
+        if (!state.selectedId && state.snapshot.conversations[0]) {
+          inspectConversation(state.snapshot.conversations[0].id);
+        }
+        return;
+      }
+      try {
+        const res = await fetch(`/api/snapshot?range=${encodeURIComponent(targetRange)}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (targetRange !== state.range) return;
+        state.isOfflineDemo = false;
+        state.snapshot = data;
+        render();
+        if (state.selectedId) {
+          inspectConversation(state.selectedId);
+        } else if (data.conversations && data.conversations[0]) {
+          inspectConversation(data.conversations[0].id);
+        }
+      } catch (_) {
+        if (!state.snapshot) {
+          state.isOfflineDemo = true;
+          state.snapshot = buildDemoSnapshot();
+          render();
+          if (state.snapshot.conversations[0]) {
+            inspectConversation(state.snapshot.conversations[0].id);
+          }
+        }
+      }
+    }
+
+    function connectSSE() {
+      if (window.location.protocol === "file:") return;
+      if (state.eventSource) {
+        state.eventSource.close();
+        state.eventSource = null;
+      }
+      if (state.paused) return;
+
+      try {
+        const es = new EventSource(`/api/events?range=${encodeURIComponent(state.range)}`);
+        state.eventSource = es;
+        es.addEventListener("snapshot", (ev) => {
+          try {
+            const parsed = JSON.parse(ev.data);
+            if (parsed.range && parsed.range !== state.range) return;
+            const firstLoad = !state.snapshot;
+            state.isOfflineDemo = false;
+            state.snapshot = parsed;
+            render();
+            if (firstLoad && parsed.conversations && parsed.conversations[0]) {
+              inspectConversation(parsed.conversations[0].id);
+            }
+          } catch (_) {}
+        });
+        es.onerror = () => {
+          $("connDot").className = "status-dot err";
+        };
+      } catch (_) {}
+    }
+
+    // Event bindings
+    $("convBody").addEventListener("click", (e) => {
+      const disc = e.target.closest("[data-disc]");
+      if (disc) {
+        e.stopPropagation();
+        const id = disc.dataset.disc;
+        if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+        else state.expandedIds.add(id);
+        render();
+        return;
+      }
+      const tr = e.target.closest("tr");
+      if (!tr) return;
+      if (tr.dataset.inspectId) {
+        inspectConversation(tr.dataset.inspectId);
+      } else if (tr.dataset.rowId) {
+        const id = tr.dataset.rowId;
+        if (tr.dataset.hasKids === "1") {
+          if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+          else state.expandedIds.add(id);
+          render();
+        } else {
+          inspectConversation(id);
+        }
+      }
+    });
+
+    document.querySelectorAll(".seg-btn[data-range]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const r = btn.dataset.range;
+        if (!r || r === state.range) return;
+        document.querySelectorAll(".seg-btn[data-range]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.range = r;
+        if (state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        }
+        await fetchOnce(r);
+        if (!state.paused) connectSSE();
+      });
+    });
+
+    document.querySelectorAll(".sb-nav-item[data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sb-nav-item[data-filter]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.filter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    $("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      render();
+    });
+
+    $("ctxLimitSelect").addEventListener("change", (e) => {
+      state.ctxLimit = e.target.value === "auto" ? "auto" : Number(e.target.value);
+      render();
+      if (state.selectedId) inspectConversation(state.selectedId);
+    });
+
+    $("pauseBtn").addEventListener("click", () => {
+      state.paused = !state.paused;
+      $("pauseBtn").textContent = state.paused ? "Devam Et" : "Duraklat";
+      if (state.paused && state.eventSource) {
+        state.eventSource.close();
+        state.eventSource = null;
+      } else if (!state.paused) {
+        connectSSE();
+      }
+      render();
+    });
+
+    $("refreshBtn").addEventListener("click", () => fetchOnce());
+
+    $("themeBtn").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      $("themeBtn").textContent = state.theme === "dark" ? "Tema: Koyu" : "Tema: Açık";
+    });
+
+    $("toggleInspectorBtn").addEventListener("click", () => {
+      state.inspectorCollapsed = !state.inspectorCollapsed;
+      $("inspectorPane").classList.toggle("collapsed", state.inspectorCollapsed);
+      $("toggleInspectorBtn").textContent = state.inspectorCollapsed ? "Genişlet" : "Daralt";
+    });
+
+    $("toggleAddAccBtn").addEventListener("click", () => {
+      state.addAccountOpen = !state.addAccountOpen;
+      $("addAccBox").classList.toggle("open", state.addAccountOpen);
+      if (state.addAccountOpen) {
+        $("newAccName").value = "";
+        $("newAccName").focus();
+      }
+    });
+    $("cancelAddAccBtn").addEventListener("click", () => {
+      state.addAccountOpen = false;
+      $("addAccBox").classList.remove("open");
+    });
+    $("confirmAddAccBtn").addEventListener("click", async () => {
+      const name = $("newAccName").value.trim();
+      const plan = $("newAccPlan").value || "pro";
+      const ok = await postJson("/api/accounts/add", { name, plan });
+      if (ok) {
+        state.addAccountOpen = false;
+        $("addAccBox").classList.remove("open");
+      }
+    });
+
+    async function submitSync() {
+      const accountId = $("syncAccSelect").value;
+      if (!accountId) return;
+      const r5 = $("syncPct5h").value.trim();
+      const r7 = $("syncPct7d").value.trim();
+      const body = { accountId };
+      let any = false;
+      if (r5 !== "") {
+        const v5 = Number(r5);
+        if (isNaN(v5) || v5 < 0 || v5 > 100) return;
+        body.remainPct5h = v5;
+        any = true;
+      }
+      if (r7 !== "") {
+        const v7 = Number(r7);
+        if (isNaN(v7) || v7 < 0 || v7 > 100) return;
+        body.remainPct7d = v7;
+        any = true;
+      }
+      if (!any) { $("syncPct5h").focus(); return; }
+      const ok = await postJson("/api/quota/sync", body);
+      if (ok) {
+        $("syncPct5h").value = "";
+        $("syncPct7d").value = "";
+      }
+    }
+
+    $("syncQuotaBtn").addEventListener("click", submitSync);
+    $("syncPct5h").addEventListener("keydown", (e) => { if (e.key === "Enter") submitSync(); });
+    $("syncPct7d").addEventListener("keydown", (e) => { if (e.key === "Enter") submitSync(); });
+
+    $("reset5hBtn").addEventListener("click", () => {
+      const accountId = $("syncAccSelect").value;
+      if (accountId) postJson("/api/quota/reset", { accountId, window: "5h" });
+    });
+    $("reset7dBtn").addEventListener("click", () => {
+      const accountId = $("syncAccSelect").value;
+      if (accountId) postJson("/api/quota/reset", { accountId, window: "7d" });
+    });
+
+    $("historyToggleBtn").addEventListener("click", () => {
+      state.historyOpen = !state.historyOpen;
+      $("obsList").classList.toggle("open", state.historyOpen);
+    });
+
+    setInterval(() => {
+      if (state.snapshot && !state.paused) render();
+    }, 5000);
+
+    connectSSE();
+    setTimeout(() => {
+      if (!state.snapshot) fetchOnce();
+    }, 900);
+  </script>
+</body>
+</html>

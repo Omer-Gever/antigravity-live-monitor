@@ -1,0 +1,2689 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Monitor — Brutalist Teknik Katalog</title>
+  <meta name="theme-color" content="#F2EFE9" />
+  <style>
+    :root {
+      --paper: #F2EFE9;
+      --paper-2: #E6E1D6;
+      --sheet: #FAF8F4;
+      --ink: #0A0A0A;
+      --ink-2: #363430;
+      --ink-3: #66625A;
+      --yellow: #FFE600;
+      --red: #E63926;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: "Helvetica Neue", Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html, body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.38;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .num {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Outer Architectural Frame */
+    .blueprint-frame {
+      max-width: 1460px;
+      margin: 12px auto 36px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+    }
+
+    /* Architectural Title Block Masthead */
+    .title-block {
+      display: grid;
+      grid-template-columns: auto 1fr auto auto auto;
+      border-bottom: 2px solid var(--ink);
+      background: var(--sheet);
+    }
+    @media (max-width: 1080px) {
+      .title-block {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .tb-cell {
+      padding: 10px 14px;
+      border-right: 1.5px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+    .tb-cell:last-child {
+      border-right: none;
+    }
+    .micro-stamp {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 2px;
+    }
+
+    .back-stamp {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1.5px solid var(--ink);
+      padding: 6px 10px;
+      box-shadow: 3px 3px 0 var(--ink);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.08s ease;
+    }
+    .back-stamp:hover {
+      background: var(--yellow);
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+    .back-stamp:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .doc-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .doc-heading h1 {
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+    }
+    .doc-code {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 1px 6px;
+    }
+
+    .solid-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border: 1.5px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .solid-badge.yellow {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+    .solid-badge.red {
+      background: var(--red);
+      color: var(--sheet);
+    }
+    .solid-badge.invert {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .sq-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--ink);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .sq-dot.red { background: var(--red); }
+    .sq-dot.yellow { background: var(--yellow); border: 1px solid var(--ink); }
+
+    /* Mechanical Buttons (Hard Offset Shadow ONLY on Interactive Buttons) */
+    .b-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: var(--sheet);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      padding: 6px 11px;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--ink);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.08s ease;
+      white-space: nowrap;
+    }
+    .b-btn:hover {
+      background: var(--yellow);
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+    .b-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+    .b-btn:disabled {
+      background: var(--paper-2);
+      color: var(--ink-3);
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .b-btn.yellow {
+      background: var(--yellow);
+    }
+    .b-btn.red {
+      background: var(--red);
+      color: var(--sheet);
+    }
+    .b-btn.red:hover {
+      background: var(--ink);
+      color: var(--yellow);
+    }
+    .b-btn.sm {
+      padding: 3px 7px;
+      font-size: 10.5px;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+    .b-btn.flat {
+      box-shadow: none;
+    }
+    .b-btn.flat:hover {
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    /* Section Divider Ribbons */
+    .sec-bar {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1.5px solid var(--ink);
+    }
+    .sec-bar-title {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sec-idx {
+      background: var(--yellow);
+      color: var(--ink);
+      padding: 1px 6px;
+      font-weight: 900;
+    }
+
+    /* SECTION 01: Oversized KPI Grid */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 2px solid var(--ink);
+      background: var(--sheet);
+    }
+    @media (max-width: 900px) {
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .kpi-block {
+      padding: 14px 16px;
+      border-right: 1.5px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+    .kpi-block:last-child { border-right: none; }
+    .kpi-block.active-hot {
+      background: var(--yellow);
+    }
+    .kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-big {
+      font-family: var(--mono);
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      border-top: 1px solid var(--ink);
+      padding-top: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* SECTION 02: Account Quota Specification Matrix */
+    .quota-section-body {
+      border-bottom: 2px solid var(--ink);
+    }
+    .quota-section-body.collapsed {
+      display: none;
+    }
+    .quota-subhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 14px;
+      background: var(--paper-2);
+      border-bottom: 1.5px solid var(--ink);
+      flex-wrap: wrap;
+    }
+    .quota-subhead-note {
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .add-acc-strip {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--yellow);
+      border-bottom: 1.5px solid var(--ink);
+      flex-wrap: wrap;
+    }
+    .add-acc-strip.open {
+      display: flex;
+    }
+
+    .b-input, .b-select {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--sheet);
+      border: 1.5px solid var(--ink);
+      padding: 5px 9px;
+      outline: none;
+    }
+    .b-input:focus, .b-select:focus {
+      background: var(--yellow);
+    }
+
+    /* Exposed Shared-Border Account Matrix */
+    .acc-matrix {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
+      background: var(--ink);
+      gap: 1.5px;
+      border-bottom: 1.5px solid var(--ink);
+    }
+    .acc-cell {
+      background: var(--sheet);
+      display: flex;
+      flex-direction: column;
+    }
+    .acc-cell.is-active {
+      background: var(--paper);
+    }
+    .acc-banner {
+      padding: 5px 12px;
+      border-bottom: 1.5px solid var(--ink);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--paper-2);
+    }
+    .acc-cell.is-active .acc-banner {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+    .acc-inner {
+      padding: 11px 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .acc-title-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .acc-name-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .acc-name-label {
+      font-size: 14.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-bottom: 1.5px solid transparent;
+    }
+    .acc-name-label:hover {
+      background: var(--yellow);
+      border-bottom-color: var(--ink);
+    }
+
+    .acc-plan-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 7px;
+      border: 1.5px solid var(--ink);
+      background: var(--paper);
+    }
+    .acc-cell.is-active .acc-plan-strip {
+      background: var(--sheet);
+    }
+
+    .inline-box {
+      padding: 7px 8px;
+      border: 1.5px solid var(--ink);
+      background: var(--yellow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .inline-box.danger {
+      background: var(--red);
+      color: var(--sheet);
+    }
+
+    /* Stark Striped Brutalist Progress Bars */
+    .spec-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sm-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .stripe-track {
+      height: 12px;
+      border: 1.5px solid var(--ink);
+      background: var(--sheet);
+      position: relative;
+      overflow: hidden;
+    }
+    .stripe-fill {
+      height: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--ink) 0px,
+        var(--ink) 5px,
+        var(--paper) 5px,
+        var(--paper) 9px
+      );
+      border-right: 1.5px solid var(--ink);
+    }
+    .stripe-fill.warn {
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--ink) 0px,
+        var(--ink) 5px,
+        var(--yellow) 5px,
+        var(--yellow) 10px
+      );
+    }
+    .stripe-fill.crit {
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--red) 0px,
+        var(--red) 5px,
+        var(--ink) 5px,
+        var(--ink) 9px
+      );
+    }
+    .sm-foot {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-2);
+    }
+
+    /* Calibration & Learning Dock */
+    .cal-dock {
+      padding: 10px 14px;
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .cal-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cal-left, .cal-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .learn-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1.5px solid var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+      flex-wrap: wrap;
+    }
+    .obs-grid {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--ink);
+    }
+    .obs-grid.open { display: flex; }
+    .obs-stamp {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid var(--ink);
+      background: var(--sheet);
+      padding: 2px 7px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .obs-stamp button {
+      background: var(--ink);
+      color: var(--paper);
+      border: none;
+      padding: 0 4px;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+    .obs-stamp button:hover {
+      background: var(--red);
+    }
+
+    /* SECTION 03: Command Filter Strip & Blueprint Data Table */
+    .cmd-strip {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--ink);
+      background: var(--paper-2);
+      flex-wrap: wrap;
+    }
+    .cmd-tabs {
+      display: flex;
+      align-items: stretch;
+      flex-wrap: wrap;
+    }
+    .cmd-tab {
+      background: transparent;
+      border: none;
+      border-right: 1.5px solid var(--ink);
+      padding: 9px 13px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cmd-tab:hover {
+      background: var(--yellow);
+    }
+    .cmd-tab.active {
+      background: var(--ink);
+      color: var(--yellow);
+    }
+    .cmd-sep {
+      width: 6px;
+      background: var(--ink);
+    }
+    .cmd-inputs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Blueprint Table (Zero Horizontal Overflow) */
+    .table-container {
+      background: var(--sheet);
+    }
+    table.bp-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      min-width: 0;
+    }
+    table.bp-table thead th {
+      background: var(--paper-2);
+      border-bottom: 2px solid var(--ink);
+      border-right: 1px solid var(--ink);
+      padding: 8px 9px;
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    table.bp-table thead th:last-child { border-right: none; }
+    table.bp-table thead th.c-stat { width: 124px; }
+    table.bp-table thead th.c-chat { width: 24%; }
+    table.bp-table thead th.c-kids { width: 14%; }
+    table.bp-table thead th.c-mod  { width: 15%; }
+    table.bp-table thead th.c-ctx  { width: 13%; }
+    table.bp-table thead th.c-tok  { width: 17%; }
+    table.bp-table thead th.c-hit  { width: 64px; text-align: right; }
+    table.bp-table thead th.c-spk  { width: 84px; text-align: right; }
+
+    table.bp-table tbody tr {
+      border-bottom: 1.5px solid var(--ink);
+      cursor: pointer;
+      background: var(--sheet);
+    }
+    table.bp-table tbody tr:last-child {
+      border-bottom: none;
+    }
+    table.bp-table tbody tr:hover {
+      background: #FFF9C4;
+    }
+    table.bp-table tbody tr.has-kids {
+      box-shadow: inset 5px 0 0 var(--ink);
+    }
+    table.bp-table tbody tr.has-kids.expanded {
+      background: var(--paper);
+    }
+    table.bp-table tbody tr.sub-row {
+      background: var(--paper-2);
+    }
+    table.bp-table tbody tr.sub-row:hover {
+      background: #FFF394;
+    }
+    table.bp-table td {
+      padding: 9px 9px;
+      border-right: 1px solid var(--ink);
+      vertical-align: middle;
+      min-width: 0;
+    }
+    table.bp-table td:last-child { border-right: none; }
+    table.bp-table td.r-align { text-align: right; }
+
+    .chat-head-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .exp-box {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid var(--ink);
+      background: var(--yellow);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .chat-main-title {
+      font-weight: 800;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chat-sub-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stamp-chip {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 1px 5px;
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .stamp-chip.invert {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .stamp-chip.yellow {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+    .stamp-chip.red {
+      background: var(--red);
+      color: var(--sheet);
+    }
+
+    .mod-line {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tool-line {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-2);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-stripe-track {
+      height: 9px;
+      border: 1.5px solid var(--ink);
+      background: var(--sheet);
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .tok-total-line {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .tok-sub-line {
+      display: flex;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-2);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .empty-cell {
+      padding: 40px 16px;
+      text-align: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    /* Engineering Inspection Drawer (No Blur, Hard Offset Shadow) */
+    .drawer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 10, 0.45);
+      display: none;
+      justify-content: flex-end;
+      z-index: 70;
+    }
+    .drawer-overlay.open { display: flex; }
+    .bp-drawer {
+      width: min(640px, 96vw);
+      height: 100%;
+      background: var(--paper);
+      border-left: 2.5px solid var(--ink);
+      box-shadow: -6px 0 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .bp-drawer-head {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 14px 18px;
+      border-bottom: 2px solid var(--ink);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .bp-drawer-head h2 {
+      font-size: 15px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--yellow);
+    }
+    .bp-drawer-id {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--paper-2);
+      margin-top: 4px;
+      word-break: break-all;
+    }
+    .bp-drawer-body {
+      padding: 16px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .bp-kpi-matrix {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 2px solid var(--ink);
+      background: var(--ink);
+      gap: 1.5px;
+    }
+    .bp-kpi-cell {
+      background: var(--sheet);
+      padding: 9px 11px;
+    }
+    .bp-kpi-cell .k-lbl {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .bp-kpi-cell .k-val {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 900;
+      margin-top: 2px;
+    }
+
+    .bp-spec-box {
+      border: 2px solid var(--ink);
+      background: var(--sheet);
+    }
+    .bp-spec-head {
+      background: var(--paper-2);
+      border-bottom: 1.5px solid var(--ink);
+      padding: 6px 11px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .bp-spec-content {
+      padding: 12px;
+    }
+    .bp-ctx-track {
+      height: 14px;
+      border: 1.5px solid var(--ink);
+      background: var(--sheet);
+      display: flex;
+      margin: 8px 0 10px;
+    }
+    .bp-seg-instr {
+      height: 100%;
+      background: var(--ink);
+    }
+    .bp-seg-conv {
+      height: 100%;
+      background: repeating-linear-gradient(-45deg, var(--ink) 0 4px, var(--yellow) 4px 9px);
+      border-right: 1.5px solid var(--ink);
+    }
+    .bp-seg-conv.crit {
+      background: repeating-linear-gradient(-45deg, var(--red) 0 4px, var(--ink) 4px 9px);
+    }
+
+    .bp-turn-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .bp-turn-table th, .bp-turn-table td {
+      padding: 6px 7px;
+      border-bottom: 1px solid var(--ink);
+      border-right: 1px solid var(--ink);
+      text-align: right;
+    }
+    .bp-turn-table th:last-child, .bp-turn-table td:last-child { border-right: none; }
+    .bp-turn-table th {
+      background: var(--paper-2);
+      font-weight: 800;
+      text-transform: uppercase;
+      border-bottom-width: 1.5px;
+    }
+    .bp-turn-table th:first-child, .bp-turn-table td:first-child,
+    .bp-turn-table th:last-child, .bp-turn-table td:last-child {
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <div class="blueprint-frame">
+    <!-- ARCHITECTURAL TITLE BLOCK -->
+    <header class="title-block">
+      <div class="tb-cell">
+        <a id="backToDrafts" href="/drafts" class="back-stamp" title="Taslak dizinine dön">← TASLAKLAR</a>
+      </div>
+      <div class="tb-cell">
+        <div class="micro-stamp">MİMARİ TELEMETRİ KATALOĞU // YEREL İZLEME BİRİMİ</div>
+        <div class="doc-heading">
+          <h1>ANTIGRAVITY CANLI MONİTÖR</h1>
+          <span class="doc-code">ŞEMA-06 // REV.B</span>
+        </div>
+      </div>
+      <div class="tb-cell">
+        <div class="micro-stamp">KAYNAK HATTI</div>
+        <div id="modeBadge" class="solid-badge">BAĞLANIYOR…</div>
+      </div>
+      <div class="tb-cell">
+        <div class="micro-stamp">VERİ AKIŞI</div>
+        <div id="sseBadge" class="solid-badge yellow"><span class="sq-dot"></span> CANLI AKIŞ</div>
+      </div>
+      <div class="tb-cell" style="flex-direction:row;align-items:center;gap:8px">
+        <button id="pauseBtn" type="button" class="b-btn">DURAKLAT</button>
+        <button id="refreshBtn" type="button" class="b-btn yellow">YENİLE</button>
+      </div>
+    </header>
+
+    <!-- SECTION 01: SYSTEM COEFFICIENTS -->
+    <div class="sec-bar">
+      <div class="sec-bar-title">
+        <span class="sec-idx">BÖLÜM 01</span>
+        <span>SİSTEM TELEMETRİ KATSAYILARI</span>
+      </div>
+      <span id="kpiLastSync" class="num" style="font-size:11px;color:var(--yellow)">SON SENKRON: —</span>
+    </div>
+
+    <section class="kpi-strip" aria-label="Sistem katsayıları">
+      <div id="kpiBlockRunning" class="kpi-block">
+        <div class="kpi-top">
+          <span>01.A // AKTİF İŞLENEN SOHBET</span>
+          <span class="sq-dot"></span>
+        </div>
+        <div id="kpiRunning" class="kpi-big">0</div>
+        <div id="kpiRunningSub" class="kpi-meta">0 BOŞTA · 0 ANA SOHBET</div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-top"><span>01.B // AKTİF BAĞLAM YÜKÜ</span></div>
+        <div id="kpiActiveCtx" class="kpi-big">0</div>
+        <div id="kpiActiveTok" class="kpi-meta">KÜMÜLATİF: 0 TOKEN</div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-top"><span id="kpiAllLabel">01.C // KÜMÜLATİF (SON 7 GÜN)</span></div>
+        <div id="kpiAllTotal" class="kpi-big">0</div>
+        <div id="kpiAllBreakdown" class="kpi-meta">IN: 0 · CA: 0 · OUT: 0</div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-top"><span>01.D // ORTALAMA CACHE İSABETİ</span></div>
+        <div id="kpiCacheHit" class="kpi-big">0%</div>
+        <div class="kpi-meta">YEREL JSONL + SERVİS OKUMASI</div>
+      </div>
+    </section>
+
+    <!-- SECTION 02: ACCOUNT QUOTA MATRIX -->
+    <div class="sec-bar">
+      <div class="sec-bar-title">
+        <span class="sec-idx">BÖLÜM 02</span>
+        <span>HESAP KOTA MATRİSİ (<span id="accCountText">0 HESAP</span> · 5S &amp; 7G PENCERESİ)</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="toggleQuotaMatrixBtn" type="button" class="b-btn sm">MATRİSİ DARALT</button>
+      </div>
+    </div>
+
+    <section id="quotaSectionBody" class="quota-section-body">
+      <div class="quota-subhead">
+        <div class="quota-subhead-note">
+          <strong>İŞLEM KURALI:</strong> Hesap geçişinde ilgili hücreden <strong>AKTİF YAP</strong> komutunu çalıştırın; yeni Gemini turları aktif hesaba işlenir.
+        </div>
+        <button id="toggleAddAccBtn" type="button" class="b-btn yellow">+ YENİ HESAP PROFİLİ</button>
+      </div>
+
+      <div id="addAccountBar" class="add-acc-strip">
+        <span class="num" style="font-weight:800;font-size:11.5px;text-transform:uppercase">YENİ HESAP KAYDI:</span>
+        <input id="newAccName" class="b-input" type="text" maxlength="40" placeholder="HESAP ADI (OPSİYONEL)" style="width:220px" />
+        <select id="newAccPlan" class="b-select" aria-label="Plan seçimi"></select>
+        <button id="confirmAddAccBtn" type="button" class="b-btn">KAYDET</button>
+        <button id="cancelAddAccBtn" type="button" class="b-btn">İPTAL</button>
+      </div>
+
+      <div id="accountsGrid" class="acc-matrix"></div>
+
+      <div class="cal-dock">
+        <div class="cal-controls">
+          <div class="cal-left">
+            <span class="num" style="font-size:11px;font-weight:800;text-transform:uppercase">KALİBRASYON GİRİŞİ:</span>
+            <select id="syncAccSelect" class="b-select" title="Güncellenecek hesabı seç"></select>
+            <input id="syncPct5h" class="b-input" type="number" min="0" max="100" step="0.5" placeholder="5S KALAN %" style="width:112px" />
+            <input id="syncPct7d" class="b-input" type="number" min="0" max="100" step="0.5" placeholder="7G KALAN %" style="width:112px" />
+            <button id="syncQuotaBtn" type="button" class="b-btn yellow">GÜNCELLE</button>
+          </div>
+          <div class="cal-right">
+            <button id="reset5hBtn" type="button" class="b-btn">5S SIFIRLANDI (%100)</button>
+            <button id="reset7dBtn" type="button" class="b-btn">7G SIFIRLANDI (%100)</button>
+          </div>
+        </div>
+
+        <div class="learn-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="stamp-chip invert">AI PRO (1×) BAZ · OTOMATİK ÖLÇEK (1× / 5× / 20×)</span>
+            <span id="modelStatusText" style="font-weight:700">MODEL VERİSİ BEKLENİYOR…</span>
+          </div>
+          <button id="historyToggleBtn" type="button" class="b-btn sm flat">GÖZLEM KAYITLARI (0)</button>
+        </div>
+
+        <div id="obsList" class="obs-grid"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 03: SESSION & SUBAGENT DIRECTORY -->
+    <div class="sec-bar">
+      <div class="sec-bar-title">
+        <span class="sec-idx">BÖLÜM 03</span>
+        <span>OTURUM, SWARM VE ALT AJAN DİZİNİ</span>
+      </div>
+      <span id="dirCountStamp" class="num" style="font-size:11px;color:var(--paper)">0 KAYIT</span>
+    </div>
+
+    <div class="cmd-strip">
+      <div class="cmd-tabs">
+        <button type="button" class="cmd-tab" data-range="24h">24 SAAT</button>
+        <button type="button" class="cmd-tab active" data-range="7d">7 GÜN</button>
+        <button type="button" class="cmd-tab" data-range="all">TÜMÜ</button>
+        <span class="cmd-sep" aria-hidden="true"></span>
+        <button type="button" class="cmd-tab active" data-filter="all">HEPSİ [<span id="cntAll">0</span>]</button>
+        <button type="button" class="cmd-tab" data-filter="running">ÇALIŞANLAR [<span id="cntRunning">0</span>]</button>
+        <button type="button" class="cmd-tab" data-filter="highctx">YÜKSEK BAĞLAM &gt;100K [<span id="cntHighCtx">0</span>]</button>
+      </div>
+      <div class="cmd-inputs">
+        <input id="searchInput" class="b-input" type="search" placeholder="BAŞLIK / ID / MODEL / ARAÇ ARA…" style="width:230px" />
+        <select id="ctxLimitSelect" class="b-select" title="Referans bağlam tavanı">
+          <option value="auto" selected>REF. BAĞLAM: OTO</option>
+          <option value="200000">REF. BAĞLAM: 200K</option>
+          <option value="512000">REF. BAĞLAM: 512K</option>
+          <option value="1000000">REF. BAĞLAM: 1M</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="bp-table">
+        <thead>
+          <tr>
+            <th class="c-stat">DURUM</th>
+            <th class="c-chat">SOHBET // SON AKTİVİTE</th>
+            <th class="c-kids">ALT AJANLAR</th>
+            <th class="c-mod">MODEL &amp; SON ARAÇ</th>
+            <th class="c-ctx">ANLIK BAĞLAM</th>
+            <th class="c-tok">KÜMÜLATİF TOKEN</th>
+            <th class="c-hit">CACHE</th>
+            <th class="c-spk">EĞİLİM</th>
+          </tr>
+        </thead>
+        <tbody id="convBody">
+          <tr><td colspan="8" class="empty-cell">VERİLER OKUNUYOR…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- BLUEPRINT INSPECTION SHEET (DRAWER) -->
+  <div id="drawerBackdrop" class="drawer-overlay">
+    <aside class="bp-drawer" onclick="event.stopPropagation()">
+      <div class="bp-drawer-head">
+        <div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--paper-2);letter-spacing:0.08em">TEKNİK İNCELEME FÖYÜ // OTURUM DÖKÜMÜ</div>
+          <h2 id="drawerTitle">SOHBET DETAYI</h2>
+          <div id="drawerMeta" class="bp-drawer-id"></div>
+        </div>
+        <button id="drawerClose" type="button" class="b-btn yellow sm">KAPAT [ESC]</button>
+      </div>
+      <div class="bp-drawer-body">
+        <div id="drawerKpis" class="bp-kpi-matrix"></div>
+        <div id="drawerCtxBreakdown" class="bp-spec-box" style="display:none"></div>
+        <div class="bp-spec-box">
+          <div class="bp-spec-head">
+            <span>TUR BAZLI BAĞLAM BÜYÜME ŞEMASI</span>
+            <span id="chartRange"></span>
+          </div>
+          <div id="drawerChart" class="bp-spec-content"></div>
+        </div>
+        <div class="bp-spec-box">
+          <div class="bp-spec-head"><span>MODEL TURLARI TOKEN CETVELİ</span></div>
+          <div style="overflow-x:auto">
+            <table class="bp-turn-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>SAAT</th>
+                  <th>INPUT</th>
+                  <th>CACHE</th>
+                  <th>OUTPUT</th>
+                  <th>BAĞLAM</th>
+                  <th>ARAÇLAR</th>
+                </tr>
+              </thead>
+              <tbody id="drawerHistory"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    if (window.location.protocol === "file:") {
+      document.getElementById("backToDrafts").setAttribute("href", "./index.html");
+    }
+
+    const DEFAULT_PLANS = [
+      { id: "pro", label: "Google AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0, description: "Standart Pro plan (1× referans baz)" },
+      { id: "ultra-5x", label: "Google AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0, description: "Ultra 5× planı (20 TB — Pro'nun 5 katı)" },
+      { id: "ultra-20x", label: "Google AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0, description: "Ultra 20× planı (30 TB — Pro'nun 20 katı)" },
+      { id: "custom", label: "Özel Limit", shortLabel: "Özel", multiplier: null, description: "Manuel 5 saatlik ve 7 günlük token limiti" }
+    ];
+
+    function buildDemoSnapshot() {
+      const now = Math.floor(Date.now() / 1000);
+      return {
+        isDemo: true,
+        mode: "hybrid",
+        range: "7d",
+        serverTime: Date.now(),
+        plans: DEFAULT_PLANS,
+        summary: {
+          runningCount: 2,
+          idleCount: 3,
+          totalTracked: 5,
+          totalChildren: 5,
+          activeTotals: { contextTokens: 418200, totalTokens: 19420000 },
+          allTotals: {
+            totalTokens: 54820000,
+            inputTokens: 6840000,
+            cacheReadTokens: 46790000,
+            outputTokens: 1190000,
+            cacheHitPct: 87
+          }
+        },
+        windowUsage: {
+          activeAccountId: "acc-2",
+          plans: DEFAULT_PLANS,
+          accounts: [
+            {
+              id: "acc-1",
+              name: "Kişisel Pro",
+              plan: "pro",
+              planLabel: "Google AI Pro (1×)",
+              planShortLabel: "Pro 1×",
+              planMultiplier: 1,
+              isActive: false,
+              limit5h: 12000000,
+              limit7d: 84000000,
+              last5h: { remainPct: 68.4, effectiveUsed: 3792000, limit: 12000000, nextRollOffEpoch: now + 7400 },
+              last7d: { remainPct: 54.0, effectiveUsed: 38640000, limit: 84000000, turns: 142 }
+            },
+            {
+              id: "acc-2",
+              name: "Stüdyo Ana Hesap",
+              plan: "ultra-5x",
+              planLabel: "Google AI Ultra (5×)",
+              planShortLabel: "Ultra 5×",
+              planMultiplier: 5,
+              isActive: true,
+              limit5h: 60000000,
+              limit7d: 420000000,
+              last5h: { remainPct: 81.5, effectiveUsed: 11100000, limit: 60000000, nextRollOffEpoch: now + 11200 },
+              last7d: { remainPct: 76.2, effectiveUsed: 99960000, limit: 420000000, turns: 318 }
+            },
+            {
+              id: "acc-3",
+              name: "Ar-Ge Kümesi",
+              plan: "ultra-20x",
+              planLabel: "Google AI Ultra (20×)",
+              planShortLabel: "Ultra 20×",
+              planMultiplier: 20,
+              isActive: false,
+              limit5h: 240000000,
+              limit7d: 1680000000,
+              last5h: { remainPct: 93.8, effectiveUsed: 14880000, limit: 240000000, nextRollOffEpoch: now + 14900 },
+              last7d: { remainPct: 89.1, effectiveUsed: 183120000, limit: 1680000000, turns: 410 }
+            },
+            {
+              id: "acc-4",
+              name: "Acil Yedek",
+              plan: "custom",
+              planLabel: "Özel Limit",
+              planShortLabel: "Özel",
+              planMultiplier: null,
+              isActive: false,
+              limit5h: 25000000,
+              limit7d: 150000000,
+              last5h: { remainPct: 12.5, effectiveUsed: 21875000, limit: 25000000, nextRollOffEpoch: now + 1900 },
+              last7d: { remainPct: 31.0, effectiveUsed: 103500000, limit: 150000000, turns: 114 }
+            }
+          ],
+          learning: {
+            statusText: "★ EN İYİ UYUM: CACHE DIŞI TOKEN (IN+OUT) · PRO 1× BAZ 5S ≈ 12.0M · 7G ≈ 84.0M · UYUM %94",
+            recent: [
+              { id: "obs-1", accountName: "Stüdyo Ana Hesap", window: "5h", remainPct: 82, at: now - 1800 },
+              { id: "obs-2", accountName: "Kişisel Pro", window: "7d", remainPct: 54, at: now - 9200 }
+            ]
+          }
+        },
+        conversations: [
+          {
+            id: "2d69c6a4-21f1-400d-bc55-460bde8c951e",
+            title: "Antigravity Canlı Monitör Tasarım Keşfi",
+            runState: "RUN_STATE_IDLE",
+            updateEpoch: now - 18,
+            effectiveUpdateEpoch: now - 4,
+            hasChildren: true,
+            swarmCount: 3,
+            subagentCount: 0,
+            activeChildrenCount: 2,
+            metrics: {
+              model: "gemini-2.5-pro",
+              models: ["gemini-2.5-pro"],
+              lastTools: ["swarm", "read_board"],
+              currentContextTokens: 86400,
+              contextWindowLimit: 1000000,
+              estInstructionsTokens: 21000,
+              totalTokens: 4820000,
+              totalInputTokens: 620000,
+              totalCacheReadTokens: 4080000,
+              totalOutputTokens: 120000,
+              plannerTurns: 19,
+              stepCount: 54,
+              cacheHitPct: 87,
+              lastStepType: "PLANNER_RESPONSE",
+              lastPlannerHadTools: false,
+              sparkline: [28000, 39000, 51000, 64000, 75000, 86400]
+            },
+            cumulativeMetrics: {
+              model: "gemini-2.5-pro",
+              models: ["gemini-2.5-pro", "gemini-2.5-flash"],
+              lastTools: ["write_file", "read_file"],
+              currentContextTokens: 294800,
+              contextWindowLimit: 4000000,
+              totalTokens: 14680000,
+              totalInputTokens: 1890000,
+              totalCacheReadTokens: 12360000,
+              totalOutputTokens: 430000,
+              plannerTurns: 61,
+              stepCount: 168,
+              cacheHitPct: 87,
+              lastStepType: "PLANNER_RESPONSE",
+              lastPlannerHadTools: true,
+              sparkline: [62000, 114000, 168000, 219000, 261000, 294800]
+            },
+            children: [
+              {
+                id: "91a4f2c1-7b12-4d91-9e10-31c9a0011b01",
+                isChild: true,
+                childKind: "swarm",
+                childLabel: "@designer-c",
+                title: "İskandinav & Brutalist Arayüz Taslağı",
+                runState: "RUN_STATE_RUNNING",
+                updateEpoch: now - 4,
+                metrics: {
+                  model: "gemini-2.5-pro",
+                  lastTools: ["write_file"],
+                  currentContextTokens: 78200,
+                  contextWindowLimit: 1000000,
+                  estInstructionsTokens: 19500,
+                  totalTokens: 3640000,
+                  totalInputTokens: 480000,
+                  totalCacheReadTokens: 3010000,
+                  totalOutputTokens: 150000,
+                  plannerTurns: 14,
+                  stepCount: 39,
+                  cacheHitPct: 86,
+                  lastStepType: "PLANNER_RESPONSE",
+                  lastPlannerHadTools: true,
+                  sparkline: [21000, 34000, 48000, 63000, 78200]
+                }
+              },
+              {
+                id: "88b1e4d0-3a44-4f11-8c20-44b2b1900a12",
+                isChild: true,
+                childKind: "swarm",
+                childLabel: "@hub-server",
+                title: "Statik Taslak Rotaları ve Galeri Kabuğu",
+                runState: "RUN_STATE_RUNNING",
+                updateEpoch: now - 9,
+                metrics: {
+                  model: "gemini-2.5-pro",
+                  lastTools: ["edit_file"],
+                  currentContextTokens: 69400,
+                  contextWindowLimit: 1000000,
+                  estInstructionsTokens: 19500,
+                  totalTokens: 3290000,
+                  totalInputTokens: 420000,
+                  totalCacheReadTokens: 2780000,
+                  totalOutputTokens: 90000,
+                  plannerTurns: 15,
+                  stepCount: 41,
+                  cacheHitPct: 87,
+                  lastStepType: "USER_INPUT",
+                  lastPlannerHadTools: false,
+                  sparkline: [20000, 31000, 45000, 58000, 69400]
+                }
+              },
+              {
+                id: "77c9a0e4-1d98-4b72-91e4-12f8d3310c77",
+                isChild: true,
+                childKind: "swarm",
+                childLabel: "@verifier",
+                title: "Kalite ve Sözdizimi Doğrulayıcı",
+                runState: "RUN_STATE_IDLE",
+                updateEpoch: now - 95,
+                metrics: {
+                  model: "gemini-2.5-flash",
+                  lastTools: ["swarm_wait"],
+                  currentContextTokens: 60800,
+                  contextWindowLimit: 1000000,
+                  estInstructionsTokens: 18000,
+                  totalTokens: 2930000,
+                  totalInputTokens: 370000,
+                  totalCacheReadTokens: 2490000,
+                  totalOutputTokens: 70000,
+                  plannerTurns: 13,
+                  stepCount: 34,
+                  cacheHitPct: 87,
+                  sparkline: [19000, 29000, 42000, 53000, 60800]
+                }
+              }
+            ]
+          },
+          {
+            id: "f41209ab-63ce-419c-9b28-7c90e51204aa",
+            title: "Artımlı JSONL Okuyucu ve Byte-Offset Optimizasyonu",
+            runState: "RUN_STATE_RUNNING",
+            updateEpoch: now - 11,
+            hasChildren: false,
+            swarmCount: 0,
+            subagentCount: 0,
+            activeChildrenCount: 0,
+            metrics: {
+              model: "gemini-2.5-pro",
+              models: ["gemini-2.5-pro"],
+              lastTools: ["run_command", "read_file"],
+              currentContextTokens: 123400,
+              contextWindowLimit: 1000000,
+              estInstructionsTokens: 20400,
+              totalTokens: 9840000,
+              totalInputTokens: 1120000,
+              totalCacheReadTokens: 8490000,
+              totalOutputTokens: 230000,
+              plannerTurns: 28,
+              stepCount: 82,
+              cacheHitPct: 88,
+              lastStepType: "PLANNER_RESPONSE",
+              lastPlannerHadTools: true,
+              sparkline: [32000, 54000, 79000, 96000, 112000, 123400]
+            }
+          },
+          {
+            id: "c180ab22-4f10-4c92-83aa-91820bc71209",
+            title: "Plan-Normalize OLS Kota Regresyon Motoru Testi",
+            runState: "RUN_STATE_IDLE",
+            updateEpoch: now - 2700,
+            hasChildren: true,
+            swarmCount: 0,
+            subagentCount: 2,
+            activeChildrenCount: 0,
+            metrics: {
+              model: "gemini-2.5-pro",
+              lastTools: ["read_file"],
+              currentContextTokens: 94200,
+              contextWindowLimit: 1000000,
+              estInstructionsTokens: 19800,
+              totalTokens: 7400000,
+              totalInputTokens: 910000,
+              totalCacheReadTokens: 6310000,
+              totalOutputTokens: 180000,
+              plannerTurns: 22,
+              stepCount: 63,
+              cacheHitPct: 87,
+              sparkline: [25000, 44000, 62000, 79000, 94200]
+            },
+            cumulativeMetrics: {
+              model: "gemini-2.5-pro",
+              models: ["gemini-2.5-pro", "gemini-2.5-flash"],
+              lastTools: ["run_command"],
+              currentContextTokens: 182600,
+              contextWindowLimit: 3000000,
+              totalTokens: 13250000,
+              totalInputTokens: 1640000,
+              totalCacheReadTokens: 11290000,
+              totalOutputTokens: 320000,
+              plannerTurns: 41,
+              stepCount: 118,
+              cacheHitPct: 87,
+              sparkline: [42000, 78000, 118000, 154000, 182600]
+            },
+            children: [
+              {
+                id: "d019283a-1122-4334-9911-001122334455",
+                isChild: true,
+                childKind: "subagent",
+                childLabel: "regresyon-analiz",
+                title: "OLS Ağırlık Doğrulaması",
+                runState: "RUN_STATE_IDLE",
+                updateEpoch: now - 2900,
+                metrics: {
+                  model: "gemini-2.5-flash",
+                  lastTools: ["run_command"],
+                  currentContextTokens: 46100,
+                  contextWindowLimit: 1000000,
+                  totalTokens: 3120000,
+                  totalInputTokens: 390000,
+                  totalCacheReadTokens: 2650000,
+                  totalOutputTokens: 80000,
+                  plannerTurns: 10,
+                  stepCount: 29,
+                  cacheHitPct: 87,
+                  sparkline: [18000, 27000, 38000, 46100]
+                }
+              },
+              {
+                id: "e519283a-5566-4778-8822-667788990011",
+                isChild: true,
+                childKind: "subagent",
+                childLabel: "veri-migrasyon",
+                title: "Eski accounts.json Şema Kontrolü",
+                runState: "RUN_STATE_IDLE",
+                updateEpoch: now - 3100,
+                isKilled: true,
+                metrics: {
+                  model: "gemini-2.5-flash",
+                  lastTools: ["read_file"],
+                  currentContextTokens: 42300,
+                  contextWindowLimit: 1000000,
+                  totalTokens: 2730000,
+                  totalInputTokens: 340000,
+                  totalCacheReadTokens: 2330000,
+                  totalOutputTokens: 60000,
+                  plannerTurns: 9,
+                  stepCount: 26,
+                  cacheHitPct: 87,
+                  sparkline: [16000, 26000, 35000, 42300]
+                }
+              }
+            ]
+          },
+          {
+            id: "a82301fe-91d2-4e7a-8a11-552190cba432",
+            title: "Windows Başlatıcı start.bat Port 8765 Kontrolü",
+            runState: "RUN_STATE_IDLE",
+            updateEpoch: now - 18400,
+            hasChildren: false,
+            swarmCount: 0,
+            subagentCount: 0,
+            activeChildrenCount: 0,
+            metrics: {
+              model: "gemini-2.5-flash",
+              lastTools: ["edit_file"],
+              currentContextTokens: 38900,
+              contextWindowLimit: 1000000,
+              estInstructionsTokens: 17500,
+              totalTokens: 1950000,
+              totalInputTokens: 280000,
+              totalCacheReadTokens: 1620000,
+              totalOutputTokens: 50000,
+              plannerTurns: 8,
+              stepCount: 21,
+              cacheHitPct: 85,
+              sparkline: [19000, 24500, 31200, 38900]
+            }
+          }
+        ]
+      };
+    }
+
+    const state = {
+      snapshot: null,
+      range: "7d",
+      loadingRange: false,
+      filter: "all",
+      search: "",
+      ctxLimit: "auto",
+      paused: false,
+      eventSource: null,
+      selectedId: null,
+      lastActiveAccId: null,
+      historyOpen: false,
+      matrixCollapsed: false,
+      editingLimitAccId: null,
+      confirmDeleteAccId: null,
+      addAccountOpen: false,
+      addingAccount: false,
+      expandedIds: new Set(["2d69c6a4-21f1-400d-bc55-460bde8c951e"]),
+      lastTableHtml: "",
+      offlineDemo: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtNum(n) {
+      if (n == null || isNaN(n)) return "0";
+      const v = Number(n);
+      if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + "M";
+      if (v >= 1_000) return (v / 1_000).toFixed(1) + "K";
+      return String(Math.round(v));
+    }
+
+    function fmtExact(n) {
+      return Number(n || 0).toLocaleString("tr-TR");
+    }
+
+    function fmtRelative(epochSec) {
+      if (!epochSec) return "BİLİNMİYOR";
+      const diff = Math.max(0, Math.floor(Date.now() / 1000 - epochSec));
+      if (diff < 5) return "AZ ÖNCE";
+      if (diff < 60) return `${diff} SN ÖNCE`;
+      if (diff < 3600) return `${Math.floor(diff / 60)} DK ÖNCE`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} SA ÖNCE`;
+      return `${Math.floor(diff / 86400)} GÜN ÖNCE`;
+    }
+
+    function fmtCountdown(targetEpoch) {
+      if (!targetEpoch) return "HAZIR";
+      const diff = Math.max(0, Math.floor(targetEpoch - Date.now() / 1000));
+      if (diff <= 0) return "SIFIRLANIYOR";
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      return h > 0 ? `${h}S ${m}DK SONRA` : `${m} DK SONRA`;
+    }
+
+    function fmtMult(m) {
+      if (m == null || isNaN(m)) return "ÖZEL";
+      const n = Number(m);
+      return Number.isInteger(n) ? `${n}×` : `${Number(n.toFixed(2))}×`;
+    }
+
+    function parseTokenLimit(raw) {
+      const cleaned = String(raw || "").trim().replace(/[\s_]/g, "");
+      if (!cleaned) return null;
+      const m = cleaned.match(/^(\d+(?:[.,]\d+)*)([kmb])?$/i);
+      if (!m) return null;
+      let numStr = m[1];
+      const suffix = (m[2] || "").toLowerCase();
+      if (!suffix && /^\d{1,3}(\.\d{3})+$/.test(numStr)) {
+        numStr = numStr.replace(/\./g, "");
+      } else {
+        numStr = numStr.replace(",", ".");
+      }
+      const base = parseFloat(numStr);
+      if (isNaN(base) || base <= 0) return null;
+      const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+      return Math.round(base * mult);
+    }
+
+    function fmtLimitInput(n) {
+      const v = Number(n || 0);
+      if (!v) return "";
+      if (v >= 1_000_000 && v % 100_000 === 0) return `${Number((v / 1_000_000).toFixed(2))}M`;
+      if (v >= 1_000 && v % 1_000 === 0) return `${Math.round(v / 1_000)}K`;
+      return String(Math.round(v));
+    }
+
+    function getPlans(snap) {
+      if (Array.isArray(snap?.plans) && snap.plans.length) return snap.plans;
+      if (Array.isArray(snap?.windowUsage?.plans) && snap.windowUsage.plans.length) return snap.windowUsage.plans;
+      return DEFAULT_PLANS;
+    }
+
+    function applyDemoMutation(url, body) {
+      const snap = state.snapshot;
+      if (!snap?.windowUsage) return false;
+      const wu = snap.windowUsage;
+      const plans = getPlans(snap);
+      const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
+
+      if (url === "/api/accounts/switch") {
+        wu.activeAccountId = body.accountId;
+        wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
+      } else if (url === "/api/accounts/add") {
+        if (wu.accounts.length >= 16) return false;
+        const p = planMap[body.plan] || planMap.pro;
+        const mult = p.multiplier || 1;
+        const idx = wu.accounts.length + 1;
+        wu.accounts.push({
+          id: "acc-demo-" + Date.now(),
+          name: body.name || `Hesap ${idx}`,
+          plan: p.id,
+          planLabel: p.label,
+          planShortLabel: p.shortLabel,
+          planMultiplier: p.multiplier,
+          isActive: false,
+          limit5h: 12000000 * mult,
+          limit7d: 84000000 * mult,
+          last5h: { remainPct: 100, effectiveUsed: 0, limit: 12000000 * mult },
+          last7d: { remainPct: 100, effectiveUsed: 0, limit: 84000000 * mult, turns: 0 }
+        });
+      } else if (url === "/api/accounts/delete") {
+        if (wu.accounts.length <= 1) return false;
+        wu.accounts = wu.accounts.filter((a) => a.id !== body.accountId);
+        if (!wu.accounts.some((a) => a.isActive)) {
+          wu.accounts[0].isActive = true;
+          wu.activeAccountId = wu.accounts[0].id;
+        }
+      } else if (url === "/api/accounts/update") {
+        const acc = wu.accounts.find((a) => a.id === body.accountId);
+        if (!acc) return false;
+        if (body.name) acc.name = body.name;
+        if (body.plan && planMap[body.plan]) {
+          const p = planMap[body.plan];
+          acc.plan = p.id;
+          acc.planLabel = p.label;
+          acc.planShortLabel = p.shortLabel;
+          acc.planMultiplier = p.multiplier;
+          if (p.multiplier) {
+            acc.limit5h = Math.round(12000000 * p.multiplier);
+            acc.limit7d = Math.round(84000000 * p.multiplier);
+            acc.last5h.limit = acc.limit5h;
+            acc.last7d.limit = acc.limit7d;
+          }
+        }
+        if (body.limit5h) { acc.limit5h = body.limit5h; acc.last5h.limit = body.limit5h; }
+        if (body.limit7d) { acc.limit7d = body.limit7d; acc.last7d.limit = body.limit7d; }
+      } else if (url === "/api/quota/sync") {
+        const acc = wu.accounts.find((a) => a.id === body.accountId);
+        if (!acc) return false;
+        if (body.remainPct5h != null) {
+          acc.last5h.remainPct = body.remainPct5h;
+          wu.learning.recent.unshift({ id: "obs-" + Date.now(), accountName: acc.name, window: "5h", remainPct: body.remainPct5h, at: Math.floor(Date.now() / 1000) });
+        }
+        if (body.remainPct7d != null) {
+          acc.last7d.remainPct = body.remainPct7d;
+          wu.learning.recent.unshift({ id: "obs-" + Date.now() + "w", accountName: acc.name, window: "7d", remainPct: body.remainPct7d, at: Math.floor(Date.now() / 1000) });
+        }
+      } else if (url === "/api/quota/reset") {
+        const acc = wu.accounts.find((a) => a.id === body.accountId);
+        if (!acc) return false;
+        if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
+        if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+      } else if (url === "/api/observations/delete") {
+        wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
+      }
+      render();
+      return true;
+    }
+
+    async function postJson(url, body) {
+      if (state.offlineDemo) {
+        return applyDemoMutation(url, body);
+      }
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        if (res.ok) await fetchOnce();
+        return res.ok;
+      } catch (_) {
+        return applyDemoMutation(url, body);
+      }
+    }
+
+    function renderSparkline(values) {
+      if (!values || values.length < 2) {
+        return `<span class="num" style="color:var(--ink-3);font-size:11px">—</span>`;
+      }
+      const w = 68, h = 22, pad = 2;
+      const max = Math.max(...values, 1);
+      const min = Math.min(...values, 0);
+      const span = Math.max(max - min, 1);
+      const pts = values.map((v, i) => {
+        const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - min) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const last = pts[pts.length - 1].split(",");
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:inline-block;vertical-align:middle">
+        <polyline fill="none" stroke="#0A0A0A" stroke-width="1.8" stroke-linejoin="miter" points="${pts.join(" ")}" />
+        <rect x="${(Number(last[0]) - 2).toFixed(1)}" y="${(Number(last[1]) - 2).toFixed(1)}" width="4" height="4" fill="#E63926" />
+      </svg>`;
+    }
+
+    function renderLargeChart(history) {
+      if (!history || history.length === 0) {
+        return `<div class="num" style="padding:18px 0;text-align:center;font-weight:700">KAYITLI MODEL TURU YOK</div>`;
+      }
+      const w = 540, h = 132, pad = 12;
+      const vals = history.map((x) => x.context || 0);
+      const max = Math.max(...vals, 1);
+      $("chartRange").textContent = `TEPE: ${fmtNum(max)} // ${history.length} TUR`;
+      const pts = vals.map((v, i) => {
+        const x = vals.length === 1 ? w / 2 : pad + (i / (vals.length - 1)) * (w - pad * 2);
+        const y = h - pad - (v / max) * (h - pad * 2);
+        return [x, y];
+      });
+      const poly = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const area = `${pts[0][0].toFixed(1)},${h - pad} ${poly} ${pts[pts.length - 1][0].toFixed(1)},${h - pad}`;
+      const squares = pts.map(([x, y]) => `<rect x="${(x - 2.5).toFixed(1)}" y="${(y - 2.5).toFixed(1)}" width="5" height="5" fill="#0A0A0A" />`).join("");
+      return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="#E6E1D6" stroke-width="1" />
+        <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="#E6E1D6" stroke-width="1" />
+        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#0A0A0A" stroke-width="1.5" />
+        <polygon points="${area}" fill="#FFE600" />
+        <polyline fill="none" stroke="#0A0A0A" stroke-width="2.2" points="${poly}" />
+        ${squares}
+      </svg>`;
+    }
+
+    function renderQuota(snap, forceGridRender = false) {
+      const wu = snap.windowUsage;
+      if (!wu || !wu.accounts) return;
+
+      const accCount = wu.accounts.length;
+      $("accCountText").textContent = `${accCount} HESAP`;
+      const addBtn = $("toggleAddAccBtn");
+      if (addBtn) {
+        addBtn.disabled = accCount >= 16;
+        addBtn.title = accCount >= 16 ? "En fazla 16 hesap eklenebilir" : "Yeni hesap profili ekle";
+      }
+      if (accCount >= 16 && state.addAccountOpen) setAddAccountOpen(false);
+      if (state.confirmDeleteAccId && !wu.accounts.some((a) => a.id === state.confirmDeleteAccId)) {
+        state.confirmDeleteAccId = null;
+      }
+
+      const newPlanSel = $("newAccPlan");
+      if (newPlanSel && !newPlanSel.options.length) {
+        const plans = getPlans(snap);
+        newPlanSel.innerHTML = plans.map((p) => `<option value="${esc(p.id)}">${esc(p.label || p.shortLabel || p.id)}</option>`).join("");
+      }
+
+      const grid = $("accountsGrid");
+      const activeEl = document.activeElement;
+      const interacting = !forceGridRender && (
+        Boolean(state.confirmDeleteAccId) ||
+        (activeEl && grid.contains(activeEl) && (activeEl.tagName === "SELECT" || activeEl.tagName === "INPUT"))
+      );
+
+      if (!interacting) {
+        const plans = getPlans(snap);
+        const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
+        const canDelete = wu.accounts.length > 1;
+
+        grid.innerHTML = wu.accounts.map((acc, idx) => {
+          const w5 = acc.last5h || {};
+          const w7 = acc.last7d || {};
+          const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
+          const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
+          const bar5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "";
+          const bar7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "";
+
+          const planId = planById[acc.plan] ? acc.plan : "pro";
+          const planMeta = planById[planId] || DEFAULT_PLANS[0];
+          const mult = acc.planMultiplier != null ? acc.planMultiplier : planMeta.multiplier;
+          const isCustom = planId === "custom";
+          const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
+          const isConfirmingDel = canDelete && state.confirmDeleteAccId === acc.id;
+
+          const planOptions = plans.map((p) => (
+            `<option value="${esc(p.id)}" ${p.id === planId ? "selected" : ""}>${esc((p.shortLabel || p.label || p.id).toUpperCase())}</option>`
+          )).join("");
+
+          const planRight = isCustom
+            ? `<button type="button" class="b-btn sm flat" data-act="edit-limits" data-acc="${esc(acc.id)}">${isEditingLimits ? "KAPAT" : "LİMİT"}</button>`
+            : `<span class="num" style="font-size:10.5px;font-weight:800">${fmtMult(mult)} PRO BAZ</span>`;
+
+          const editorHtml = isEditingLimits
+            ? `<div class="inline-box" data-limit-editor="${esc(acc.id)}">
+                <label>5S <input class="b-input" data-limit-5h type="text" value="${esc(fmtLimitInput(w5.limit || acc.limit5h))}" style="width:70px;padding:2px 5px" /></label>
+                <label>7G <input class="b-input" data-limit-7d type="text" value="${esc(fmtLimitInput(w7.limit || acc.limit7d))}" style="width:70px;padding:2px 5px" /></label>
+                <button type="button" class="b-btn sm" data-act="save-limits" data-acc="${esc(acc.id)}">KAYDET</button>
+              </div>`
+            : "";
+
+          const delHtml = isConfirmingDel
+            ? `<div class="inline-box danger">
+                <span>${acc.isActive ? "AKTİF HESAP SİLİNSİN Mİ?" : "BU HESAP SİLİNSİN Mİ?"}</span>
+                <span style="display:inline-flex;gap:4px">
+                  <button type="button" class="b-btn sm yellow" data-act="confirm-delete" data-acc="${esc(acc.id)}">KALDIR</button>
+                  <button type="button" class="b-btn sm" data-act="cancel-delete" data-acc="${esc(acc.id)}">İPTAL</button>
+                </span>
+              </div>`
+            : "";
+
+          const codeNum = String(idx + 1).padStart(2, "0");
+
+          return `<div class="acc-cell ${acc.isActive ? "is-active" : ""}">
+            <div class="acc-banner">
+              <span>HESAP-${codeNum} // ${acc.isActive ? "AKTİF KAYIT BİRİMİ" : "BEKLEMEDE"}</span>
+              <span>${acc.isActive ? "[ AKTİF ]" : "[ PASİF ]"}</span>
+            </div>
+            <div class="acc-inner">
+              <div class="acc-title-line">
+                <div class="acc-name-box" data-name-wrap="${esc(acc.id)}">
+                  <span class="acc-name-label" data-act="rename" data-acc="${esc(acc.id)}" title="Adı değiştirmek için tıklayın">${esc(acc.name)}</span>
+                  <button type="button" class="b-btn sm flat" data-act="rename" data-acc="${esc(acc.id)}" title="İsmi düzenle">AD</button>
+                </div>
+                <div style="display:flex;gap:5px;align-items:center">
+                  ${acc.isActive
+                    ? `<span class="stamp-chip invert">SEÇİLİ</span>`
+                    : `<button type="button" class="b-btn sm" data-act="switch" data-acc="${esc(acc.id)}">AKTİF YAP</button>`}
+                  ${canDelete
+                    ? `<button type="button" class="b-btn sm flat" data-act="ask-delete" data-acc="${esc(acc.id)}" title="Hesabı sil">SİL</button>`
+                    : ""}
+                </div>
+              </div>
+              ${delHtml}
+              <div class="acc-plan-strip">
+                <select class="b-select" style="padding:2px 6px;font-size:11px" data-plan-select="${esc(acc.id)}" aria-label="Abonelik planı">${planOptions}</select>
+                ${planRight}
+              </div>
+              ${editorHtml}
+              <div class="spec-meter">
+                <div class="sm-head">
+                  <span>5 SAATLİK KOTA</span>
+                  <span style="${p5 <= 15 ? "background:var(--red);color:var(--sheet);padding:0 4px" : ""}">%${p5.toFixed(1)} KALAN</span>
+                </div>
+                <div class="stripe-track"><div class="stripe-fill ${bar5}" style="width:${p5.toFixed(1)}%"></div></div>
+                <div class="sm-foot">
+                  <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                  <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "HAZIR"}</span>
+                </div>
+              </div>
+              <div class="spec-meter">
+                <div class="sm-head">
+                  <span>HAFTALIK (7G) KOTA</span>
+                  <span style="${p7 <= 15 ? "background:var(--red);color:var(--sheet);padding:0 4px" : ""}">%${p7.toFixed(1)} KALAN</span>
+                </div>
+                <div class="stripe-track"><div class="stripe-fill ${bar7}" style="width:${p7.toFixed(1)}%"></div></div>
+                <div class="sm-foot">
+                  <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                  <span>${fmtExact(w7.turns || 0)} TUR</span>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        }).join("");
+
+        grid.querySelectorAll("select[data-plan-select]").forEach((selEl) => {
+          selEl.addEventListener("change", async () => {
+            const accId = selEl.dataset.planSelect;
+            const newPlan = selEl.value;
+            selEl.blur();
+            if (newPlan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
+            await postJson("/api/accounts/update", { accountId: accId, plan: newPlan });
+          });
+        });
+
+        grid.querySelectorAll("[data-limit-editor]").forEach((editor) => {
+          const accId = editor.dataset.limitEditor;
+          const commitLimits = async () => {
+            const l5 = parseTokenLimit(editor.querySelector("[data-limit-5h]")?.value);
+            const l7 = parseTokenLimit(editor.querySelector("[data-limit-7d]")?.value);
+            if (!l5 && !l7) return;
+            const body = { accountId: accId, plan: "custom" };
+            if (l5) body.limit5h = l5;
+            if (l7) body.limit7d = l7;
+            state.editingLimitAccId = null;
+            await postJson("/api/accounts/update", body);
+          };
+          editor.querySelectorAll("input").forEach((inp) => {
+            inp.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter") commitLimits();
+              if (ev.key === "Escape") { state.editingLimitAccId = null; renderQuota(state.snapshot, true); }
+            });
+          });
+          editor.querySelector('[data-act="save-limits"]')?.addEventListener("click", commitLimits);
+        });
+
+        grid.querySelectorAll("[data-act]").forEach((el) => {
+          const act = el.dataset.act;
+          if (act === "save-limits") return;
+          el.addEventListener("click", async () => {
+            const accId = el.dataset.acc;
+            if (act === "switch") {
+              await postJson("/api/accounts/switch", { accountId: accId });
+            } else if (act === "ask-delete") {
+              state.confirmDeleteAccId = state.confirmDeleteAccId === accId ? null : accId;
+              renderQuota(state.snapshot, true);
+            } else if (act === "cancel-delete") {
+              state.confirmDeleteAccId = null;
+              renderQuota(state.snapshot, true);
+            } else if (act === "confirm-delete") {
+              state.confirmDeleteAccId = null;
+              await postJson("/api/accounts/delete", { accountId: accId });
+            } else if (act === "edit-limits") {
+              state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+              renderQuota(state.snapshot, true);
+            } else if (act === "rename") {
+              const acc = (wu.accounts || []).find((a) => a.id === accId);
+              const wrap = grid.querySelector(`[data-name-wrap="${CSS.escape(accId)}"]`);
+              if (!acc || !wrap || wrap.querySelector("input")) return;
+              const prevPause = state.paused;
+              state.paused = true;
+              wrap.innerHTML = `<input class="b-input" type="text" value="${esc(acc.name)}" maxlength="40" style="width:130px;padding:2px 6px" />
+                <button type="button" class="b-btn sm yellow" data-save-name="1">OK</button>`;
+              const inp = wrap.querySelector("input");
+              inp.focus();
+              inp.select();
+              const commit = async () => {
+                const newName = inp.value.trim();
+                state.paused = prevPause;
+                if (newName && newName !== acc.name) {
+                  await postJson("/api/accounts/update", { accountId: accId, name: newName });
+                } else {
+                  render();
+                }
+              };
+              inp.addEventListener("keydown", (ev) => {
+                if (ev.key === "Enter") commit();
+                if (ev.key === "Escape") { state.paused = prevPause; render(); }
+              });
+              wrap.querySelector("[data-save-name]").addEventListener("click", commit);
+            }
+          });
+        });
+      }
+
+      renderQuotaControls(wu);
+    }
+
+    function renderQuotaControls(wu) {
+      const accounts = wu.accounts || [];
+      const sel = $("syncAccSelect");
+      const prevVal = sel.value;
+      const activeChanged = wu.activeAccountId && wu.activeAccountId !== state.lastActiveAccId;
+      state.lastActiveAccId = wu.activeAccountId || state.lastActiveAccId;
+
+      if (document.activeElement !== sel) {
+        sel.innerHTML = accounts.map((a) => (
+          `<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.planShortLabel || "Pro 1×")}${a.isActive ? " [AKTİF]" : ""}</option>`
+        )).join("");
+        if (activeChanged && accounts.some((a) => a.id === wu.activeAccountId)) sel.value = wu.activeAccountId;
+        else if (prevVal && accounts.some((a) => a.id === prevVal)) sel.value = prevVal;
+        else if (wu.activeAccountId) sel.value = wu.activeAccountId;
+      }
+
+      const learn = wu.learning || {};
+      const statusEl = $("modelStatusText");
+      if (learn.statusText) {
+        statusEl.textContent = learn.statusText;
+      } else {
+        const w = learn.weights || { input: 1.0, cache: 0.1, output: 5.0 };
+        const obsN = learn.observationCount || 0;
+        statusEl.textContent = `AĞIRLIK MODELİ (${obsN} GÖZLEM, PRO 1× BAZ): IN ${Number(w.input ?? 1).toFixed(1)}X · CA ${Number(w.cache ?? 0.1).toFixed(2)}X · OUT ${Number(w.output ?? 5).toFixed(1)}X // 5S ≈ ${fmtNum(learn.limit5h || 0)} · 7G ≈ ${fmtNum(learn.limit7d || 0)}`;
+      }
+
+      const recents = learn.recent || [];
+      $("historyToggleBtn").textContent = state.historyOpen
+        ? `GÖZLEM KAYITLARI (${recents.length}) — GİZLE`
+        : `GÖZLEM KAYITLARI (${recents.length})`;
+
+      const obsEl = $("obsList");
+      obsEl.classList.toggle("open", state.historyOpen);
+      if (!recents.length) {
+        obsEl.innerHTML = `<span class="num" style="font-size:11px;color:var(--ink-3)">KAYITLI GÖZLEM YOK.</span>`;
+      } else {
+        obsEl.innerHTML = recents.slice(0, 15).map((o) => {
+          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+          return `<span class="obs-stamp">
+            <span>${esc(o.accountName)}</span>
+            <span class="stamp-chip yellow">${o.window === "5h" ? "5S" : "7G"}</span>
+            <span>%${o.remainPct}</span>
+            <span style="color:var(--ink-3)">@${t}</span>
+            <button type="button" data-del-obs="${esc(o.id)}" title="Kaydı sil">X</button>
+          </span>`;
+        }).join("");
+
+        obsEl.querySelectorAll("button[data-del-obs]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            await postJson("/api/observations/delete", { id: btn.dataset.delObs });
+          });
+        });
+      }
+    }
+
+    function render() {
+      const snap = state.snapshot;
+      if (!snap) return;
+
+      const mb = $("modeBadge");
+      if (snap.isDemo) {
+        mb.className = "solid-badge yellow";
+        mb.textContent = "ÖRNEK VERİ (ÇEVRİMDIŞI)";
+      } else if (snap.mode === "hybrid") {
+        mb.className = "solid-badge invert";
+        mb.textContent = "API + DİSK (CANLI)";
+      } else {
+        mb.className = "solid-badge";
+        mb.textContent = "DİSK MODU (BAĞIMSIZ)";
+      }
+
+      const s = snap.summary || { runningCount: 0, idleCount: 0, totalTracked: 0, activeTotals: {}, allTotals: {} };
+      const rangeLabels = { "24h": "SON 24 SAAT", "7d": "SON 7 GÜN", "all": "TÜM GEÇMİŞ" };
+      const activeRange = snap.range || state.range || "7d";
+      $("kpiAllLabel").textContent = `01.C // KÜMÜLATİF (${rangeLabels[activeRange] || "LİSTE"})`;
+      $("kpiRunning").textContent = s.runningCount;
+      $("kpiBlockRunning").classList.toggle("active-hot", Number(s.runningCount) > 0);
+      $("kpiRunningSub").textContent = `${s.idleCount} BOŞTA · ${s.totalTracked} ANA SOHBET` + (s.totalChildren ? ` (+${s.totalChildren} ALT AJAN)` : "");
+      $("kpiActiveCtx").textContent = fmtNum(s.activeTotals?.contextTokens || 0);
+      $("kpiActiveTok").textContent = `KÜMÜLATİF: ${fmtNum(s.activeTotals?.totalTokens || 0)} TOKEN`;
+      $("kpiAllTotal").textContent = fmtNum(s.allTotals?.totalTokens || 0);
+      $("kpiAllBreakdown").textContent = `IN:${fmtNum(s.allTotals?.inputTokens || 0)} · CA:${fmtNum(s.allTotals?.cacheReadTokens || 0)} · OUT:${fmtNum(s.allTotals?.outputTokens || 0)}`;
+      $("kpiCacheHit").textContent = `${s.allTotals?.cacheHitPct ?? 0}%`;
+      $("kpiLastSync").textContent = `SON SENKRON: ${new Date(snap.serverTime || Date.now()).toLocaleTimeString("tr-TR")}`;
+
+      renderQuota(snap);
+
+      const allConvs = snap.conversations || [];
+      let runningCnt = 0;
+      let highCtxCnt = 0;
+      allConvs.forEach((c) => {
+        const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+        if (c.runState === "RUN_STATE_RUNNING" || c.runState === "RUN_STATE_CANCELLING" || (c.activeChildrenCount || 0) > 0) runningCnt++;
+        if (effM && effM.currentContextTokens >= 100000) highCtxCnt++;
+      });
+      $("cntAll").textContent = String(allConvs.length);
+      $("cntRunning").textContent = String(runningCnt);
+      $("cntHighCtx").textContent = String(highCtxCnt);
+
+      const q = state.search.trim().toLowerCase();
+      const filtered = allConvs.filter((c) => {
+        const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+        if (state.filter === "running" && c.runState !== "RUN_STATE_RUNNING" && c.runState !== "RUN_STATE_CANCELLING" && (c.activeChildrenCount || 0) === 0) {
+          return false;
+        }
+        if (state.filter === "highctx" && (!effM || effM.currentContextTokens < 100000)) {
+          return false;
+        }
+        if (q) {
+          const kidHay = (c.children || []).flatMap((ch) => [
+            ch.title, ch.childLabel, ch.id, ch.metrics?.model || "", ...(ch.metrics?.lastTools || [])
+          ]);
+          const hay = [
+            c.title, c.id, c.summary, c.metrics?.model || "", ...(c.metrics?.lastTools || []), ...kidHay
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      $("dirCountStamp").textContent = `${filtered.length} / ${allConvs.length} ANA OTURUM`;
+
+      const tbody = $("convBody");
+      if (!filtered.length) {
+        const emptyHtml = `<tr><td colspan="8" class="empty-cell">SEÇİLEN FİLTREYE UYGUN OTURUM BULUNAMADI.</td></tr>`;
+        if (state.lastTableHtml !== emptyHtml) {
+          state.lastTableHtml = emptyHtml;
+          tbody.innerHTML = emptyHtml;
+        }
+        return;
+      }
+
+      const resolveCtxLimit = (m, mult = 1, isCum = false) => {
+        const safeMult = Math.max(1, Number(mult) || 1);
+        if (state.ctxLimit === "auto") {
+          if (isCum && m && m.contextWindowLimit) return Number(m.contextWindowLimit);
+          return Number(m?.contextWindowLimit || 512000) * safeMult;
+        }
+        return Number(state.ctxLimit) * safeMult;
+      };
+
+      const renderMetricCells = (m, isCum, breakdownTip, ctxMultiplier = 1) => {
+        const ctx = m ? m.currentContextTokens : 0;
+        const mult = Math.max(1, Number(ctxMultiplier) || 1);
+        const effLim = resolveCtxLimit(m, mult, isCum);
+        const pct = effLim > 0 ? Math.min(100, Math.round((ctx / effLim) * 100)) : 0;
+        const barCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
+        const sigma = isCum ? ` <span class="stamp-chip invert" title="${esc(breakdownTip || "Kümülatif toplam")}">Σ</span>` : "";
+        const capLine = mult > 1
+          ? `<div class="num" style="font-size:10px;color:var(--ink-3);margin-top:2px">/ ${fmtNum(effLim)} (${mult} AJAN)</div>`
+          : (state.ctxLimit === "auto" ? `<div class="num" style="font-size:10px;color:var(--ink-3);margin-top:2px">/ ${fmtNum(effLim)}</div>` : "");
+
+        const modelHtml = m && m.model
+          ? `<div class="mod-line" title="${esc(m.model)}">${esc(m.model)}${m.models && m.models.length > 1 ? ` [+${m.models.length - 1}]` : ""}</div>`
+          : `<span class="num" style="color:var(--ink-3)">—</span>`;
+        const toolsHtml = m && m.lastTools && m.lastTools.length
+          ? `<div class="tool-line" title="${esc(m.lastTools.join(", "))}">&gt; ${esc(m.lastTools.slice(0, 2).join(", "))}</div>`
+          : "";
+
+        const tokHtml = m
+          ? `<div title="${esc(breakdownTip || "")}">
+               <div class="tok-total-line">${fmtNum(m.totalTokens)}${sigma} <span style="font-weight:400;color:var(--ink-2)">(${m.plannerTurns}T)</span></div>
+               <div class="tok-sub-line">
+                 <span>IN:${fmtNum(m.totalInputTokens)}</span>
+                 <span>CA:${fmtNum(m.totalCacheReadTokens)}</span>
+                 <span>OUT:${fmtNum(m.totalOutputTokens)}</span>
+               </div>
+             </div>`
+          : `<span class="num" style="color:var(--ink-3)">LOG YOK</span>`;
+
+        const cacheHtml = m
+          ? `<span class="num" style="font-weight:900;${m.cacheHitPct >= 75 ? "background:var(--yellow);padding:1px 4px;border:1px solid var(--ink)" : ""}">${m.cacheHitPct}%</span>`
+          : "—";
+
+        return {
+          modelCell: `${modelHtml}${toolsHtml}`,
+          ctxCell: `<div class="num" style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800" title="${esc(breakdownTip || "")}">
+              <span>${fmtNum(ctx)}${sigma}</span>
+              <span>${pct}%</span>
+            </div>
+            <div class="mini-stripe-track"><div class="stripe-fill ${barCls}" style="width:${pct}%"></div></div>${capLine}`,
+          tokCell: tokHtml,
+          cacheCell: cacheHtml,
+          sparkCell: renderSparkline(m?.sparkline)
+        };
+      };
+
+      const renderStatus = (runState, m, activeKids, isKilled = false) => {
+        const isRunning = runState === "RUN_STATE_RUNNING";
+        const isCancelling = runState === "RUN_STATE_CANCELLING";
+        const hint = isRunning && m
+          ? (m.lastStepType === "PLANNER_RESPONSE" && m.lastPlannerHadTools ? "ARAÇ ÇALIŞIYOR" : "DÜŞÜNÜYOR")
+          : "";
+        if (isRunning) {
+          return `<span class="stamp-chip yellow" style="font-size:11px;padding:2px 6px">■ ÇALIŞIYOR</span>${hint ? `<div class="num" style="font-size:10px;font-weight:700;margin-top:3px">${hint}</div>` : ""}`;
+        }
+        if (isCancelling) {
+          return `<span class="stamp-chip red" style="font-size:11px;padding:2px 6px">■ İPTAL</span>`;
+        }
+        if (activeKids > 0) {
+          return `<span class="stamp-chip yellow" style="font-size:11px;padding:2px 6px">■ ALT AJAN (${activeKids})</span>`;
+        }
+        if (isKilled) {
+          return `<span class="stamp-chip" style="opacity:0.7">KAPATILDI</span>`;
+        }
+        return `<span class="stamp-chip">BOŞTA</span>`;
+      };
+
+      const rowsHtml = filtered.map((c) => {
+        const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
+        const isExpanded = hasKids && state.expandedIds.has(c.id);
+        const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+        const effEpoch = c.effectiveUpdateEpoch || c.updateEpoch;
+
+        let tip = "";
+        if (hasKids && m) {
+          const ownTok = c.metrics ? c.metrics.totalTokens : 0;
+          const kidsTok = Math.max(0, m.totalTokens - ownTok);
+          tip = `KÜMÜLATİF: ${fmtNum(m.totalTokens)} (ANA: ${fmtNum(ownTok)} + ALT AJANLAR: ${fmtNum(kidsTok)})`;
+        }
+
+        const mult = hasKids ? (1 + c.children.length) : 1;
+        const cells = renderMetricCells(m, hasKids, tip, mult);
+        const statusHtml = renderStatus(c.runState, m, hasKids ? (c.activeChildrenCount || 0) : 0);
+
+        const kidsCol = hasKids
+          ? `<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">
+               ${c.swarmCount > 0 ? `<span class="stamp-chip invert">${c.swarmCount} SWARM</span>` : ""}
+               ${c.subagentCount > 0 ? `<span class="stamp-chip">${c.subagentCount} ALT AJAN</span>` : ""}
+               ${c.activeChildrenCount > 0 ? `<span class="stamp-chip yellow">+${c.activeChildrenCount} AKTİF</span>` : ""}
+             </div>`
+          : `<span class="num" style="font-size:11px;color:var(--ink-3)">TEKİL OTURUM</span>`;
+
+        const expIcon = hasKids ? `<span class="exp-box">${isExpanded ? "−" : "+"}</span>` : "";
+        const trCls = [hasKids ? "has-kids" : "", isExpanded ? "expanded" : ""].filter(Boolean).join(" ");
+        const attr = hasKids ? `data-toggle-expand="${esc(c.id)}"` : `data-open-drawer="${esc(c.id)}"`;
+
+        const mainTr = `<tr class="${trCls}" ${attr}>
+          <td>${statusHtml}</td>
+          <td>
+            <div class="chat-head-line">${expIcon}<span class="chat-main-title" title="${esc(c.title)}">${esc(c.title)}</span></div>
+            <div class="chat-sub-line">
+              <span>#${esc(c.id.slice(0, 8))}</span>
+              <span>// ${fmtRelative(effEpoch)}</span>
+              ${m ? `<span>// ${m.stepCount} ADIM</span>` : ""}
+            </div>
+          </td>
+          <td>${kidsCol}</td>
+          <td>${cells.modelCell}</td>
+          <td>${cells.ctxCell}</td>
+          <td>${cells.tokCell}</td>
+          <td class="r-align">${cells.cacheCell}</td>
+          <td class="r-align">${cells.sparkCell}</td>
+        </tr>`;
+
+        if (!isExpanded) return mainTr;
+
+        const ownCells = renderMetricCells(c.metrics, false, "");
+        const selfTr = `<tr class="sub-row" data-open-drawer="${esc(c.id)}">
+          <td>${renderStatus(c.runState, c.metrics, 0)}</td>
+          <td>
+            <div class="chat-head-line">
+              <span class="num" style="font-weight:900">├─</span>
+              <span class="stamp-chip invert">ANA</span>
+              <span class="chat-main-title">Ana Sohbet (Kendi)</span>
+            </div>
+            <div class="chat-sub-line"><span>#${esc(c.id.slice(0, 8))}</span><span>// ${fmtRelative(c.updateEpoch)}</span></div>
+          </td>
+          <td><span class="num" style="font-size:10.5px;font-weight:700">KOORDİNATÖR</span></td>
+          <td>${ownCells.modelCell}</td>
+          <td>${ownCells.ctxCell}</td>
+          <td>${ownCells.tokCell}</td>
+          <td class="r-align">${ownCells.cacheCell}</td>
+          <td class="r-align">${ownCells.sparkCell}</td>
+        </tr>`;
+
+        const kidTrs = c.children.map((ch, idx) => {
+          const branch = idx === c.children.length - 1 ? "└─" : "├─";
+          const isSwarm = ch.childKind === "swarm";
+          const kCells = renderMetricCells(ch.metrics, false, "");
+          const label = ch.childLabel || ch.title || ch.id.slice(0, 8);
+          return `<tr class="sub-row" data-open-drawer="${esc(ch.id)}">
+            <td>${renderStatus(ch.runState, ch.metrics, 0, Boolean(ch.isKilled))}</td>
+            <td>
+              <div class="chat-head-line">
+                <span class="num" style="font-weight:900">${branch}</span>
+                <span class="stamp-chip ${isSwarm ? "yellow" : ""}">${isSwarm ? "SWARM" : "ALT AJAN"}</span>
+                <span class="chat-main-title" title="${esc(label)}">${esc(label)}</span>
+              </div>
+              <div class="chat-sub-line"><span>#${esc(ch.id.slice(0, 8))}</span><span>// ${fmtRelative(ch.updateEpoch)}</span></div>
+            </td>
+            <td><span class="num" style="font-size:10.5px;color:var(--ink-2)">${isSwarm ? "SWARM İŞÇİSİ" : "ALT AJAN"}</span></td>
+            <td>${kCells.modelCell}</td>
+            <td>${kCells.ctxCell}</td>
+            <td>${kCells.tokCell}</td>
+            <td class="r-align">${kCells.cacheCell}</td>
+            <td class="r-align">${kCells.sparkCell}</td>
+          </tr>`;
+        }).join("");
+
+        return mainTr + selfTr + kidTrs;
+      }).join("");
+
+      if (state.lastTableHtml !== rowsHtml) {
+        state.lastTableHtml = rowsHtml;
+        tbody.innerHTML = rowsHtml;
+      }
+    }
+
+    function findConvById(convId) {
+      const list = state.snapshot?.conversations || [];
+      for (const c of list) {
+        if (c.id === convId) return { conv: c, parent: null };
+        for (const ch of (c.children || [])) {
+          if (ch.id === convId) return { conv: ch, parent: c };
+        }
+      }
+      return { conv: null, parent: null };
+    }
+
+    function buildFallbackHistory(conv) {
+      const m = conv?.metrics || {
+        currentContextTokens: 64000,
+        contextWindowLimit: 1000000,
+        estInstructionsTokens: 19000,
+        totalTokens: 3200000,
+        totalInputTokens: 420000,
+        totalCacheReadTokens: 2680000,
+        totalOutputTokens: 100000,
+        cacheHitPct: 86,
+        model: "gemini-2.5-pro",
+        sparkline: [22000, 35000, 49000, 64000]
+      };
+      const pts = m.sparkline && m.sparkline.length ? m.sparkline : [24000, 48000, m.currentContextTokens || 64000];
+      const now = Date.now();
+      const history = pts.map((ctx, idx) => ({
+        step: idx + 1,
+        at: now - (pts.length - idx) * 45000,
+        input: Math.round((m.totalInputTokens || 300000) / pts.length),
+        cache: Math.round((m.totalCacheReadTokens || 2100000) / pts.length),
+        output: Math.round((m.totalOutputTokens || 80000) / pts.length),
+        context: ctx,
+        tools: idx === pts.length - 1 ? (m.lastTools || ["read_file"]) : ["read_file"]
+      }));
+      return { metrics: m, history };
+    }
+
+    function populateDrawerData(data) {
+      const m = data.metrics || {};
+      $("drawerKpis").innerHTML = `
+        <div class="bp-kpi-cell"><div class="k-lbl">ANLIK BAĞLAM</div><div class="k-val">${fmtNum(m.currentContextTokens)}</div></div>
+        <div class="bp-kpi-cell"><div class="k-lbl">TOPLAM TOKEN</div><div class="k-val">${fmtNum(m.totalTokens)}</div></div>
+        <div class="bp-kpi-cell" style="background:var(--yellow)"><div class="k-lbl">CACHE İSABETİ</div><div class="k-val">${m.cacheHitPct ?? 0}%</div></div>
+        <div class="bp-kpi-cell"><div class="k-lbl">INPUT TOKEN</div><div class="k-val">${fmtNum(m.totalInputTokens)}</div></div>
+        <div class="bp-kpi-cell"><div class="k-lbl">CACHE READ</div><div class="k-val">${fmtNum(m.totalCacheReadTokens)}</div></div>
+        <div class="bp-kpi-cell"><div class="k-lbl">OUTPUT TOKEN</div><div class="k-val">${fmtNum(m.totalOutputTokens)}</div></div>
+      `;
+
+      const bdEl = $("drawerCtxBreakdown");
+      const ctxVal = Number(m.currentContextTokens || 0);
+      const ctxCap = state.ctxLimit === "auto" ? Number(m.contextWindowLimit || 512000) : Number(state.ctxLimit);
+      if (ctxVal > 0 && ctxCap > 0) {
+        const estInstr = Math.min(ctxVal, Number(m.estInstructionsTokens || Math.round(ctxVal * 0.22)));
+        const estConv = Math.max(0, ctxVal - estInstr);
+        const estFree = Math.max(0, ctxCap - ctxVal);
+        const usedPct = Math.min(100, Math.round((ctxVal / ctxCap) * 100));
+        const instrPct = Math.min(100, (estInstr / ctxCap) * 100);
+        const convPct = Math.min(Math.max(0, 100 - instrPct), (estConv / ctxCap) * 100);
+        const convCls = usedPct >= 80 ? "crit" : "";
+        bdEl.style.display = "block";
+        bdEl.innerHTML = `
+          <div class="bp-spec-head">
+            <span>BAĞLAM PENCERESİ YAPI ŞEMASI</span>
+            <span>${esc(m.model || "—")}</span>
+          </div>
+          <div class="bp-spec-content">
+            <div class="num" style="display:flex;justify-content:space-between;font-size:12px;font-weight:800">
+              <span>%${usedPct} DOLU</span>
+              <span>${fmtNum(ctxVal)} / ${fmtNum(ctxCap)} TOKEN</span>
+            </div>
+            <div class="bp-ctx-track">
+              <div class="bp-seg-instr" style="width:${instrPct.toFixed(2)}%"></div>
+              <div class="bp-seg-conv ${convCls}" style="width:${convPct.toFixed(2)}%"></div>
+            </div>
+            <div class="num" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px">
+              <div style="display:flex;justify-content:space-between"><span>■ TALİMATLAR &amp; ARAÇLAR (TAHMİNİ)</span><strong>${fmtNum(estInstr)}</strong></div>
+              <div style="display:flex;justify-content:space-between"><span>▤ SOHBET GEÇMİŞİ</span><strong>${fmtNum(estConv)}</strong></div>
+              <div style="display:flex;justify-content:space-between"><span>□ BOŞ KAPASİTE</span><strong>${fmtNum(estFree)}</strong></div>
+            </div>
+          </div>
+        `;
+      } else {
+        bdEl.style.display = "none";
+      }
+
+      $("drawerChart").innerHTML = renderLargeChart(data.history);
+      const rows = [...(data.history || [])].reverse().slice(0, 40);
+      $("drawerHistory").innerHTML = rows.length
+        ? rows.map((h) => {
+            const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+            return `<tr>
+              <td>${h.step}</td>
+              <td>${t}</td>
+              <td>${fmtExact(h.input)}</td>
+              <td>${fmtExact(h.cache)}</td>
+              <td>${fmtExact(h.output)}</td>
+              <td><strong>${fmtNum(h.context)}</strong></td>
+              <td>${esc((h.tools || []).join(", ") || "—")}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="7" style="text-align:center">KAYIT YOK</td></tr>`;
+    }
+
+    async function openDrawer(convId) {
+      state.selectedId = convId;
+      $("drawerBackdrop").classList.add("open");
+      const { conv, parent } = findConvById(convId);
+      if (conv && conv.isChild) {
+        const tag = conv.childKind === "swarm" ? "SWARM" : "ALT AJAN";
+        $("drawerTitle").textContent = `${tag} // ${conv.childLabel || conv.title || convId.slice(0, 8)}`;
+        $("drawerMeta").textContent = `ID: ${convId}` + (parent ? ` // ANA SOHBET: ${parent.title}` : "");
+      } else {
+        $("drawerTitle").textContent = conv?.title || convId;
+        $("drawerMeta").textContent = `ID: ${convId}`;
+      }
+      $("drawerHistory").innerHTML = `<tr><td colspan="7" style="text-align:center">OKUNUYOR…</td></tr>`;
+
+      if (state.offlineDemo) {
+        populateDrawerData(buildFallbackHistory(conv));
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/conversation/${encodeURIComponent(convId)}`);
+        if (!res.ok) throw new Error("Kayıt yok");
+        const data = await res.json();
+        populateDrawerData(data);
+      } catch (_) {
+        if (conv) {
+          populateDrawerData(buildFallbackHistory(conv));
+        } else {
+          $("drawerChart").innerHTML = `<div class="num" style="color:var(--red);font-weight:800">YEREL TRANSCRIPT.JSONL BULUNAMADI.</div>`;
+          $("drawerHistory").innerHTML = "";
+        }
+      }
+    }
+
+    function closeDrawer() {
+      state.selectedId = null;
+      $("drawerBackdrop").classList.remove("open");
+    }
+
+    function activateDemoFallback() {
+      state.offlineDemo = true;
+      state.snapshot = buildDemoSnapshot();
+      const sb = $("sseBadge");
+      sb.className = "solid-badge";
+      sb.innerHTML = `<span class="sq-dot"></span> ÖNİZLEME MODU`;
+      render();
+    }
+
+    async function fetchOnce(targetRange = state.range) {
+      const reqRange = targetRange || "7d";
+      if (window.location.protocol === "file:") {
+        activateDemoFallback();
+        return;
+      }
+      try {
+        const res = await fetch(`/api/snapshot?range=${encodeURIComponent(reqRange)}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (reqRange !== state.range) return;
+        state.offlineDemo = false;
+        state.loadingRange = false;
+        state.snapshot = data;
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      } catch (_) {
+        state.loadingRange = false;
+        if (!state.snapshot) activateDemoFallback();
+      }
+    }
+
+    function connectSSE() {
+      if (state.eventSource) {
+        state.eventSource.close();
+        state.eventSource = null;
+      }
+      if (state.paused || window.location.protocol === "file:") {
+        if (window.location.protocol === "file:" && !state.snapshot) activateDemoFallback();
+        return;
+      }
+      const streamRange = state.range || "7d";
+      const sseBadge = $("sseBadge");
+      try {
+        const es = new EventSource(`/api/events?range=${encodeURIComponent(streamRange)}`);
+        state.eventSource = es;
+
+        es.addEventListener("snapshot", (ev) => {
+          try {
+            const parsed = JSON.parse(ev.data);
+            if (parsed.range && parsed.range !== state.range) return;
+            state.offlineDemo = false;
+            state.loadingRange = false;
+            state.snapshot = parsed;
+            sseBadge.className = "solid-badge yellow";
+            sseBadge.innerHTML = `<span class="sq-dot"></span> CANLI AKIŞ`;
+            render();
+          } catch (_) {}
+        });
+
+        es.addEventListener("ping", () => {
+          sseBadge.className = "solid-badge yellow";
+          sseBadge.innerHTML = `<span class="sq-dot"></span> CANLI AKIŞ`;
+        });
+
+        es.onerror = () => {
+          sseBadge.className = "solid-badge red";
+          sseBadge.innerHTML = `<span class="sq-dot"></span> YENİDEN BAĞLANIYOR`;
+          if (!state.snapshot) fetchOnce();
+        };
+      } catch (_) {
+        fetchOnce();
+      }
+    }
+
+    // Event Listeners
+    $("toggleQuotaMatrixBtn").addEventListener("click", () => {
+      state.matrixCollapsed = !state.matrixCollapsed;
+      $("quotaSectionBody").classList.toggle("collapsed", state.matrixCollapsed);
+      $("toggleQuotaMatrixBtn").textContent = state.matrixCollapsed ? "MATRİSİ AÇ" : "MATRİSİ DARALT";
+    });
+
+    $("convBody").addEventListener("click", (e) => {
+      const tr = e.target.closest("tr");
+      if (!tr) return;
+      if (tr.dataset.toggleExpand) {
+        const id = tr.dataset.toggleExpand;
+        if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+        else state.expandedIds.add(id);
+        render();
+      } else if (tr.dataset.openDrawer) {
+        openDrawer(tr.dataset.openDrawer);
+      }
+    });
+
+    document.querySelectorAll(".cmd-tab[data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cmd-tab[data-filter]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.filter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    document.querySelectorAll(".cmd-tab[data-range]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const nextRange = btn.dataset.range;
+        if (!nextRange || nextRange === state.range) return;
+        document.querySelectorAll(".cmd-tab[data-range]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.range = nextRange;
+        state.loadingRange = true;
+        if (!state.offlineDemo) {
+          const loadingHtml = `<tr><td colspan="8" class="empty-cell">OTURUMLAR YÜKLENİYOR…</td></tr>`;
+          state.lastTableHtml = loadingHtml;
+          $("convBody").innerHTML = loadingHtml;
+          if (state.eventSource) { state.eventSource.close(); state.eventSource = null; }
+          await fetchOnce(nextRange);
+          if (!state.paused && state.range === nextRange) connectSSE();
+        } else {
+          state.snapshot.range = nextRange;
+          state.loadingRange = false;
+          render();
+        }
+      });
+    });
+
+    $("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      render();
+    });
+
+    $("ctxLimitSelect").addEventListener("change", (e) => {
+      const val = e.target.value;
+      state.ctxLimit = val === "auto" ? "auto" : Number(val);
+      render();
+      if (state.selectedId) openDrawer(state.selectedId);
+    });
+
+    $("pauseBtn").addEventListener("click", () => {
+      state.paused = !state.paused;
+      $("pauseBtn").textContent = state.paused ? "DEVAM ET" : "DURAKLAT";
+      if (state.paused) {
+        if (state.eventSource) state.eventSource.close();
+        const sb = $("sseBadge");
+        sb.className = "solid-badge";
+        sb.innerHTML = `<span class="sq-dot"></span> DURAKLATILDI`;
+      } else {
+        connectSSE();
+      }
+    });
+
+    $("refreshBtn").addEventListener("click", () => fetchOnce());
+    $("drawerBackdrop").addEventListener("click", closeDrawer);
+    $("drawerClose").addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+    function setAddAccountOpen(open) {
+      state.addAccountOpen = open;
+      $("addAccountBar").classList.toggle("open", open);
+      if (open) {
+        $("newAccName").value = "";
+        $("newAccName").focus();
+      }
+    }
+
+    async function submitAddAccount() {
+      if (state.addingAccount) return;
+      state.addingAccount = true;
+      $("confirmAddAccBtn").disabled = true;
+      try {
+        const name = $("newAccName").value.trim();
+        const plan = $("newAccPlan").value || "pro";
+        const ok = await postJson("/api/accounts/add", { name, plan });
+        if (ok) setAddAccountOpen(false);
+      } finally {
+        state.addingAccount = false;
+        $("confirmAddAccBtn").disabled = false;
+      }
+    }
+
+    $("toggleAddAccBtn").addEventListener("click", () => setAddAccountOpen(!state.addAccountOpen));
+    $("confirmAddAccBtn").addEventListener("click", submitAddAccount);
+    $("cancelAddAccBtn").addEventListener("click", () => setAddAccountOpen(false));
+    $("newAccName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitAddAccount();
+      if (e.key === "Escape") setAddAccountOpen(false);
+    });
+
+    async function submitQuotaSync() {
+      const accountId = $("syncAccSelect").value;
+      if (!accountId) return;
+      const p5Raw = $("syncPct5h").value.trim();
+      const p7Raw = $("syncPct7d").value.trim();
+      const body = { accountId };
+      let hasAny = false;
+      if (p5Raw !== "") {
+        const v5 = Number(p5Raw);
+        if (isNaN(v5) || v5 < 0 || v5 > 100) return;
+        body.remainPct5h = v5;
+        hasAny = true;
+      }
+      if (p7Raw !== "") {
+        const v7 = Number(p7Raw);
+        if (isNaN(v7) || v7 < 0 || v7 > 100) return;
+        body.remainPct7d = v7;
+        hasAny = true;
+      }
+      if (!hasAny) {
+        $("syncPct5h").focus();
+        return;
+      }
+      const ok = await postJson("/api/quota/sync", body);
+      if (ok) {
+        $("syncPct5h").value = "";
+        $("syncPct7d").value = "";
+      }
+    }
+
+    $("syncQuotaBtn").addEventListener("click", submitQuotaSync);
+    $("syncPct5h").addEventListener("keydown", (e) => { if (e.key === "Enter") submitQuotaSync(); });
+    $("syncPct7d").addEventListener("keydown", (e) => { if (e.key === "Enter") submitQuotaSync(); });
+
+    $("reset5hBtn").addEventListener("click", async () => {
+      const accountId = $("syncAccSelect").value;
+      if (accountId) await postJson("/api/quota/reset", { accountId, window: "5h" });
+    });
+    $("reset7dBtn").addEventListener("click", async () => {
+      const accountId = $("syncAccSelect").value;
+      if (accountId) await postJson("/api/quota/reset", { accountId, window: "7d" });
+    });
+
+    $("historyToggleBtn").addEventListener("click", () => {
+      state.historyOpen = !state.historyOpen;
+      $("obsList").classList.toggle("open", state.historyOpen);
+      const count = (state.snapshot?.windowUsage?.learning?.recent || []).length;
+      $("historyToggleBtn").textContent = state.historyOpen
+        ? `GÖZLEM KAYITLARI (${count}) — GİZLE`
+        : `GÖZLEM KAYITLARI (${count})`;
+    });
+
+    setInterval(() => {
+      if (state.snapshot && !state.paused && !state.loadingRange) render();
+    }, 5000);
+
+    connectSSE();
+    setTimeout(() => {
+      if (!state.snapshot) fetchOnce();
+    }, 1200);
+  </script>
+</body>
+</html>
