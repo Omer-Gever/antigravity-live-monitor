@@ -2,7 +2,7 @@
 
 A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and multi-account quota windows in real time — featuring **17 radically distinct built-in UI architectures** with instant in-app switching (`Görünüm` menu & `Alt+1`..`Alt+9`).
 
-![Antigravity Live Monitor — 02 Linear Graphite (Default Theme)](docs/screenshots/02-linear-graphite.png)
+![Antigravity Live Monitor — 15 Industrial SCADA HMI](docs/screenshots/15-scada-isometric.png)
 
 > **UI Language Note:** The dashboard interface is in **Turkish**. All backend logic, APIs, theme switching, and cross-platform launchers work out of the box on **Windows, macOS, and Linux**.
 
