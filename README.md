@@ -1,4 +1,4 @@
-# Antigravity Live Monitor
+# <img src="assets/logo.svg" alt="Antigravity Live Monitor" width="32" height="32" align="absmiddle" /> Antigravity Live Monitor
 
 A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and multi-account quota windows in real time — featuring **17 radically distinct built-in UI architectures** with instant in-app switching (`Görünüm` menu & `Alt+1`..`Alt+9`).
 
@@ -27,6 +27,9 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 - **Plan-Normalized Adaptive Quota Learning Engine:**
   - Record remaining `%` observations whenever you check your quota in Antigravity — from any account on any tier.
   - Normalizes token deltas by each account's plan multiplier to learn a shared **Google AI Pro (`1×`)** baseline, fits input/cache/output weights, and scales discovered 5h / 7d limits automatically for **Ultra `5×`** and **Ultra `20×`** accounts (leaving `Custom` accounts untouched).
+- **Desktop App Mode & Login Autostart (Default On):**
+  - Run `install-desktop-app.bat` (Windows) to add **Antigravity Live Monitor** as a standalone desktop app shortcut (`launch_app.pyw` opens a clean chromeless Edge/Chrome `--app=` window with the custom vector/ICO logo).
+  - System login autostart is **enabled by default** (`autoStart: true` in `accounts.json`) for Windows Startup, macOS LaunchAgents, and Linux XDG Autostart, and can be toggled on/off anytime from the top-bar **`Görünüm`** menu (`Otomatik Başlat`), via `POST /api/settings/autostart`, or via `python server.py --autostart on|off`.
 - **Localhost Only:** Binds to `127.0.0.1` by default — nothing leaves your machine.
 
 ---
@@ -113,8 +116,9 @@ cd antigravity-live-monitor
 ```
 
 ### Windows
-Double-click `start.bat` (starts the server in the background and opens `http://127.0.0.1:8765`).
-To stop the server, double-click `stop.bat`.
+- **Desktop App (Recommended):** Double-click `install-desktop-app.bat` once to create the **Antigravity Live Monitor** Desktop shortcut (with custom icon, launches as a standalone app window via `launch_app.pyw`) and enable login autostart.
+- **Browser Tab:** Double-click `start.bat` (starts the server in the background and opens `http://127.0.0.1:8765`).
+- To stop the server, double-click `stop.bat`.
 
 ### macOS / Linux
 ```bash
@@ -136,7 +140,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 ## Offline / Reboot Catch-Up & Account-Switch Caveat
 
-- **"Unable to connect (`127.0.0.1:8765`)" after a reboot:** If your browser restores previous tabs when you restart your computer, the `http://127.0.0.1:8765` tab will show an **"Unable to connect"** error. This is normal — the local Python server stops when your PC shuts down and does not auto-start by default. **Fix:** launch `start.bat` (Windows) or `./start.sh` (macOS / Linux) once again and the dashboard will immediately reconnect.
+- **Automatic Startup After Reboot (Default On):** Login autostart (`autoStart: true`) is enabled by default so `server.py` starts silently in the background when you sign in to Windows, macOS, or Linux. You can turn it off or back on anytime from the top-bar **`Görünüm`** menu (`Otomatik Başlat`) or via `python server.py --autostart off|on`. If you disable autostart and reboot, simply launch the Desktop app shortcut, `start.bat`, or `./start.sh` to reconnect.
 - **Closing the tab:** `start.bat` / `start.sh` runs `server.py` silently in the background, so closing the browser tab does not stop monitoring until your machine shuts down or you run `stop.bat` / `stop.sh`.
 - **Reboots & closed server (retroactive catch-up):** No token data is lost even if the monitor server is not running. Antigravity writes every turn's timestamp and token counts to local `transcript.jsonl` files. The next time you launch the dashboard, `server.py` automatically scans historical transcripts and reconstructs all conversation totals, 5-hour sessions, and 7-day quota windows retroactively (while preserving your accounts, plans, active `uiTheme`, switches, and observations from `accounts.json`).
 - **Important Exception — Switching Google Accounts While Closed:** Antigravity's local `transcript.jsonl` logs do **not** record which Google account was signed in. The monitor attributes each turn to whichever account was marked active (`Aktif Yap`) at that turn's timestamp:
@@ -154,6 +158,9 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 | `themes/` | All 17 built-in production UI architectures (`01-swiss-editorial.html` .. `17-amiga-workstation.html`) and zero-dependency chameleon switcher (`themes/theme-switcher.js`) |
 | `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
 | `docs/screenshots/` | Anonymized `1440×900` screenshots of all 17 built-in themes and the comparison gallery |
+| `assets/` | Custom vector/raster brand icons (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
+| `launch_app.pyw` | Standalone desktop app launcher (starts `server.py` silently and opens a chromeless Edge/Chrome `--app=` window) |
+| `install-desktop-app.bat` | One-click Windows installer that creates the Desktop app shortcut with `assets/logo.ico` and enables login autostart |
 | `start.bat` / `stop.bat` | Windows background launcher and stopper |
 | `start.sh` / `stop.sh` | macOS / Linux background launcher and stopper |
 | `accounts.json` | Auto-generated locally on first run (git-ignored) to store account profiles, active `uiTheme`, switch history, and quota observations |
@@ -167,6 +174,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 - **17 Yerleşik Canlı Arayüz Teması ve Tek Liste Seçici:** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 17 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır, `09` Klasik Koyu, `10` Japon Washi & Hanko, `11` 1969 Apollo FIDO Konsolu, `12` Edward Tufte Monografi, `13` 1926 Dessau Bauhaus, `14` E-Ink Carta 1300, `15` Endüstriyel SCADA HMI, `16` Paris Mimarlık Atölyesi ve `17` 1991 NeXTSTEP İş İstasyonu. Üst çubuktaki **`Görünüm`** menüsünden (veya `Alt+1`..`Alt+9` kısayollarıyla) anında geçiş yapabilirsiniz; seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
 - **Çok Katmanlı Abonelik Planları (v1.1):** Her hesap kartı bağımsız olarak **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen kota motoru tüm gözlemleri Pro (`1×`) temeline normalize ederek diğer planların limitlerini otomatik ölçekler.
+- **Masaüstü Uygulaması & Otomatik Başlatma (Varsayılan Açık):** Windows'ta `install-desktop-app.bat` dosyasını bir kez çalıştırarak masaüstüne özel logolu **Antigravity Live Monitor** uygulama kısayolunu ekleyebilirsiniz (`launch_app.pyw` üzerinden tarayıcı sekme çubuğu olmadan bağımsız pencere olarak açılır). Sistem açılışında otomatik başlatma **varsayılan olarak açıktır** ve üst çubuktaki **`Görünüm`** menüsündeki **`Otomatik Başlat`** anahtarından (veya `python server.py --autostart on|off` komutuyla) dilediğiniz zaman açılıp kapatılabilir.
 - **Kurulum:** `pip install` gerekmez; yalnızca Python 3 yeterlidir.
 - **Çalıştırma (Windows):** `start.bat` dosyasına çift tıklayın (durdurmak için `stop.bat`).
 - **Çalıştırma (macOS/Linux):** `./start.sh` veya `python3 server.py --port 8765`.

@@ -533,7 +533,15 @@
       ".ag-ts-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;}",
       ".ag-ts-item.is-active .ag-ts-lbl{font-weight:700;}",
       ".ag-ts-kbd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;opacity:0.65;flex:0 0 auto;}",
-      ".ag-ts-foot{display:flex;align-items:center;gap:4px;margin-top:3px;padding-top:5px;border-top:1px solid rgba(128,128,128,0.22);}",
+      ".ag-ts-foot{display:flex;flex-direction:column;gap:4px;margin-top:4px;padding-top:6px;border-top:1px solid rgba(128,128,128,0.22);}",
+      ".ag-ts-autostart{appearance:none;border:0;background:transparent;color:inherit;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:6px 7px;text-align:left;cursor:pointer;font-family:inherit;font-size:11.5px;}",
+      ".ag-ts-autostart[disabled]{opacity:0.5;cursor:not-allowed;}",
+      ".ag-ts-as-text{display:flex;flex-direction:column;gap:1px;min-width:0;}",
+      ".ag-ts-as-title{font-weight:600;line-height:1.25;}",
+      ".ag-ts-as-sub{font-size:10px;opacity:0.68;line-height:1.2;}",
+      ".ag-ts-switch{position:relative;width:30px;height:16px;border-radius:999px;background:rgba(128,128,128,0.35);flex:0 0 auto;transition:background 140ms ease;}",
+      ".ag-ts-switch-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:999px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.35);transition:transform 140ms ease;}",
+      ".ag-ts-autostart[aria-checked='true'] .ag-ts-switch-thumb{transform:translateX(14px);}",
       ".ag-ts-link{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;height:25px;padding:0 6px;font-size:11px;font-weight:600;text-decoration:none;color:inherit;border:1px solid rgba(128,128,128,0.3);}"
     ].join("\n");
     document.head.appendChild(st);
@@ -578,8 +586,29 @@
     };
   }
 
+  function ensureAppHeadLinks() {
+    if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
+    var head = document.head;
+    if (!head) return;
+    if (!head.querySelector('link[rel="manifest"]')) {
+      var mf = document.createElement("link");
+      mf.rel = "manifest";
+      mf.href = "/manifest.json";
+      head.appendChild(mf);
+    }
+    var iconEl = head.querySelector('link[rel="icon"]');
+    if (!iconEl) {
+      iconEl = document.createElement("link");
+      iconEl.rel = "icon";
+      iconEl.type = "image/svg+xml";
+      iconEl.href = "/favicon.svg";
+      head.appendChild(iconEl);
+    }
+  }
+
   function mount() {
     injectStyles();
+    ensureAppHeadLinks();
 
     var currentId = detectCurrentThemeId();
     var currentTheme = findTheme(currentId);
@@ -698,6 +727,122 @@
       menu.appendChild(item);
     });
 
+    // Autostart toggle footer (persisted in accounts.json, default ON)
+    var foot = document.createElement("div");
+    foot.className = "ag-ts-foot";
+
+    var asBtn = document.createElement("button");
+    asBtn.type = "button";
+    asBtn.id = "agAutostartToggle";
+    asBtn.className = "ag-ts-autostart";
+    asBtn.setAttribute("role", "switch");
+    asBtn.setAttribute("aria-checked", "true");
+
+    var asText = document.createElement("span");
+    asText.className = "ag-ts-as-text";
+    var asTitle = document.createElement("span");
+    asTitle.className = "ag-ts-as-title";
+    asTitle.textContent = "Otomatik Başlat";
+    var asSub = document.createElement("span");
+    asSub.className = "ag-ts-as-sub";
+    asSub.textContent = "Sistem açılışında açık";
+    asText.appendChild(asTitle);
+    asText.appendChild(asSub);
+
+    var asSwitch = document.createElement("span");
+    asSwitch.className = "ag-ts-switch";
+    var asThumb = document.createElement("span");
+    asThumb.className = "ag-ts-switch-thumb";
+    asSwitch.appendChild(asThumb);
+
+    asBtn.appendChild(asText);
+    asBtn.appendChild(asSwitch);
+    foot.appendChild(asBtn);
+    menu.appendChild(foot);
+
+    var autoStartState = true;
+    var autoStartBusy = false;
+    var isHttpMode =
+      window.location.protocol === "http:" || window.location.protocol === "https:";
+
+    function renderAutostartUi(errMsg) {
+      asBtn.setAttribute("aria-checked", autoStartState ? "true" : "false");
+      var cfg = menu._skinConfig || SKINS[currentId] || SKINS["02-linear-graphite"];
+      asSwitch.style.background = autoStartState ? cfg.accent : "rgba(128,128,128,0.35)";
+      if (!isHttpMode) {
+        asBtn.disabled = true;
+        asSub.textContent = "Yerel sunucu gerekir";
+      } else if (errMsg) {
+        asBtn.disabled = false;
+        asSub.textContent = errMsg;
+      } else if (autoStartBusy) {
+        asBtn.disabled = true;
+        asSub.textContent = "Kaydediliyor…";
+      } else {
+        asBtn.disabled = false;
+        asSub.textContent = autoStartState
+          ? "Sistem açılışında açık"
+          : "Sistem açılışında kapalı";
+      }
+    }
+
+    function fetchAutostartStatus() {
+      if (!isHttpMode) {
+        renderAutostartUi();
+        return;
+      }
+      fetch("/api/settings/autostart", { cache: "no-store" })
+        .then(function (r) {
+          return r.ok ? r.json() : null;
+        })
+        .then(function (d) {
+          if (d && typeof d.enabled === "boolean") {
+            autoStartState = d.enabled;
+            renderAutostartUi();
+          }
+        })
+        .catch(function () {});
+    }
+
+    asBtn.addEventListener("mouseenter", function () {
+      var cfg = menu._skinConfig;
+      if (cfg && !asBtn.disabled) asBtn.style.background = cfg.hover;
+    });
+    asBtn.addEventListener("mouseleave", function () {
+      asBtn.style.background = "transparent";
+    });
+    asBtn.addEventListener("click", function () {
+      if (!isHttpMode || autoStartBusy) return;
+      var next = !autoStartState;
+      autoStartBusy = true;
+      renderAutostartUi();
+      fetch("/api/settings/autostart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: next })
+      })
+        .then(function (r) {
+          return r.json().then(function (d) {
+            return { ok: r.ok, data: d };
+          });
+        })
+        .then(function (res) {
+          autoStartBusy = false;
+          if (res.data && typeof res.data.enabled === "boolean") {
+            autoStartState = res.data.enabled;
+          } else if (res.ok) {
+            autoStartState = next;
+          }
+          renderAutostartUi(res.ok ? "" : (res.data && res.data.error) || "Kaydedilemedi");
+        })
+        .catch(function () {
+          autoStartBusy = false;
+          renderAutostartUi("Bağlantı hatası");
+        });
+    });
+
+    fetchAutostartStatus();
+
     // Mount in DOM preserving existing IDs
     var oldBack =
       document.getElementById("backToDrafts") ||
@@ -731,6 +876,8 @@
         items[i].style.background = isCur ? cfg.activeBg : "transparent";
         items[i].style.borderLeft = isCur ? "2px solid " + cfg.accent : "2px solid transparent";
       }
+      asBtn.style.borderRadius = cfg.radius;
+      renderAutostartUi();
     }
 
     function positionMenu() {
@@ -748,6 +895,7 @@
     var isOpen = false;
     function openMenu() {
       syncMenuSkin();
+      fetchAutostartStatus();
       menu.classList.add("is-open");
       btn.setAttribute("aria-expanded", "true");
       isOpen = true;

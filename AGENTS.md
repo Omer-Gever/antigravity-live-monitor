@@ -93,6 +93,9 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 | `docs/screenshots/` | İzole/anonimleştirilmiş örnek verilerle üretilmiş `1440×900` tema ve galeri ekran görüntüleri |
 | `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` tercihi, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
 | `turns_history.jsonl` | Tur bazlı sayısal token defteri (kalıcı yerel veri — `.gitignore` ile korunur) |
+| `assets/` | Anti-AI-slop vektör/raster uygulama ikonları (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
+| `launch_app.pyw` | Bağımsız masaüstü uygulaması başlatıcısı (`server.py` kapalıysa sessizce açar, Edge/Chrome `--app=` penceresinde görüntüler) |
+| `install-desktop-app.bat` | Windows masaüstüne özel logolu uygulama kısayolu ekleyen ve otomatik başlatmayı etkinleştiren tek tık kurulum betiği |
 | `start.bat` / `stop.bat` | Port `8765` açıksa doğrudan tarayıcıyı açan, kapalıysa sunucuyu arka planda başlatan / durduran Windows betikleri |
 | `start.sh` / `stop.sh` | macOS ve Linux arka plan başlatıcı / durdurucu betikleri |
 | `AGENTS.md` | Proje kuralları ve mimari rehberi (bu dosya) |
@@ -106,6 +109,8 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 - `GET /` (veya `GET /?theme=<01..17|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
 - `GET /themes/<id>.html` ve `GET /themes/theme-switcher.js` — Tema dosyalarını ve bukalemun tema seçici betiğini güvenli `pathlib` doğrulamasıyla sunar
 - `GET /drafts` — Tekli / 2'li yan yana canlı arayüz karşılaştırma galerisi (`drafts/index.html`)
+- `GET /api/settings/autostart` & `POST /api/settings/autostart` — Sistem açılışında otomatik başlatma durumunu okur/değiştirir (`{"enabled": true|false}`, varsayılan `true`, `accounts.json` içinde `autoStart` olarak saklanır ve Windows Startup / macOS LaunchAgent / Linux XDG autostart kaydını senkronlar)
+- `GET /manifest.json`, `GET /favicon.ico`, `GET /favicon.svg`, `GET /assets/<dosya>` — Web App Manifest ve uygulama logolarını sunar
 - `GET /api/ui/themes` — Mevcut aktif `uiTheme` kimliğini ve 17 yerleşik temanın meta verisini döndürür
 - `POST /api/ui/theme` — Aktif arayüz temasını değiştirir (`{"theme": "01-swiss-editorial"}`), `accounts.json` içine diğer alanlara dokunmadan kaydeder ve `Set-Cookie: ag_theme=<id>` ayarlar
 - `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası ve Pro (`1×`) temelli öğrenme motoru sonuçları
@@ -125,3 +130,5 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 - `--brain-dir <yol>` — Antigravity `brain` dizini (test ve izole ekran görüntüsü alımında geçici dizin verilebilir)
 - `--accounts-file <yol>` ve `--turns-file <yol>` — Kalıcı `accounts.json` ve `turns_history.jsonl` dosya yolları
 - `--backfill-turns` — Tüm geçmiş sayısal tur kayıtlarını `turns_history.jsonl` içine tarayıp çıkar
+- `--autostart on|off` — Sistem açılışında otomatik başlatma kaydını etkinleştirir veya kaldırır
+- `--no-autostart-sync` — Sunucu açılışında OS başlangıç kaydı senkronizasyonunu atlar (izole testler için)

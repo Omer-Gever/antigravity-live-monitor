@@ -17,6 +17,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -28,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
+from xml.sax.saxutils import escape as _xml_escape
 
 APP_DIR = Path(__file__).resolve().parent
 DEFAULT_BRAIN_DIR = Path.home() / ".gemini" / "antigravity" / "brain"
@@ -712,6 +715,7 @@ class MonitorEngine:
         self.brain_dir = brain_dir
         self.accounts_file = accounts_file
         self.turns_history_file = turns_history_file
+        self.port = 8765
         self.ls_address = _normalize_ls_address(
             os.environ.get("ANTIGRAVITY_LS_ADDRESS", "")
         )
@@ -894,6 +898,7 @@ class MonitorEngine:
         return {
             "activeAccountId": "acc-1",
             "uiTheme": DEFAULT_UI_THEME,
+            "autoStart": True,
             "quotaModel": "weighted-v1",
             "weights": {
                 "input": self.PRIOR_W_IN,
@@ -957,6 +962,8 @@ class MonitorEngine:
                     if valid_ids and data.get("activeAccountId") not in valid_ids:
                         data["activeAccountId"] = data["accounts"][0]["id"]
                     data["uiTheme"] = _normalize_theme_id(data.get("uiTheme")) or DEFAULT_UI_THEME
+                    if not isinstance(data.get("autoStart"), bool):
+                        data["autoStart"] = True
                     return data
             except Exception:
                 pass
@@ -988,6 +995,156 @@ class MonitorEngine:
                 self._save_accounts_cfg(self._accounts_cfg)
                 self._invalidate_caches()
         return {"ok": True, "uiTheme": norm, "theme": THEME_BY_ID[norm]}
+
+    # ── OS Autostart (Windows Startup / macOS LaunchAgent / Linux XDG) ────────
+    @staticmethod
+    def _autostart_entry_path() -> Path | None:
+        if sys.platform == "win32":
+            appdata = os.environ.get("APPDATA")
+            if not appdata:
+                return None
+            return (
+                Path(appdata)
+                / "Microsoft"
+                / "Windows"
+                / "Start Menu"
+                / "Programs"
+                / "Startup"
+                / "Antigravity Live Monitor.lnk"
+            )
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "LaunchAgents" / "com.antigravity.livemonitor.plist"
+        if sys.platform.startswith("linux"):
+            return Path.home() / ".config" / "autostart" / "antigravity-live-monitor.desktop"
+        return None
+
+    def _apply_os_autostart(self, enabled: bool) -> tuple[bool, str]:
+        entry_path = self._autostart_entry_path()
+        if entry_path is None:
+            return False, f"Desteklenmeyen platform: {sys.platform}"
+        if not enabled:
+            try:
+                if entry_path.exists():
+                    entry_path.unlink()
+                return True, ""
+            except OSError as exc:
+                return False, str(exc)
+
+        server_py = str((APP_DIR / "server.py").resolve())
+        port = int(getattr(self, "port", 8765) or 8765)
+        try:
+            entry_path.parent.mkdir(parents=True, exist_ok=True)
+            if sys.platform == "win32":
+                py_exe = Path(sys.executable)
+                pyw = py_exe.with_name("pythonw.exe")
+                if not pyw.is_file():
+                    found = shutil.which("pythonw")
+                    pyw = Path(found) if found else py_exe
+                ico = APP_DIR / "assets" / "logo.ico"
+                ico_loc = f"{ico.resolve()},0" if ico.is_file() else ",0"
+
+                def _ps_quote(val: str) -> str:
+                    return "'" + val.replace("'", "''") + "'"
+
+                ps_script = (
+                    "$ws = New-Object -ComObject WScript.Shell; "
+                    f"$s = $ws.CreateShortcut({_ps_quote(str(entry_path))}); "
+                    f"$s.TargetPath = {_ps_quote(str(pyw))}; "
+                    f"$s.Arguments = {_ps_quote(f'\"{server_py}\" --port {port}')}; "
+                    f"$s.WorkingDirectory = {_ps_quote(str(APP_DIR.resolve()))}; "
+                    f"$s.IconLocation = {_ps_quote(ico_loc)}; "
+                    "$s.WindowStyle = 7; "
+                    "$s.Description = 'Antigravity Live Monitor (Arka Plan Sunucusu)'; "
+                    "$s.Save()"
+                )
+                creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                proc = subprocess.run(
+                    ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    creationflags=creation_flags,
+                )
+                if proc.returncode != 0:
+                    return False, (proc.stderr or proc.stdout or "PowerShell shortcut error").strip()
+                return True, ""
+
+            if sys.platform == "darwin":
+                plist = (
+                    '<?xml version="1.0" encoding="UTF-8"?>\n'
+                    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+                    '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+                    '<plist version="1.0">\n<dict>\n'
+                    "  <key>Label</key><string>com.antigravity.livemonitor</string>\n"
+                    "  <key>ProgramArguments</key>\n  <array>\n"
+                    f"    <string>{_xml_escape(sys.executable)}</string>\n"
+                    f"    <string>{_xml_escape(server_py)}</string>\n"
+                    "    <string>--port</string>\n"
+                    f"    <string>{port}</string>\n"
+                    "  </array>\n"
+                    f"  <key>WorkingDirectory</key><string>{_xml_escape(str(APP_DIR.resolve()))}</string>\n"
+                    "  <key>RunAtLoad</key><true/>\n"
+                    "</dict>\n</plist>\n"
+                )
+                entry_path.write_text(plist, encoding="utf-8")
+                return True, ""
+
+            if sys.platform.startswith("linux"):
+                desktop = (
+                    "[Desktop Entry]\n"
+                    "Type=Application\n"
+                    "Name=Antigravity Live Monitor\n"
+                    "Comment=Zero-Token Chat & Token Telemetry Server\n"
+                    f'Exec="{sys.executable}" "{server_py}" --port {port}\n'
+                    f"Path={APP_DIR.resolve()}\n"
+                    "Terminal=false\n"
+                    "X-GNOME-Autostart-enabled=true\n"
+                )
+                entry_path.write_text(desktop, encoding="utf-8")
+                return True, ""
+
+            return False, f"Desteklenmeyen platform: {sys.platform}"
+        except Exception as exc:
+            return False, str(exc)
+
+    def get_autostart_status(self) -> dict[str, Any]:
+        with self._lock:
+            enabled = bool(self._accounts_cfg.get("autoStart", True))
+        entry_path = self._autostart_entry_path()
+        installed = bool(entry_path and entry_path.exists())
+        return {
+            "ok": True,
+            "enabled": enabled,
+            "installed": installed,
+            "platform": sys.platform,
+            "path": str(entry_path) if entry_path else "",
+        }
+
+    def set_autostart(self, enabled: bool) -> dict[str, Any]:
+        flag = bool(enabled)
+        ok, err = self._apply_os_autostart(flag)
+        if not ok:
+            st = self.get_autostart_status()
+            st["ok"] = False
+            st["error"] = err
+            return st
+        with self._lock:
+            self._accounts_cfg["autoStart"] = flag
+            self._save_accounts_cfg(self._accounts_cfg)
+            self._invalidate_caches()
+        return self.get_autostart_status()
+
+    def sync_autostart_on_boot(self) -> None:
+        """Ensure OS startup entry matches persisted autoStart preference (default True)."""
+        with self._lock:
+            enabled = bool(self._accounts_cfg.get("autoStart", True))
+        entry_path = self._autostart_entry_path()
+        if entry_path is None:
+            return
+        if enabled and not entry_path.exists():
+            self._apply_os_autostart(True)
+        elif not enabled and entry_path.exists():
+            self._apply_os_autostart(False)
 
     def _account_for_epoch(self, ep: float) -> str:
         switches = self._accounts_cfg.get("switches") or []
@@ -2850,6 +3007,7 @@ class MonitorEngine:
                 "range": range_key,
                 "allLoaded": self._all_loaded,
                 "uiTheme": _normalize_theme_id(self._accounts_cfg.get("uiTheme")) or DEFAULT_UI_THEME,
+                "autoStart": bool(self._accounts_cfg.get("autoStart", True)),
                 "themes": UI_THEMES,
                 "plans": PLAN_TIERS,
                 "summary": {
@@ -2884,6 +3042,7 @@ class MonitorEngine:
 def make_handler(engine: MonitorEngine):
     index_path = APP_DIR / "index.html"
     favicon_path = APP_DIR / "favicon.svg"
+    assets_dir = (APP_DIR / "assets").resolve()
     themes_dir = (APP_DIR / "themes").resolve()
     drafts_dir = (APP_DIR / "drafts").resolve()
     drafts_v2_dir = (APP_DIR / "drafts-v2").resolve()
@@ -2946,11 +3105,15 @@ def make_handler(engine: MonitorEngine):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
                 return
 
-            ctype = (
-                "application/javascript; charset=utf-8"
-                if ext == ".js"
-                else "text/html; charset=utf-8"
-            )
+            ctype_map = {
+                ".js": "application/javascript; charset=utf-8",
+                ".html": "text/html; charset=utf-8",
+                ".svg": "image/svg+xml; charset=utf-8",
+                ".png": "image/png",
+                ".ico": "image/x-icon",
+                ".json": "application/json; charset=utf-8",
+            }
+            ctype = ctype_map.get(ext, "application/octet-stream")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(content)))
@@ -3034,10 +3197,67 @@ def make_handler(engine: MonitorEngine):
                 return
 
             if path == "/api/ui/themes":
-                self._send_json({"uiTheme": engine.get_ui_theme(), "themes": UI_THEMES})
+                self._send_json(
+                    {
+                        "uiTheme": engine.get_ui_theme(),
+                        "autoStart": engine.get_autostart_status().get("enabled", True),
+                        "themes": UI_THEMES,
+                    }
+                )
                 return
 
-            if path in ("/favicon.svg", "/favicon.ico"):
+            if path == "/api/settings/autostart":
+                self._send_json(engine.get_autostart_status())
+                return
+
+            if path.startswith("/assets/"):
+                rel_name = path[len("/assets/"):]
+                self._serve_static_in_dir(
+                    assets_dir,
+                    rel_name,
+                    (".svg", ".png", ".ico"),
+                    extra_headers={"Cache-Control": "public, max-age=86400"},
+                )
+                return
+
+            if path == "/manifest.json":
+                icons: list[dict[str, Any]] = []
+                if (assets_dir / "logo-192.png").is_file():
+                    icons.append({"src": "/assets/logo-192.png", "sizes": "192x192", "type": "image/png"})
+                if (assets_dir / "logo-512.png").is_file():
+                    icons.append({"src": "/assets/logo-512.png", "sizes": "512x512", "type": "image/png"})
+                icons.append({"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"})
+                self._send_json(
+                    {
+                        "name": "Antigravity Live Monitor",
+                        "short_name": "AG Monitor",
+                        "description": "Zero-Token Antigravity Chat, Context & Quota Monitor",
+                        "start_url": "/",
+                        "display": "standalone",
+                        "background_color": "#141416",
+                        "theme_color": "#141416",
+                        "icons": icons,
+                    }
+                )
+                return
+
+            if path == "/favicon.ico":
+                ico_path = assets_dir / "logo.ico"
+                if ico_path.is_file():
+                    try:
+                        ico_bytes = ico_path.read_bytes()
+                        self.send_response(HTTPStatus.OK)
+                        self.send_header("Content-Type", "image/x-icon")
+                        self.send_header("Content-Length", str(len(ico_bytes)))
+                        self.send_header("Cache-Control", "public, max-age=86400")
+                        self.end_headers()
+                        self.wfile.write(ico_bytes)
+                        return
+                    except OSError:
+                        pass
+                path = "/favicon.svg"
+
+            if path == "/favicon.svg":
                 try:
                     svg = favicon_path.read_bytes()
                 except OSError:
@@ -3227,6 +3447,14 @@ def make_handler(engine: MonitorEngine):
                     self._send_json(res, status=400)
                 return
 
+            if path == "/api/settings/autostart":
+                if "enabled" not in payload:
+                    self._send_json({"ok": False, "error": "enabled boolean required"}, status=400)
+                    return
+                res = engine.set_autostart(bool(payload.get("enabled")))
+                self._send_json(res, status=200 if res.get("ok") else 500)
+                return
+
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
     return MonitorHandler
@@ -3266,6 +3494,17 @@ def main() -> None:
         action="store_true",
         help="Backfill all historical numeric turn metrics into turns_history.jsonl and exit",
     )
+    parser.add_argument(
+        "--autostart",
+        choices=("on", "off"),
+        default=None,
+        help="Enable or disable OS login autostart and exit",
+    )
+    parser.add_argument(
+        "--no-autostart-sync",
+        action="store_true",
+        help="Skip syncing OS login autostart entry on server boot",
+    )
     args = parser.parse_args()
 
     engine = MonitorEngine(
@@ -3273,10 +3512,20 @@ def main() -> None:
         accounts_file=Path(args.accounts_file),
         turns_history_file=Path(args.turns_file),
     )
+    engine.port = args.port
+    if args.autostart is not None:
+        res = engine.set_autostart(args.autostart == "on")
+        print(json.dumps(res, ensure_ascii=False, indent=2), flush=True)
+        return
     if args.backfill_turns:
         stats = engine.backfill_turns_history()
         print(json.dumps(stats, ensure_ascii=False, indent=2), flush=True)
         return
+    if (
+        not args.no_autostart_sync
+        and Path(args.accounts_file).resolve() == ACCOUNTS_FILE.resolve()
+    ):
+        engine.sync_autostart_on_boot()
     engine.start_warmup()
     server = ThreadingHTTPServer((args.host, args.port), make_handler(engine))
     server.daemon_threads = True

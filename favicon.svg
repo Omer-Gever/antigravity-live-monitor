@@ -1,13 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs>
-    <linearGradient id="ag-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="55%" stop-color="#06b6d4"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#ag-bg)"/>
-  <rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
-  <path d="M15.5 47.5 L28.8 15.2 C29.9 12.6 34.1 12.6 35.2 15.2 L48.5 47.5 L40.3 47.5 L32 26.2 L23.7 47.5 Z" fill="#06131c"/>
-  <circle cx="32" cy="42.5" r="4.6" fill="#06131c"/>
+  <path d="M 32 4 C 44.5 4 52 4 56 8 C 60 12 60 19.5 60 32 C 60 44.5 60 52 56 56 C 52 60 44.5 60 32 60 C 19.5 60 12 60 8 56 C 4 52 4 44.5 4 32 C 4 19.5 4 12 8 8 C 12 4 19.5 4 32 4 Z" fill="#141416"/>
+  <path d="M 24 12 L 40 12 L 44.8 28 L 36.3 28 L 33.9 20 L 30.1 20 L 20.5 52 L 12 52 Z" fill="#F4F2EC"/>
+  <path d="M 32.8 36 L 47.2 36 L 52 52 L 43.5 52 L 41.1 44 L 30.4 44 Z" fill="#E04F26"/>
 </svg>
