@@ -411,6 +411,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
+      flex-shrink: 0;
     }
     .sb-acc-item.active {
       border-color: var(--accent);
@@ -1726,6 +1727,12 @@
       if (url === "/api/accounts/switch") {
         wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
         wu.activeAccountId = body.accountId;
+      } else if (url === "/api/accounts/reorder") {
+        const ids = Array.isArray(body.accountIds) ? body.accountIds : [];
+        const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+        if (ids.length === wu.accounts.length && ids.every((id) => byId.has(id))) {
+          wu.accounts = ids.map((id) => byId.get(id));
+        }
       } else if (url === "/api/accounts/add") {
         if (wu.accounts.length >= 16) return;
         const p = planMap[body.plan] || planMap.pro;
@@ -1834,6 +1841,7 @@
       const busy = !force && (
         Boolean(state.confirmDeleteAccId) ||
         Boolean(state.renamingAccId) ||
+        Boolean(window.AccountDnd && window.AccountDnd.isDragging()) ||
         (activeEl && listEl.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT"))
       );
 
@@ -1901,7 +1909,7 @@
                </div>`
             : "";
 
-          return `<div class="sb-acc-item ${acc.isActive ? "active" : ""}">
+          return `<div class="sb-acc-item ${acc.isActive ? "active" : ""}" data-account-id="${esc(acc.id)}">
             <div class="sb-acc-row1">${nameBlock}</div>
             ${confirmHtml}
             <div class="sb-acc-row2">
@@ -2038,7 +2046,51 @@
       obsEl.querySelectorAll("[data-del-obs]").forEach((b) => {
         b.addEventListener("click", () => postJson("/api/observations/delete", { id: b.dataset.delObs }));
       });
+      attachAccountDnd(listEl);
     }
+
+    let pendingDndSnap = null;
+    let dndEndBound = false;
+    function reorderSnapshotAccounts(snap, orderedIds) {
+      const wu = snap && snap.windowUsage;
+      if (!wu || !Array.isArray(wu.accounts) || !Array.isArray(orderedIds)) return;
+      const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+      const next = orderedIds.map((id) => byId.get(id)).filter(Boolean);
+      if (next.length === wu.accounts.length) wu.accounts = next;
+    }
+    function attachAccountDnd(containerEl) {
+      if (!window.AccountDnd || !containerEl) return;
+      if (!dndEndBound) {
+        dndEndBound = true;
+        window.AccountDnd.onDragEnd((info) => {
+          if (!pendingDndSnap) return;
+          const s = pendingDndSnap;
+          pendingDndSnap = null;
+          if (info && info.changed && Array.isArray(info.orderedIds)) {
+            reorderSnapshotAccounts(s, info.orderedIds);
+          }
+          state.snapshot = s;
+          render();
+        });
+      }
+      window.AccountDnd.attach(containerEl, {
+        itemSelector: "[data-account-id]",
+        idAttr: "data-account-id",
+        onReorder: async (orderedIds) => {
+          reorderSnapshotAccounts(state.snapshot, orderedIds);
+          if (state.isDemo || state.offlineDemo || state.isOfflineDemo) {
+            return postJson("/api/accounts/reorder", { accountIds: orderedIds });
+          }
+          const res = await fetch("/api/accounts/reorder", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accountIds: orderedIds }),
+          });
+          return res.ok;
+        },
+      });
+    }
+    window.addEventListener("DOMContentLoaded", () => attachAccountDnd($("accountsList")));
 
     function resolveCtxLimit(m, mult = 1, isCum = false) {
       const safeMult = Math.max(1, Number(mult) || 1);
@@ -2422,6 +2474,10 @@
             if (parsed.range && parsed.range !== state.range) return;
             const firstLoad = !state.snapshot;
             state.isOfflineDemo = false;
+            if (window.AccountDnd && window.AccountDnd.isDragging()) {
+              pendingDndSnap = parsed;
+              return;
+            }
             state.snapshot = parsed;
             render();
             if (firstLoad && parsed.conversations && parsed.conversations[0]) {
@@ -2600,6 +2656,7 @@
       if (!state.snapshot) fetchOnce();
     }, 900);
   </script>
+  <script src="/themes/account-dnd.js" defer></script>
   <script src="./theme-switcher.js" data-theme-id="07-macos-native"></script>
 </body>
 </html>

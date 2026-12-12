@@ -363,27 +363,44 @@
 
     /* Account Quota Ledger Tickets */
     .tickets-sheet {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
-      background: var(--rule);
-      gap: 1px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: var(--paper);
+      gap: 0;
       border: 1px solid var(--rule);
       border-top: none;
     }
 
     .acc-ticket {
+      flex: 0 1 25%;
+      min-width: 260px;
       background: var(--sheet);
       padding: 14px 16px;
       display: flex;
       flex-direction: column;
       gap: 11px;
       position: relative;
-      min-width: 0;
+      box-shadow: 0 0 0 1px var(--rule);
     }
 
     .acc-ticket.active {
       background: var(--sheet-tint);
-      box-shadow: inset 0 3px 0 var(--forest);
+      box-shadow: 0 0 0 1px var(--rule), inset 0 3px 0 var(--forest);
+      z-index: 1;
+    }
+
+    @media (max-width: 1180px) {
+      .acc-ticket {
+        flex: 0 1 50%;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .acc-ticket {
+        flex: 0 1 100%;
+        min-width: 0;
+      }
     }
 
     .ticket-head {
@@ -2206,6 +2223,12 @@
       if (url === "/api/accounts/switch") {
         wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
         wu.activeAccountId = body.accountId;
+      } else if (url === "/api/accounts/reorder") {
+        const ids = Array.isArray(body.accountIds) ? body.accountIds : [];
+        const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+        if (ids.length === wu.accounts.length && ids.every((id) => byId.has(id))) {
+          wu.accounts = ids.map((id) => byId.get(id));
+        }
       } else if (url === "/api/accounts/add") {
         if (wu.accounts.length >= 16) return false;
         const p = planMap[body.plan] || planMap.pro;
@@ -2369,6 +2392,7 @@
       const activeEl = document.activeElement;
       const interacting = !forceGridRender && (
         Boolean(state.confirmDeleteAccId) ||
+        Boolean(window.AccountDnd && window.AccountDnd.isDragging()) ||
         (activeEl && grid.contains(activeEl) && (activeEl.tagName === "SELECT" || activeEl.tagName === "INPUT"))
       );
 
@@ -2420,7 +2444,7 @@
               </div>`
             : "";
 
-          return `<article class="acc-ticket ${acc.isActive ? "active" : ""}">
+          return `<article class="acc-ticket ${acc.isActive ? "active" : ""}" data-account-id="${esc(acc.id)}">
             <div class="ticket-head">
               <div class="ticket-id-name" data-name-wrap="${esc(acc.id)}">
                 <span class="ticket-idx">${idxLabel}</span>
@@ -2564,8 +2588,52 @@
         });
       }
 
+      attachAccountDnd(grid);
       renderQuotaControls(wu);
     }
+
+    let pendingDndSnap = null;
+    let dndEndBound = false;
+    function reorderSnapshotAccounts(snap, orderedIds) {
+      const wu = snap && snap.windowUsage;
+      if (!wu || !Array.isArray(wu.accounts) || !Array.isArray(orderedIds)) return;
+      const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+      const next = orderedIds.map((id) => byId.get(id)).filter(Boolean);
+      if (next.length === wu.accounts.length) wu.accounts = next;
+    }
+    function attachAccountDnd(containerEl) {
+      if (!window.AccountDnd || !containerEl) return;
+      if (!dndEndBound) {
+        dndEndBound = true;
+        window.AccountDnd.onDragEnd((info) => {
+          if (!pendingDndSnap) return;
+          const s = pendingDndSnap;
+          pendingDndSnap = null;
+          if (info && info.changed && Array.isArray(info.orderedIds)) {
+            reorderSnapshotAccounts(s, info.orderedIds);
+          }
+          state.snapshot = s;
+          render();
+        });
+      }
+      window.AccountDnd.attach(containerEl, {
+        itemSelector: "[data-account-id]",
+        idAttr: "data-account-id",
+        onReorder: async (orderedIds) => {
+          reorderSnapshotAccounts(state.snapshot, orderedIds);
+          if (state.isDemo || state.offlineDemo || state.isOfflineDemo) {
+            return postJson("/api/accounts/reorder", { accountIds: orderedIds });
+          }
+          const res = await fetch("/api/accounts/reorder", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accountIds: orderedIds }),
+          });
+          return res.ok;
+        },
+      });
+    }
+    window.addEventListener("DOMContentLoaded", () => attachAccountDnd($("accountsGrid")));
 
     function renderQuotaControls(wu) {
       const accounts = wu.accounts || [];
@@ -3087,8 +3155,12 @@
             if (parsed.range && parsed.range !== state.range) return;
             state.isDemo = false;
             state.loadingRange = false;
-            state.snapshot = parsed;
             streamEl.innerHTML = `<span class="ink-marker live"></span> CANLI AKIŞ`;
+            if (window.AccountDnd && window.AccountDnd.isDragging()) {
+              pendingDndSnap = parsed;
+              return;
+            }
+            state.snapshot = parsed;
             render();
           } catch (_) {}
         });
@@ -3285,6 +3357,7 @@
       if (!state.snapshot) fetchOnce();
     }, 1100);
   </script>
+  <script src="/themes/account-dnd.js" defer></script>
   <script src="./theme-switcher.js" data-theme-id="01-swiss-editorial"></script>
 </body>
 </html>

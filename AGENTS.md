@@ -88,7 +88,7 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 | --- | --- |
 | `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 17-tema yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
 | `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 17 tema arası geçiş sağlar) |
-| `themes/` | 17 yerleşik üretim teması (`01-swiss-editorial.html` .. `17-amiga-workstation.html`) ve paylaşımlı sıfır-bağımlılık bukalemun seçici (`themes/theme-switcher.js`) |
+| `themes/` | 17 yerleşik üretim teması (`01-swiss-editorial.html` .. `17-amiga-workstation.html`), paylaşımlı bukalemun tema seçici (`themes/theme-switcher.js`) ve 60fps FLIP sürükle-bırak hesap sıralayıcı (`themes/account-dnd.js`) |
 | `drafts/` | Yan yana canlı tasarım karşılaştırma galerisi (`drafts/index.html` ve referans şablonlar) |
 | `docs/screenshots/` | İzole/anonimleştirilmiş örnek verilerle üretilmiş `1440×900` tema ve galeri ekran görüntüleri |
 | `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` tercihi, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
@@ -107,7 +107,7 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 
 ### HTTP / SSE Uç Noktaları
 - `GET /` (veya `GET /?theme=<01..17|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
-- `GET /themes/<id>.html` ve `GET /themes/theme-switcher.js` — Tema dosyalarını ve bukalemun tema seçici betiğini güvenli `pathlib` doğrulamasıyla sunar
+- `GET /themes/<id>.html`, `GET /themes/theme-switcher.js` ve `GET /themes/account-dnd.js` — Tema dosyalarını, bukalemun tema seçiciyi ve 60fps sürükle-bırak motorunu güvenli `pathlib` doğrulamasıyla sunar
 - `GET /drafts` — Tekli / 2'li yan yana canlı arayüz karşılaştırma galerisi (`drafts/index.html`)
 - `GET /api/settings/autostart` & `POST /api/settings/autostart` — Sistem açılışında otomatik başlatma durumunu okur/değiştirir (`{"enabled": true|false}`, varsayılan `true`, `accounts.json` içinde `autoStart` olarak saklanır ve Windows Startup / macOS LaunchAgent / Linux XDG autostart kaydını senkronlar)
 - `GET /manifest.json`, `GET /favicon.ico`, `GET /favicon.svg`, `GET /assets/<dosya>` — Web App Manifest ve uygulama logolarını sunar
@@ -120,6 +120,7 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 - `POST /api/accounts/add` — Yeni hesap profili ekler (`{"name": "İş", "plan": "ultra-5x"}`, en fazla 16 hesap)
 - `POST /api/accounts/delete` — Hesap profilini kaldırır (`{"accountId": "acc-4"}`, en az 1 hesap kalmalıdır)
 - `POST /api/accounts/update` — Hesap adı, abonelik planı (`pro` | `ultra-5x` | `ultra-20x` | `custom`) veya manuel limitleri günceller
+- `POST /api/accounts/reorder` — Hesap kartlarının sırasını atomik olarak yeniden düzenler (`{"accountIds": ["acc-2", "acc-1", ...]}`) ve mevcut gözlem/geçiş/plan verilerini koruyarak `accounts.json` içine kalıcılaştırır
 - `POST /api/quota/sync` & `POST /api/accounts/calibrate` — Kalan `%` gözlemi / kalibrasyon kaydı ekler ve öğrenme motorunu günceller
 - `POST /api/quota/reset` — Seçili hesap için 5 saatlik / 7 günlük pencere sıfırlama işaretçisi kaydeder
 - `POST /api/accounts/apply-learned` — Keşfedilen AI Pro (`1×`) temel limitlerini `custom` dışı tüm hesaplara plan çarpanıyla uygular

@@ -384,24 +384,31 @@
     }
 
     .feeder-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 1px;
-      background-color: var(--hmi-etched);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: stretch;
+      gap: 6px;
+      padding: 6px 8px;
+      background-color: var(--hmi-sunken);
       border-bottom: 1px solid var(--hmi-etched);
     }
 
     .feeder-bay {
+      flex: 0 1 calc(25% - 5px);
+      width: calc(25% - 5px);
+      min-width: 280px;
       background-color: var(--hmi-panel);
+      border: 1px solid var(--hmi-etched);
       padding: 7px 10px;
       display: flex;
       flex-direction: column;
       gap: 5px;
-      min-width: 0;
     }
 
     .feeder-bay.active {
       background-color: #2E353D;
+      border-color: var(--isa-running);
       border-left: 3px solid var(--isa-running);
     }
 
@@ -1085,6 +1092,11 @@
     .fp-log-table th:last-child, .fp-log-table td:last-child { width: 88px; text-align: left; }
 
     @media (max-width: 1200px) {
+      .feeder-bay {
+        flex: 0 1 calc(50% - 3px);
+        width: calc(50% - 3px);
+        min-width: 260px;
+      }
       .scada-workspace.faceplate-open {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -1099,6 +1111,14 @@
       table.isa-grid th.col-spark,
       table.isa-grid td.cell-spark {
         display: none;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .feeder-bay {
+        flex: 0 1 100%;
+        width: 100%;
+        min-width: 0;
       }
     }
   </style>
@@ -1832,8 +1852,7 @@
       const s = snap.summary || {};
       const wu = snap.windowUsage || {};
       const accounts = wu.accounts || [];
-      const shownAccs = accounts.slice(0, 6);
-      const extraAccCount = Math.max(0, accounts.length - shownAccs.length);
+      const shownAccs = accounts.slice(0, 16);
 
       // Collect live active conversations/children for Stage 3 Load Feeders
       const activeLoads = [];
@@ -1860,12 +1879,17 @@
       const shownLoads = activeLoads.slice(0, 4);
 
       const rowCount = Math.max(shownAccs.length, 3, shownLoads.length + 1);
-      const rowStep = 42;
-      const topPad = 38;
-      const svgH = Math.max(216, topPad + rowCount * rowStep + 22);
+      const rowStep = shownAccs.length <= 6 ? 42 : shownAccs.length <= 10 ? 36 : 32;
+      const cardH = rowStep >= 40 ? 32 : rowStep >= 36 ? 28 : 26;
+      const cardHalf = cardH / 2;
+      const topPad = 36;
+      const botPad = 24;
+      const svgH = Math.max(216, topPad + rowCount * rowStep + botPad);
       const busTop = 30;
       const busBot = svgH - 18;
       const midY = Math.round((busTop + busBot) / 2);
+      const breakerSpan = Math.max(0, (shownAccs.length - 1) * rowStep);
+      const breakerStartY = Math.max(busTop + cardHalf + 4, Math.round(midY - breakerSpan / 2));
 
       const apiOnline = !state.isDemo && snap.mode === "hybrid";
       const diskColor = "#4DA3FF";
@@ -1873,9 +1897,9 @@
       const hasRunning = (s.runningCount || 0) > 0 || activeLoads.length > 0;
       const loadBusColor = hasRunning ? "#5CE68A" : "#4DA3FF";
 
-      // Stage 2: Account Circuit Breaker Nodes (x: 250 -> 585)
+      // Stage 2: Account Circuit Breaker Nodes (x: 250 -> 585), dynamically centered for 1..16 accounts
       const breakerNodesSvg = shownAccs.map((acc, idx) => {
-        const y = topPad + idx * rowStep + 14;
+        const y = breakerStartY + idx * rowStep;
         const isClosed = Boolean(acc.isActive);
         const rem5 = Math.max(0, Math.min(100, Number(acc.last5h?.remainPct ?? 100)));
         const rem7 = Math.max(0, Math.min(100, Number(acc.last7d?.remainPct ?? 100)));
@@ -1897,7 +1921,7 @@
         const switchSymbol = isClosed
           ? `<line x1="276" y1="${y}" x2="306" y2="${y}" stroke="#5CE68A" stroke-width="3" />
              <rect x="287" y="${y - 4}" width="8" height="8" fill="#5CE68A" />`
-          : `<line x1="276" y1="${y}" x2="302" y2="${y - 10}" stroke="#6C737E" stroke-width="2" />`;
+          : `<line x1="276" y1="${y}" x2="302" y2="${y - 9}" stroke="#6C737E" stroke-width="2" />`;
 
         const outWire = isClosed
           ? `<line x1="564" y1="${y}" x2="610" y2="${y}" stroke="${loadBusColor}" stroke-width="2.4" />
@@ -1912,20 +1936,18 @@
           ${switchSymbol}
           <circle cx="306" cy="${y}" r="2.5" fill="${swColor}" />
           <line x1="306" y1="${y}" x2="322" y2="${y}" stroke="${swColor}" stroke-width="${isClosed ? 2.4 : 1.3}" />
-          <rect class="breaker-bg" x="322" y="${y - 16}" width="242" height="32" fill="${cardFill}" stroke="${cardStroke}" stroke-width="${isClosed ? 1.6 : 1}" />
-          <text x="330" y="${y - 3}" fill="${isClosed ? "#5CE68A" : "#9FA6B0"}" font-family="Consolas, monospace" font-size="10.5" font-weight="700">${qCode} ${esc(trunc(acc.name, 14))}</text>
-          <text x="458" y="${y - 3}" fill="#9FA6B0" font-family="Consolas, monospace" font-size="9.5">[${esc(pShort)}]</text>
-          <text x="557" y="${y - 3}" text-anchor="end" fill="${highLoad ? "#FFB84D" : "#E6E8EB"}" font-family="Consolas, monospace" font-size="10" font-weight="700">${isClosed ? "KAPALI" : "AÇIK"}</text>
-          <rect x="330" y="${y + 4}" width="${barW}" height="6" fill="#181A1E" stroke="#4A4F57" stroke-width="0.8" />
-          <rect x="330" y="${y + 4}" width="${fill5W}" height="6" fill="${fill5Color}" />
-          <text x="394" y="${y + 10}" fill="#E6E8EB" font-family="Consolas, monospace" font-size="9.5">5S YÜK:%${load5.toFixed(0)} | 7G:%${load7.toFixed(0)}</text>
+          <rect class="breaker-bg" x="322" y="${y - cardHalf}" width="242" height="${cardH}" fill="${cardFill}" stroke="${cardStroke}" stroke-width="${isClosed ? 1.6 : 1}" />
+          <text x="330" y="${y - 2}" fill="${isClosed ? "#5CE68A" : "#9FA6B0"}" font-family="Consolas, monospace" font-size="10.5" font-weight="700">${qCode} ${esc(trunc(acc.name, 14))}</text>
+          <text x="458" y="${y - 2}" fill="#9FA6B0" font-family="Consolas, monospace" font-size="9.5">[${esc(pShort)}]</text>
+          <text x="557" y="${y - 2}" text-anchor="end" fill="${highLoad ? "#FFB84D" : "#E6E8EB"}" font-family="Consolas, monospace" font-size="10" font-weight="700">${isClosed ? "KAPALI" : "AÇIK"}</text>
+          <rect x="330" y="${y + 3}" width="${barW}" height="6" fill="#181A1E" stroke="#4A4F57" stroke-width="0.8" />
+          <rect x="330" y="${y + 3}" width="${fill5W}" height="6" fill="${fill5Color}" />
+          <text x="394" y="${y + 9}" fill="#E6E8EB" font-family="Consolas, monospace" font-size="9.5">5S YÜK:%${load5.toFixed(0)} | 7G:%${load7.toFixed(0)}</text>
           ${outWire}
         </g>`;
       }).join("");
 
-      const extraAccNote = extraAccCount > 0
-        ? `<text x="324" y="${svgH - 6}" fill="#9FA6B0" font-family="Consolas, monospace" font-size="9.5">+${extraAccCount} ek fider aşağıda listeleniyor</text>`
-        : "";
+      const extraAccNote = "";
 
       // Stage 3: Running Conversation Load Feeders (x: 610 -> 890)
       let loadNodesSvg = "";
@@ -1938,8 +1960,11 @@
           <line x1="864" y1="${midY}" x2="908" y2="${midY}" stroke="#4DA3FF" stroke-width="1.8" />
         </g>`;
       } else {
+        const loadStep = 44;
+        const loadSpan = Math.max(0, (shownLoads.length - 1) * loadStep);
+        const loadStartY = Math.max(busTop + 20, Math.round(midY - loadSpan / 2));
         loadNodesSvg = shownLoads.map((ld, idx) => {
-          const y = topPad + idx * 44 + 18;
+          const y = loadStartY + idx * loadStep;
           return `<g class="svg-load-node" data-svg-inspect="${esc(ld.id)}">
             <title>${esc(ld.label)} — Denetim Faceplate açmak için tıklayın</title>
             <line x1="610" y1="${y}" x2="642" y2="${y}" stroke="#5CE68A" stroke-width="2" />
@@ -2169,6 +2194,12 @@
         if (!acc) return false;
         if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
         if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+      } else if (url === "/api/accounts/reorder") {
+        if (Array.isArray(body.accountIds)) {
+          const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+          const reordered = body.accountIds.map((id) => byId.get(id)).filter(Boolean);
+          if (reordered.length === wu.accounts.length) wu.accounts = reordered;
+        }
       } else if (url === "/api/observations/delete") {
         wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
       }
@@ -2220,6 +2251,11 @@
       }
 
       const grid = $("accountsGrid");
+      const isDraggingAcc = Boolean(window.AccountDnd && window.AccountDnd.isDragging && window.AccountDnd.isDragging());
+      if (isDraggingAcc) {
+        state.pendingQuotaRender = true;
+        return;
+      }
       const activeEl = document.activeElement;
       const interactingInGrid = !forceGridRender && (
         Boolean(state.confirmDeleteAccId) ||
@@ -2275,7 +2311,7 @@
 
           const qCode = `Q${String(idx + 1).padStart(2, "0")}`;
 
-          return `<div class="feeder-bay ${acc.isActive ? "active" : ""}">
+          return `<div class="feeder-bay ${acc.isActive ? "active" : ""}" data-account-id="${esc(acc.id)}">
             <div class="bay-head">
               <div class="bay-id-wrap" data-name-wrap="${esc(acc.id)}">
                 <span class="isa-lamp ${acc.isActive ? "lime" : ""}"></span>
@@ -2402,10 +2438,35 @@
             }
           });
         });
+
+        attachScadaAccountDnd(grid);
       }
 
       renderQuotaControls(wu);
     }
+
+    function attachScadaAccountDnd(grid) {
+      if (!grid || !window.AccountDnd || typeof window.AccountDnd.attach !== "function") return;
+      if (!state.dndEndRegistered && typeof window.AccountDnd.onDragEnd === "function") {
+        state.dndEndRegistered = true;
+        window.AccountDnd.onDragEnd(() => {
+          if (state.pendingQuotaRender && state.snapshot) {
+            state.pendingQuotaRender = false;
+            renderQuota(state.snapshot, true);
+          }
+        });
+      }
+      window.AccountDnd.attach(grid, {
+        itemSelector: ".feeder-bay",
+        idAttr: "data-account-id",
+        ignoreSelector: "button, input, select, textarea, a, [contenteditable]",
+        onReorder: async (orderedIds) => {
+          const ok = await postJson("/api/accounts/reorder", { accountIds: orderedIds });
+          if (!ok) throw new Error("Fider sırası kaydedilemedi");
+        }
+      });
+    }
+    window.addEventListener("DOMContentLoaded", () => attachScadaAccountDnd($("accountsGrid")));
 
     function renderQuotaControls(wu) {
       const accounts = wu.accounts || [];
@@ -3135,6 +3196,7 @@
       if (!state.snapshot) fetchOnce();
     }, 1200);
   </script>
+  <script src="/themes/account-dnd.js" defer></script>
   <script src="/themes/theme-switcher.js" data-theme-id="15-scada-isometric"></script>
 </body>
 </html>

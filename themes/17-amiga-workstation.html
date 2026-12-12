@@ -504,13 +504,15 @@
       min-height: 0;
       overflow-y: auto;
       margin: 4px 5px;
-      padding: 4px;
+      padding: 5px;
+      background: var(--pewter-dark);
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
     }
 
     .nx-acc-card {
+      flex: 0 0 auto;
       background: var(--platinum);
       border-top: 1px solid var(--hi);
       border-left: 1px solid var(--hi);
@@ -1924,6 +1926,12 @@
           if (!acc) return;
           if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
           if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+        } else if (url === "/api/accounts/reorder") {
+          if (Array.isArray(body.accountIds)) {
+            const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+            const reordered = body.accountIds.map((id) => byId.get(id)).filter(Boolean);
+            if (reordered.length === wu.accounts.length) wu.accounts = reordered;
+          }
         } else if (url === "/api/observations/delete") {
           wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
         }
@@ -1948,6 +1956,29 @@
         '</svg>';
       }
 
+      function attachNextAccountDnd(wellEl) {
+        if (!wellEl || !window.AccountDnd || typeof window.AccountDnd.attach !== "function") return;
+        if (!state.dndEndRegistered && typeof window.AccountDnd.onDragEnd === "function") {
+          state.dndEndRegistered = true;
+          window.AccountDnd.onDragEnd(() => {
+            if (state.pendingAccountsRender && state.snapshot) {
+              state.pendingAccountsRender = false;
+              renderAccountsWindow(state.snapshot, true);
+            }
+          });
+        }
+        window.AccountDnd.attach(wellEl, {
+          itemSelector: ".nx-acc-card",
+          idAttr: "data-account-id",
+          ignoreSelector: "button, input, select, textarea, a, [contenteditable]",
+          onReorder: async (orderedIds) => {
+            const ok = await postJson("/api/accounts/reorder", { accountIds: orderedIds });
+            if (!ok) throw new Error("Hesap sırası kaydedilemedi");
+          }
+        });
+      }
+      window.addEventListener("DOMContentLoaded", () => attachNextAccountDnd($("accountsWell")));
+
       function renderAccountsWindow(snap, force) {
         const wu = snap.windowUsage;
         if (!wu || !wu.accounts) return;
@@ -1964,6 +1995,11 @@
         }
 
         const wellEl = $("accountsWell");
+        const isDraggingAcc = Boolean(window.AccountDnd && window.AccountDnd.isDragging && window.AccountDnd.isDragging());
+        if (isDraggingAcc) {
+          state.pendingAccountsRender = true;
+          return;
+        }
         const activeEl = document.activeElement;
         const busy = !force && (
           Boolean(state.confirmDeleteAccId) ||
@@ -2031,7 +2067,7 @@
                 '</div>'
               : '';
 
-            return '<div class="nx-acc-card ' + (acc.isActive ? "active" : "") + '">' +
+            return '<div class="nx-acc-card ' + (acc.isActive ? "active" : "") + '" data-account-id="' + esc(acc.id) + '">' +
               '<div class="nx-acc-head">' + topHtml + '</div>' +
               confirmHtml +
               '<div class="nx-acc-mid">' +
@@ -2126,6 +2162,8 @@
               }
             });
           });
+
+          attachNextAccountDnd(wellEl);
         }
 
         const syncSel = $("syncAccSelect");
@@ -2789,6 +2827,7 @@
       }, 850);
     })();
   </script>
+  <script src="/themes/account-dnd.js" defer></script>
   <script src="/themes/theme-switcher.js" data-theme-id="17-amiga-workstation"></script>
 </body>
 </html>

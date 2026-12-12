@@ -735,6 +735,8 @@ class MonitorEngine:
         self._api_error = ""
         self._api_retry_after: float = 0.0
         self._last_scan_epoch = 0.0
+        self._state_rev = 0
+        self._state_cv = threading.Condition()
         self._accounts_cfg: dict[str, Any] = self._load_accounts_cfg()
         self._ledger_lock = threading.Lock()
         self._ledger_max_turn: dict[str, int] = self._load_ledger_index()
@@ -874,9 +876,27 @@ class MonitorEngine:
             "path": str(self.turns_history_file),
         }
 
+    def _bump_state_rev(self) -> int:
+        with self._state_cv:
+            self._state_rev += 1
+            rev = self._state_rev
+            self._state_cv.notify_all()
+            return rev
+
+    def get_state_rev(self) -> int:
+        with self._state_cv:
+            return self._state_rev
+
+    def wait_for_state_change(self, last_rev: int, timeout: float = 1.5) -> int:
+        with self._state_cv:
+            if self._state_rev == last_rev:
+                self._state_cv.wait(timeout=timeout)
+            return self._state_rev
+
     def _invalidate_caches(self) -> None:
         self._window_cache = None
         self._snapshot_cache.clear()
+        self._bump_state_rev()
 
     def warmup(self) -> None:
         """Preload 7-day transcripts and recent disk conversations in background."""
@@ -971,14 +991,42 @@ class MonitorEngine:
         self._save_accounts_cfg(cfg)
         return cfg
 
-    def _save_accounts_cfg(self, cfg: dict[str, Any]) -> None:
+    def _save_accounts_cfg(self, cfg: dict[str, Any]) -> bool:
+        tmp_path: Path | None = None
         try:
             self.accounts_file.parent.mkdir(parents=True, exist_ok=True)
-            self.accounts_file.write_text(
-                json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+            payload = json.dumps(cfg, ensure_ascii=False, indent=2)
+            tmp_name = f".{self.accounts_file.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+            tmp_path = self.accounts_file.parent / tmp_name
+            with tmp_path.open("w", encoding="utf-8") as f:
+                f.write(payload)
+                f.flush()
+                try:
+                    os.fsync(f.fileno())
+                except OSError:
+                    pass
+            last_err: OSError | None = None
+            for attempt in range(3):
+                try:
+                    os.replace(tmp_path, self.accounts_file)
+                    tmp_path = None
+                    last_err = None
+                    break
+                except PermissionError as exc:
+                    last_err = exc
+                    if attempt < 2:
+                        time.sleep(0.015)
+            if last_err is not None:
+                raise last_err
+            return True
         except OSError:
-            pass
+            if tmp_path is not None:
+                try:
+                    if tmp_path.exists():
+                        tmp_path.unlink()
+                except OSError:
+                    pass
+            return False
 
     def get_ui_theme(self) -> str:
         with self._lock:
@@ -1343,6 +1391,66 @@ class MonitorEngine:
                 "ok": True,
                 "deletedAccountId": acc_id,
                 "activeAccountId": self._accounts_cfg.get("activeAccountId"),
+            }
+
+    def reorder_accounts(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST /api/accounts/reorder — Reorder accounts atomically while preserving all fields."""
+        raw_ids = payload.get("accountIds")
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return {
+                "ok": False,
+                "error": "Geçersiz istek: accountIds boş olmayan bir hesap kimliği listesi olmalıdır",
+            }
+        cleaned_ids: list[str] = []
+        seen: set[str] = set()
+        for item in raw_ids:
+            if not isinstance(item, str) or not item.strip():
+                return {
+                    "ok": False,
+                    "error": "Geçersiz hesap kimliği: tüm accountIds öğeleri boş olmayan metin olmalıdır",
+                }
+            if item in seen:
+                return {
+                    "ok": False,
+                    "error": f"Tekrarlanan hesap kimliği gönderilemez: {item}",
+                }
+            seen.add(item)
+            cleaned_ids.append(item)
+
+        with self._lock:
+            accounts = self._accounts_cfg.get("accounts") or []
+            acc_by_id: dict[str, dict[str, Any]] = {
+                str(a["id"]): a for a in accounts if isinstance(a, dict) and a.get("id")
+            }
+            unknown = [aid for aid in cleaned_ids if aid not in acc_by_id]
+            if unknown:
+                return {
+                    "ok": False,
+                    "error": f"Bilinmeyen hesap kimliği: {', '.join(unknown)}",
+                }
+            missing = [aid for aid in acc_by_id if aid not in seen]
+            if missing:
+                return {
+                    "ok": False,
+                    "error": f"Eksik hesap kimliği: {', '.join(missing)}",
+                }
+            current_order = [str(a["id"]) for a in accounts if isinstance(a, dict) and a.get("id")]
+            changed = cleaned_ids != current_order
+            if changed:
+                reordered = [acc_by_id[aid] for aid in cleaned_ids]
+                candidate_cfg = dict(self._accounts_cfg)
+                candidate_cfg["accounts"] = reordered
+                if not self._save_accounts_cfg(candidate_cfg):
+                    return {
+                        "ok": False,
+                        "error": "Hesap sıralaması diske kaydedilemedi",
+                    }
+                self._accounts_cfg["accounts"] = reordered
+                self._invalidate_caches()
+            return {
+                "ok": True,
+                "accountIds": cleaned_ids,
+                "changed": changed,
             }
 
     def _get_weights(self) -> tuple[float, float, float]:
@@ -3163,6 +3271,10 @@ def make_handler(engine: MonitorEngine):
                 self._serve_static_in_dir(themes_dir, "theme-switcher.js", (".js",))
                 return
 
+            if path in ("/account-dnd.js", "/themes/account-dnd.js"):
+                self._serve_static_in_dir(themes_dir, "account-dnd.js", (".js",))
+                return
+
             if path in ("/themes", "/themes/"):
                 active_id = engine.get_ui_theme()
                 self._serve_static_in_dir(
@@ -3307,6 +3419,7 @@ def make_handler(engine: MonitorEngine):
                 last_ping = time.time()
                 try:
                     while True:
+                        cur_rev = engine.get_state_rev()
                         snap = engine.get_snapshot(
                             limit=limit,
                             include_archived=include_archived,
@@ -3376,7 +3489,7 @@ def make_handler(engine: MonitorEngine):
                             ping = f"event: ping\ndata: {{\"t\": {now:.3f}}}\n\n".encode("utf-8")
                             self.wfile.write(ping)
                             self.wfile.flush()
-                        time.sleep(1.5)
+                        engine.wait_for_state_change(cur_rev, timeout=1.5)
                 except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                     return
 
@@ -3418,6 +3531,10 @@ def make_handler(engine: MonitorEngine):
                 return
             if path == "/api/accounts/delete":
                 res = engine.delete_account(payload)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/accounts/reorder":
+                res = engine.reorder_accounts(payload)
                 self._send_json(res, status=200 if res.get("ok") else 400)
                 return
             if path == "/api/accounts/calibrate":

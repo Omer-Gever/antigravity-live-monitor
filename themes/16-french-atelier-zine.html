@@ -394,14 +394,19 @@
       color: var(--pistachio);
     }
 
-    /* Apothecary Bottle-Label Grid */
+    /* Apothecary Bottle-Label Centered Flex Deck */
     .bottle-deck {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: stretch;
       gap: 12px;
     }
 
     .bottle-label {
+      flex: 0 1 calc(25% - 9px);
+      width: calc(25% - 9px);
+      min-width: 280px;
       background: var(--pine-card);
       border: 1px solid var(--pine-line);
       padding: 11px 13px;
@@ -1081,6 +1086,19 @@
       }
       .calibration-apothecary {
         grid-template-columns: 1fr;
+      }
+      .bottle-label {
+        flex: 0 1 calc(50% - 6px);
+        width: calc(50% - 6px);
+        min-width: 260px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .bottle-label {
+        flex: 0 1 100%;
+        width: 100%;
+        min-width: 0;
       }
     }
   </style>
@@ -1929,6 +1947,12 @@
           if (!acc) return;
           if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
           if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+        } else if (url === "/api/accounts/reorder") {
+          if (Array.isArray(body.accountIds)) {
+            const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+            const reordered = body.accountIds.map((id) => byId.get(id)).filter(Boolean);
+            if (reordered.length === wu.accounts.length) wu.accounts = reordered;
+          }
         } else if (url === "/api/observations/delete") {
           wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
         }
@@ -1954,6 +1978,29 @@
           '</svg>';
       }
 
+      function attachAtelierAccountDnd(deckEl) {
+        if (!deckEl || !window.AccountDnd || typeof window.AccountDnd.attach !== "function") return;
+        if (!state.dndEndRegistered && typeof window.AccountDnd.onDragEnd === "function") {
+          state.dndEndRegistered = true;
+          window.AccountDnd.onDragEnd(() => {
+            if (state.pendingAccountsRender && state.snapshot) {
+              state.pendingAccountsRender = false;
+              renderApothecaryAccounts(state.snapshot, true);
+            }
+          });
+        }
+        window.AccountDnd.attach(deckEl, {
+          itemSelector: ".bottle-label",
+          idAttr: "data-account-id",
+          ignoreSelector: "button, input, select, textarea, a, [contenteditable]",
+          onReorder: async (orderedIds) => {
+            const ok = await postJson("/api/accounts/reorder", { accountIds: orderedIds });
+            if (!ok) throw new Error("Hesap sırası kaydedilemedi");
+          }
+        });
+      }
+      window.addEventListener("DOMContentLoaded", () => attachAtelierAccountDnd($("bottleDeck")));
+
       function renderApothecaryAccounts(snap, force) {
         const wu = snap.windowUsage;
         if (!wu || !wu.accounts) return;
@@ -1970,6 +2017,11 @@
         }
 
         const deckEl = $("bottleDeck");
+        const isDraggingAcc = Boolean(window.AccountDnd && window.AccountDnd.isDragging && window.AccountDnd.isDragging());
+        if (isDraggingAcc) {
+          state.pendingAccountsRender = true;
+          return;
+        }
         const activeEl = document.activeElement;
         const busy = !force && (
           Boolean(state.confirmDeleteAccId) ||
@@ -2040,7 +2092,7 @@
                 '</div>'
               : '';
 
-            return '<article class="bottle-label ' + (acc.isActive ? "active" : "") + '">' +
+            return '<article class="bottle-label ' + (acc.isActive ? "active" : "") + '" data-account-id="' + esc(acc.id) + '">' +
               '<div class="bl-head">' + headBlock + '</div>' +
               confirmHtml +
               '<div class="bl-spec-row">' +
@@ -2135,6 +2187,8 @@
               }
             });
           });
+
+          attachAtelierAccountDnd(deckEl);
         }
 
         const syncSel = $("syncAccSelect");
@@ -2739,6 +2793,7 @@
       }, 850);
     })();
   </script>
+  <script src="/themes/account-dnd.js" defer></script>
   <script src="/themes/theme-switcher.js" data-theme-id="16-french-atelier-zine"></script>
 </body>
 </html>

@@ -437,14 +437,19 @@
     }
 
     .accounts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      background: var(--black);
-      gap: 1px;
+      --account-gap: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--account-gap);
+      padding: var(--account-gap);
+      background: var(--gypsum);
       border-bottom: 1px solid var(--black);
     }
 
     .acc-plate {
+      flex: 0 0 max(min(100%, 270px), calc((100% - 3 * var(--account-gap)) / 4));
+      border: 3px solid #141414;
       background: var(--gypsum);
       display: flex;
       flex-direction: column;
@@ -1834,6 +1839,9 @@
       return { id: conv?.id || "demo", metrics: m, history };
     }
 
+    let pendingSnapshot = null;
+    let accountReorderPending = false;
+
     const state = {
       snapshot: null,
       isDemo: false,
@@ -2141,6 +2149,7 @@
     }
 
     function renderQuota(snap, forceGridRender = false) {
+      if (accountRenderDeferred()) return;
       const wu = snap.windowUsage;
       if (!wu || !wu.accounts) return;
 
@@ -2209,7 +2218,7 @@
               </div>`
             : "";
 
-          return `<article class="acc-plate ${acc.isActive ? "active" : ""}">
+          return `<article class="acc-plate ${acc.isActive ? "active" : ""}" data-account-id="${esc(acc.id)}">
             <div class="plate-top">
               <div class="plate-id-wrap" data-name-wrap="${esc(acc.id)}">
                 <span class="plate-num">${numTag}</span>
@@ -2263,6 +2272,29 @@
             </div>
           </article>`;
         }).join("");
+
+        if (window.AccountDnd && typeof window.AccountDnd.attach === "function") {
+          window.AccountDnd.attach(grid, {
+            itemSelector: ".acc-plate",
+            idAttr: "data-account-id",
+            ignoreSelector: "button, input, select, textarea, a, [contenteditable], [data-act]",
+            onReorder: async (orderedIds) => {
+              accountReorderPending = true;
+              try {
+                const res = await fetch("/api/accounts/reorder", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ accountIds: orderedIds })
+                });
+                if (!res.ok) throw new Error("Sıralama kaydedilemedi");
+                await fetchOnce();
+              } finally {
+                accountReorderPending = false;
+                flushPendingSnapshot();
+              }
+            }
+          });
+        }
 
         grid.querySelectorAll("select[data-plan-select]").forEach((selEl) => {
           selEl.addEventListener("change", async () => {
@@ -2416,6 +2448,7 @@
     }
 
     function render() {
+      if (accountRenderDeferred()) return;
       const snap = state.snapshot;
       if (!snap) return;
 
@@ -2804,6 +2837,33 @@
       }
     }
 
+    function accountRenderDeferred() {
+      return accountReorderPending || Boolean(window.AccountDnd?.isDragging?.());
+    }
+
+    function receiveSnapshot(data, range, refreshDrawer = false) {
+      if (range !== state.range) return;
+      if (accountRenderDeferred()) {
+        const reopenDrawer = refreshDrawer || (pendingSnapshot?.range === range && pendingSnapshot.refreshDrawer);
+        pendingSnapshot = { data, range, refreshDrawer: reopenDrawer };
+        return;
+      }
+
+      state.isDemo = false;
+      state.loadingRange = false;
+      state.snapshot = data;
+      $("streamStamp").textContent = state.paused ? "DURAKLATILDI" : "CANLI AKIŞ";
+      render();
+      if (refreshDrawer && state.selectedId) openDrawer(state.selectedId);
+    }
+
+    function flushPendingSnapshot() {
+      if (!pendingSnapshot || accountRenderDeferred()) return;
+      const { data, range, refreshDrawer } = pendingSnapshot;
+      pendingSnapshot = null;
+      receiveSnapshot(data, range, refreshDrawer);
+    }
+
     async function fetchOnce(targetRange = state.range) {
       const reqRange = targetRange || "7d";
       if (location.protocol === "file:") {
@@ -2814,13 +2874,7 @@
         const res = await fetch(`/api/snapshot?range=${encodeURIComponent(reqRange)}`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        if (reqRange !== state.range) return;
-        state.isDemo = false;
-        state.loadingRange = false;
-        state.snapshot = data;
-        $("streamStamp").textContent = state.paused ? "DURAKLATILDI" : "CANLI AKIŞ";
-        render();
-        if (state.selectedId) openDrawer(state.selectedId);
+        receiveSnapshot(data, reqRange, true);
       } catch (_) {
         state.loadingRange = false;
         activateDemoFallback();
@@ -2846,12 +2900,8 @@
         es.addEventListener("snapshot", (ev) => {
           try {
             const parsed = JSON.parse(ev.data);
-            if (parsed.range && parsed.range !== state.range) return;
-            state.isDemo = false;
-            state.loadingRange = false;
-            state.snapshot = parsed;
-            streamEl.textContent = "CANLI AKIŞ";
-            render();
+            if (state.eventSource !== es || (parsed.range && parsed.range !== streamRange)) return;
+            receiveSnapshot(parsed, streamRange);
           } catch (_) {}
         });
 
@@ -3047,11 +3097,15 @@
       if (state.snapshot && !state.paused && !state.loadingRange) render();
     }, 5000);
 
-    connectSSE();
-    setTimeout(() => {
-      if (!state.snapshot) fetchOnce();
-    }, 1100);
+    document.addEventListener("DOMContentLoaded", () => {
+      window.AccountDnd?.onDragEnd?.(() => queueMicrotask(flushPendingSnapshot));
+      connectSSE();
+      setTimeout(() => {
+        if (!state.snapshot) fetchOnce();
+      }, 1100);
+    }, { once: true });
   </script>
   <script src="/themes/theme-switcher.js" data-theme-id="13-bauhaus-atelier"></script>
+  <script src="/themes/account-dnd.js" defer></script>
 </body>
 </html>

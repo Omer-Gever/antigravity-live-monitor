@@ -406,14 +406,21 @@
     }
 
     .channels-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
-      gap: 1px;
-      background: var(--frame-dim);
+      --account-gap: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--account-gap);
+      padding: var(--account-gap);
+      background: var(--crt-bg);
       border-bottom: 1px solid var(--frame-dim);
     }
 
     .channel-module {
+      flex: 0 0 max(min(100%, 262px), calc((100% - 3 * var(--account-gap)) / 4));
+      border: 1px solid var(--frame-dim);
+      outline: 1px solid var(--reticle);
+      outline-offset: -3px;
       background: var(--crt-bay);
       padding: 12px 13px;
       display: flex;
@@ -1957,6 +1964,9 @@
 
     const bootEpochMs = Date.now();
 
+    let pendingSnapshot = null;
+    let accountReorderPending = false;
+
     const state = {
       snapshot: null,
       isDemo: false,
@@ -2318,6 +2328,7 @@
     }
 
     function renderQuota(snap, forceGridRender = false) {
+      if (accountRenderDeferred()) return;
       const wu = snap.windowUsage;
       if (!wu || !wu.accounts) return;
 
@@ -2393,7 +2404,7 @@
               </div>`
             : "";
 
-          return `<article class="channel-module ${acc.isActive ? "latched" : ""}">
+          return `<article class="channel-module ${acc.isActive ? "latched" : ""}" data-account-id="${esc(acc.id)}">
             <div class="ch-top">
               <div class="ch-callsign-wrap" data-name-wrap="${esc(acc.id)}">
                 <span class="ch-num">${chCode}</span>
@@ -2443,6 +2454,29 @@
             </div>
           </article>`;
         }).join("");
+
+        if (window.AccountDnd && typeof window.AccountDnd.attach === "function") {
+          window.AccountDnd.attach(grid, {
+            itemSelector: ".channel-module",
+            idAttr: "data-account-id",
+            ignoreSelector: "button, input, select, textarea, a, [contenteditable], [data-act]",
+            onReorder: async (orderedIds) => {
+              accountReorderPending = true;
+              try {
+                const res = await fetch("/api/accounts/reorder", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ accountIds: orderedIds })
+                });
+                if (!res.ok) throw new Error("Sıralama kaydedilemedi");
+                await fetchOnce();
+              } finally {
+                accountReorderPending = false;
+                flushPendingSnapshot();
+              }
+            }
+          });
+        }
 
         grid.querySelectorAll("select[data-plan-select]").forEach((selEl) => {
           selEl.addEventListener("change", async () => {
@@ -2596,6 +2630,7 @@
     }
 
     function render() {
+      if (accountRenderDeferred()) return;
       const snap = state.snapshot;
       if (!snap) return;
 
@@ -2998,6 +3033,35 @@
       }
     }
 
+    function accountRenderDeferred() {
+      return accountReorderPending || Boolean(window.AccountDnd?.isDragging?.());
+    }
+
+    function receiveSnapshot(data, range, refreshDrawer = false) {
+      if (range !== state.range) return;
+      if (accountRenderDeferred()) {
+        const reopenDrawer = refreshDrawer || (pendingSnapshot?.range === range && pendingSnapshot.refreshDrawer);
+        pendingSnapshot = { data, range, refreshDrawer: reopenDrawer };
+        return;
+      }
+
+      state.isDemo = false;
+      state.loadingRange = false;
+      state.snapshot = data;
+      $("streamStamp").innerHTML = state.paused
+        ? `<span class="vec-pip warn"></span> BEKLEMEDE`
+        : `<span class="vec-pip go"></span> TELEMETRİ GO`;
+      render();
+      if (refreshDrawer && state.selectedId) openDrawer(state.selectedId);
+    }
+
+    function flushPendingSnapshot() {
+      if (!pendingSnapshot || accountRenderDeferred()) return;
+      const { data, range, refreshDrawer } = pendingSnapshot;
+      pendingSnapshot = null;
+      receiveSnapshot(data, range, refreshDrawer);
+    }
+
     async function fetchOnce(targetRange = state.range) {
       const reqRange = targetRange || "7d";
       if (location.protocol === "file:") {
@@ -3008,15 +3072,7 @@
         const res = await fetch(`/api/snapshot?range=${encodeURIComponent(reqRange)}`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        if (reqRange !== state.range) return;
-        state.isDemo = false;
-        state.loadingRange = false;
-        state.snapshot = data;
-        $("streamStamp").innerHTML = state.paused
-          ? `<span class="vec-pip warn"></span> BEKLEMEDE`
-          : `<span class="vec-pip go"></span> TELEMETRİ GO`;
-        render();
-        if (state.selectedId) openDrawer(state.selectedId);
+        receiveSnapshot(data, reqRange, true);
       } catch (_) {
         state.loadingRange = false;
         activateDemoFallback();
@@ -3042,12 +3098,8 @@
         es.addEventListener("snapshot", (ev) => {
           try {
             const parsed = JSON.parse(ev.data);
-            if (parsed.range && parsed.range !== state.range) return;
-            state.isDemo = false;
-            state.loadingRange = false;
-            state.snapshot = parsed;
-            streamEl.innerHTML = `<span class="vec-pip go"></span> TELEMETRİ GO`;
-            render();
+            if (state.eventSource !== es || (parsed.range && parsed.range !== streamRange)) return;
+            receiveSnapshot(parsed, streamRange);
           } catch (_) {}
         });
 
@@ -3241,11 +3293,15 @@
       if (state.snapshot && !state.paused && !state.loadingRange) render();
     }, 5000);
 
-    connectSSE();
-    setTimeout(() => {
-      if (!state.snapshot) fetchOnce();
-    }, 1100);
+    document.addEventListener("DOMContentLoaded", () => {
+      window.AccountDnd?.onDragEnd?.(() => queueMicrotask(flushPendingSnapshot));
+      connectSSE();
+      setTimeout(() => {
+        if (!state.snapshot) fetchOnce();
+      }, 1100);
+    }, { once: true });
   </script>
   <script src="/themes/theme-switcher.js" data-theme-id="11-nasa-apollo-fido"></script>
+  <script src="/themes/account-dnd.js" defer></script>
 </body>
 </html>
