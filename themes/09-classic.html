@@ -941,6 +941,27 @@
       font-weight: 600;
       white-space: nowrap;
     }
+    @media (max-width: 1360px) {
+      .table-wrap table {
+        table-layout: fixed;
+      }
+      .table-wrap thead th {
+        padding: 8px 6px;
+        font-size: 10px;
+        white-space: normal;
+        line-height: 1.25;
+      }
+      .table-wrap td {
+        padding: 8px 6px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .table-wrap td svg {
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+    }
     tbody tr {
       border-bottom: 1px solid var(--border-soft);
       cursor: pointer;
@@ -1285,7 +1306,7 @@
         </div>
       </div>
       <div class="header-badges">
-        <span id="modeBadge" class="pill mode-hybrid">Bağlanıyor…</span>
+        <span id="modeBadge" class="pill mode-hybrid" data-param="data_source_mode">Bağlanıyor…</span>
         <span id="sseBadge" class="pill"><span class="dot live"></span> Canlı Akış</span>
         <button id="pauseBtn" class="btn" title="Canlı güncellemeyi duraklat/devam ettir">⏸ Duraklat</button>
         <button id="refreshBtn" class="btn" title="Şimdi yenile">↻ Yenile</button>
@@ -1294,22 +1315,22 @@
 
     <section class="kpi-grid">
       <div class="kpi-card highlight">
-        <div class="kpi-label"><span>Aktif İşlenen Chat</span><span class="dot live"></span></div>
+        <div class="kpi-label"><span data-param="kpi_active_sessions">Aktif İşlenen Chat</span><span class="dot live"></span></div>
         <div id="kpiRunning" class="kpi-value">0</div>
         <div id="kpiRunningSub" class="kpi-sub">0 beklemede • 0 toplam</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label"><span>Aktif Chat Bağlamı (Context)</span></div>
+        <div class="kpi-label"><span data-param="kpi_active_context">Aktif Chat Bağlamı (Context)</span></div>
         <div id="kpiActiveCtx" class="kpi-value">0</div>
         <div id="kpiActiveTok" class="kpi-sub">Toplam: 0 token</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label"><span id="kpiAllLabel">Kümülatif Token (Son 7 Gün)</span></div>
+        <div class="kpi-label"><span id="kpiAllLabel" data-param="kpi_cumulative_tokens">Kümülatif Token (Son 7 Gün)</span></div>
         <div id="kpiAllTotal" class="kpi-value">0</div>
         <div id="kpiAllBreakdown" class="kpi-sub">In: 0 • Cache: 0 • Out: 0</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label"><span>Ortalama Cache İsabet Oranı</span></div>
+        <div class="kpi-label"><span data-param="kpi_cache_hit">Ortalama Cache İsabet Oranı</span></div>
         <div id="kpiCacheHit" class="kpi-value">0%</div>
         <div id="kpiLastSync" class="kpi-sub">Son güncelleme: -</div>
       </div>
@@ -1319,8 +1340,8 @@
     <section class="quota-panel">
       <div class="quota-head">
         <div>
-          <div class="quota-title">👥 Hesap Kota Takibi (<span id="accCountText">4 Hesap</span> · 5 Saatlik &amp; Haftalık)</div>
-          <div class="quota-note">Hesap değiştirdiğinde ilgili karttan <strong>Aktif Yap</strong>'a tıkla; yeni Gemini tokenları otomatik o hesaba yazılır (Claude turları kota hesabına dahil edilmez)</div>
+          <div class="quota-title"><span>👥 Hesap Kota Takibi (<span id="accCountText">4 Hesap</span> · 5 Saatlik &amp; Haftalık)</span></div>
+          <div class="quota-note" data-param="claude_exclusion">Hesap değiştirdiğinde ilgili karttan <strong>Aktif Yap</strong>'a tıkla; yeni Gemini tokenları otomatik o hesaba yazılır (Claude turları kota hesabına dahil edilmez)</div>
         </div>
         <div class="quota-head-actions">
           <button id="toggleAddAccBtn" class="btn-add-acc" type="button" title="Yeni hesap profili ekle">+ Hesap Ekle</button>
@@ -1343,22 +1364,22 @@
           <select id="syncAccSelect" class="ctx-select" title="Güncellenecek hesabı seç"></select>
           <input id="syncPct5h" class="sync-input" type="number" min="0" max="100" step="0.5" placeholder="5s Kalan %" aria-label="5 saatlik kalan yüzde" />
           <input id="syncPct7d" class="sync-input" type="number" min="0" max="100" step="0.5" placeholder="7g Kalan %" aria-label="7 günlük kalan yüzde" />
-          <button id="syncQuotaBtn" class="btn active" title="Girilen kalan yüzdeleri kaydet ve modeli arka planda güncelle">Güncelle</button>
+          <button id="syncQuotaBtn" class="btn active" data-param="calib_remain_pct" title="Girilen kalan yüzdeleri kaydet ve modeli arka planda güncelle">Güncelle</button>
         </div>
         <span class="sync-divider" aria-hidden="true"></span>
         <div class="sync-group">
-          <button id="reset5hBtn" class="btn-reset" title="Seçili hesabın 5 saatlik kotası yenilendiyse %100 yap (geçmiş öğrenme korunur)">↺ 5s Yenilendi</button>
-          <button id="reset7dBtn" class="btn-reset" title="Seçili hesabın 7 günlük kotası yenilendiyse %100 yap (geçmiş öğrenme korunur)">↺ 7g Yenilendi</button>
+          <button id="reset5hBtn" class="btn-reset" data-param="calib_reset_window" title="Seçili hesabın 5 saatlik kotası yenilendiyse %100 yap (geçmiş öğrenme korunur)">↺ 5s Yenilendi</button>
+          <button id="reset7dBtn" class="btn-reset" data-param="calib_reset_window" title="Seçili hesabın 7 günlük kotası yenilendiyse %100 yap (geçmiş öğrenme korunur)">↺ 7g Yenilendi</button>
         </div>
       </div>
 
       <!-- Kompakt Model Durum Satırı & Katlanabilir Geçmiş -->
       <div class="model-status-row">
         <div class="model-status-left">
-          <span class="learn-base-badge" title="Öğrenilen limitler AI Pro (1×) tabanına normalize edilir ve her hesabın seçili planına göre (1× / 5× / 20×) otomatik ölçeklenir.">⚡ AI Pro (1×) Baz · Otomatik Ölçek (1× / 5× / 20×)</span>
-          <span id="modelStatusText">Otomatik ağırlık modeli hazırlanıyor…</span>
+          <span class="learn-base-badge" data-param="ols_pro_base" title="Öğrenilen limitler AI Pro (1×) tabanına normalize edilir ve her hesabın seçili planına göre (1× / 5× / 20×) otomatik ölçeklenir.">⚡ AI Pro (1×) Baz · Otomatik Ölçek (1× / 5× / 20×)</span>
+          <span id="modelStatusText" data-param="ols_weights">Otomatik ağırlık modeli hazırlanıyor…</span>
         </div>
-        <button id="historyToggleBtn" class="history-toggle" type="button">Geçmiş (0)</button>
+        <button id="historyToggleBtn" class="history-toggle" data-param="obs_history" type="button">Geçmiş (0)</button>
       </div>
       <div id="obsList" class="obs-list"></div>
     </section>
@@ -1388,14 +1409,14 @@
       <table>
         <thead>
           <tr>
-            <th>Durum</th>
-            <th>Sohbet / Son Aktivite</th>
-            <th>Alt Ajanlar</th>
-            <th>Model &amp; Son Araç</th>
-            <th>Anlık Bağlam (Context)</th>
-            <th>Kümülatif Token (In / Cache / Out)</th>
-            <th>Cache %</th>
-            <th>Eğilim</th>
+            <th data-param="col_status">Durum</th>
+            <th data-param="col_conversation">Sohbet / Son Aktivite</th>
+            <th data-param="col_subagents">Alt Ajanlar</th>
+            <th data-param="col_model_tool">Model &amp; Son Araç</th>
+            <th data-param="col_context">Anlık Bağlam (Context)</th>
+            <th data-param="col_cumulative">Kümülatif Token (In / Cache / Out)</th>
+            <th data-param="col_cache_pct">Cache %</th>
+            <th data-param="col_sparkline">Eğilim</th>
           </tr>
         </thead>
         <tbody id="convBody">
@@ -1425,7 +1446,7 @@
         <div id="drawerChart"></div>
       </div>
       <div class="chart-box">
-        <div class="chart-title"><span>Son Model Turları (Token Dökümü)</span></div>
+        <div class="chart-title"><span data-param="drawer_turn_breakdown">Son Model Turları (Token Dökümü)</span></div>
         <div style="overflow-x: auto;">
           <table class="history-table">
             <thead>
@@ -1600,8 +1621,8 @@
           }).join("");
 
           const planRightHtml = isCustom
-            ? `<button class="btn-xs plan-custom-btn" data-act="edit-limits" data-acc="${esc(acc.id)}" title="Manuel 5 saatlik ve 7 günlük limitleri düzenle">${isEditingLimits ? "✕ Kapat" : "✎ Limit"}</button>`
-            : `<span class="plan-meta" title="${esc(planDesc)}">${fmtMult(mult)} Pro baz</span>`;
+            ? `<button class="btn-xs plan-custom-btn" data-act="edit-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" title="Manuel 5 saatlik ve 7 günlük limitleri düzenle">${isEditingLimits ? "✕ Kapat" : "✎ Limit"}</button>`
+            : `<span class="plan-meta" data-param="plan_tier" title="${esc(planDesc)}">${fmtMult(mult)} Pro baz</span>`;
 
           const customEditorHtml = isEditingLimits
             ? `<div class="custom-limit-editor" data-limit-editor="${esc(acc.id)}">
@@ -1653,7 +1674,7 @@
 
             <div class="win-row">
               <div class="win-head">
-                <span style="color:var(--text-dim)">5 Saatlik</span>
+                <span data-param="quota_5h_window" style="color:var(--text-dim)">5 Saatlik</span>
                 <span class="win-pct ${cls5}">${p5.toFixed(1)}% kalan</span>
               </div>
               <div class="bar-track" style="height:6px"><div class="bar-fill ${bar5}" style="width:${p5.toFixed(1)}%"></div></div>
@@ -1665,7 +1686,7 @@
 
             <div class="win-row">
               <div class="win-head">
-                <span style="color:var(--text-dim)">Haftalık (7g)</span>
+                <span data-param="quota_7d_window" style="color:var(--text-dim)">Haftalık (7g)</span>
                 <span class="win-pct ${cls7}">${p7.toFixed(1)}% kalan</span>
               </div>
               <div class="bar-track" style="height:6px"><div class="bar-fill ${bar7}" style="width:${p7.toFixed(1)}%"></div></div>
@@ -1861,7 +1882,7 @@
         obsEl.innerHTML = `<span style="font-size:11.5px;color:var(--text-muted);font-family:var(--mono)">Henüz kayıtlı gözlem yok.</span>`;
       } else {
         obsEl.innerHTML = recents.slice(0, 15).map((o) => {
-          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
           const snapTip = o.snap
             ? `In: ${fmtNum(o.snap.inputTokens)} | Cache: ${fmtNum(o.snap.cacheReadTokens)} | Out: ${fmtNum(o.snap.outputTokens)}`
             : "";
@@ -1988,7 +2009,7 @@
       $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
       $("kpiAllBreakdown").textContent = `In: ${fmtNum(s.allTotals.inputTokens)} • Cache: ${fmtNum(s.allTotals.cacheReadTokens)} • Out: ${fmtNum(s.allTotals.outputTokens)}`;
       $("kpiCacheHit").textContent = `${s.allTotals.cacheHitPct}%`;
-      $("kpiLastSync").textContent = `Son güncelleme: ${new Date(snap.serverTime).toLocaleTimeString("tr-TR")}`;
+      $("kpiLastSync").textContent = `Son güncelleme: ${new Date(snap.serverTime).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR")}`;
       renderQuota(snap);
 
       // Filter list
@@ -2053,7 +2074,7 @@
         const effectiveLimit = resolveCtxLimit(m, mult, isCum);
         const pct = effectiveLimit > 0 ? Math.min(100, Math.round((ctx / effectiveLimit) * 100)) : 0;
         const barCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
-        const cumBadge = isCum ? `<span class="cum-tag" title="${esc(breakdownTip || "Ana sohbet + tüm alt ajanlar toplamı")}">Σ</span>` : "";
+        const cumBadge = isCum ? `<span class="cum-tag" data-param="col_sigma_rollup" title="${esc(breakdownTip || "Ana sohbet + tüm alt ajanlar toplamı")}">Σ</span>` : "";
         const ctxCapHtml = mult > 1
           ? `<div class="ctx-cap" title="Ana sohbet + ${mult - 1} alt ajan toplam bağlam kotası">/ ${fmtNum(effectiveLimit)} (${mult} ajan)</div>`
           : (state.ctxLimit === "auto"
@@ -2304,15 +2325,15 @@
             </div>
             <div class="ctx-bd-rows">
               <div class="ctx-bd-row">
-                <span class="ctx-bd-lbl"><span class="ctx-bd-dot instr"></span>Talimatlar ve araçlar (tahmini)</span>
+                <span class="ctx-bd-lbl" data-param="drawer_base_instructions"><span class="ctx-bd-dot instr"></span>Talimatlar ve araçlar (tahmini)</span>
                 <span class="ctx-bd-val">${fmtNum(estInstr)}</span>
               </div>
               <div class="ctx-bd-row">
-                <span class="ctx-bd-lbl"><span class="ctx-bd-dot conv"></span>Sohbet</span>
+                <span class="ctx-bd-lbl" data-param="drawer_conv_tokens"><span class="ctx-bd-dot conv"></span>Sohbet</span>
                 <span class="ctx-bd-val">${fmtNum(estConv)}</span>
               </div>
               <div class="ctx-bd-row">
-                <span class="ctx-bd-lbl"><span class="ctx-bd-dot free"></span>Boş</span>
+                <span class="ctx-bd-lbl" data-param="drawer_free_context"><span class="ctx-bd-dot free"></span>Boş</span>
                 <span class="ctx-bd-val">${fmtNum(estFree)}</span>
               </div>
             </div>
@@ -2328,7 +2349,7 @@
         const rows = [...(data.history || [])].reverse().slice(0, 40);
         $("drawerHistory").innerHTML = rows.length
           ? rows.map((h) => {
-              const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "-";
+              const t = h.at ? new Date(h.at).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR") : "-";
               return `<tr>
                 <td>${h.step}</td>
                 <td>${t}</td>
@@ -2583,6 +2604,14 @@
 
     // Keep relative timestamps ticking smoothly
     setInterval(() => { if (state.snapshot && !state.paused && !state.loadingRange) render(); }, 5000);
+
+    window.addEventListener("ag:langchange", () => {
+      if (state.snapshot) {
+        state.lastTableHtml = "";
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      }
+    });
 
     // Let SSE drive initial load; fallback to one-shot fetch only if no snapshot arrives within 1500ms
     connectSSE();

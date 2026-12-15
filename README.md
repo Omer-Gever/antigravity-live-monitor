@@ -1,20 +1,28 @@
 # <img src="assets/logo.svg" alt="Antigravity Live Monitor" width="32" height="32" align="absmiddle" /> Antigravity Live Monitor
 
-A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and multi-account quota windows in real time — featuring **17 radically distinct built-in UI architectures** with instant in-app switching (`Görünüm` menu & `Alt+1`..`Alt+9`).
+A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and multi-account quota windows in real time — featuring **19 radically distinct built-in UI architectures** (including Apple Liquid Glass & Apple Pro Studio), live **Turkish / English (`TR | EN`)** language switching, zero-lag **`ⓘ` parameter tooltips**, and 60fps drag-and-drop account reordering (`Görünüm` / `View` menu & `Alt+1`..`Alt+9`).
 
 ![Antigravity Live Monitor — 15 Industrial SCADA HMI](docs/screenshots/15-scada-isometric.png)
 
-> **UI Language Note:** The dashboard interface is in **Turkish**. All backend logic, APIs, theme switching, and cross-platform launchers work out of the box on **Windows, macOS, and Linux**.
+> **Bilingual UI (`TR | EN`):** The dashboard defaults to **Turkish (`tr`)** and switches instantaneously to **English (`en`)** without reloading via the top-bar **`TR | EN`** toggle (persisted in `accounts.json` as `uiLang`, `ag_lang` cookie, and `localStorage`). All backend logic, APIs, theme switching, and cross-platform launchers work out of the box on **Windows, macOS, and Linux**.
 
 ---
 
 ## Features
 
 - **Zero Token Consumption:** Never calls any LLM API. Reads only local `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` files via incremental byte-offset tailing (and optionally the local Antigravity `ConversationService` when `ANTIGRAVITY_LS_ADDRESS` & `ANTIGRAVITY_CSRF_TOKEN` are set).
-- **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 17 frontend themes (`themes/01-*.html` .. `17-amiga-workstation.html`) and the shared switcher (`themes/theme-switcher.js`) are 100% offline-ready without external CDNs or build steps.
-- **17 Built-in Live UI Themes & Instant Architecture Switcher:**
-  - Ships with **17 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, Classic Dark, Japanese Washi & Hanko ledger, 1969 Apollo FIDO CRT console, Edward Tufte academic monograph, 1926 Dessau Bauhaus poster grid, 1-bit E-Ink Carta display, industrial SCADA busbar HMI, Paris atelier two-tone folio, and 1991 NeXTSTEP multi-window workstation).
-  - Switch live at any moment via the chameleon top-bar **`Görünüm`** menu, **`Alt+1`..`Alt+9`** keyboard hotkeys, or `/?theme=<id>`. Your choice persists automatically across restarts via `POST /api/ui/theme` (`accounts.json` + cookie + `localStorage`).
+- **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 19 frontend themes (`themes/01-*.html` .. `19-apple-pro-studio.html`) and shared frontend engines (`themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`) are 100% offline-ready without external CDNs or build steps.
+- **19 Built-in Live UI Themes & Instant Architecture Switcher:**
+  - Ships with **19 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, Classic Dark, Japanese Washi & Hanko ledger, 1969 Apollo FIDO CRT console, Edward Tufte academic monograph, 1926 Dessau Bauhaus poster grid, 1-bit E-Ink Carta display, industrial SCADA busbar HMI, Paris atelier two-tone folio, 1991 NeXTSTEP multi-window workstation, **macOS Tahoe Apple Liquid Glass**, and **Xcode Instruments Apple Pro Studio**).
+  - Switch live at any moment via the chameleon top-bar **`Görünüm` / `View`** menu, **`Alt+1`..`Alt+9`** keyboard hotkeys, or `/?theme=<id>`. Your choice persists automatically across restarts via `POST /api/ui/theme` (`accounts.json` + cookie + `localStorage`).
+- **Instant Bilingual UI (`TR | EN`, `themes/i18n.js`):**
+  - Click the chameleon **`TR | EN`** toggle right beside the theme switcher to translate all static and live SSE-updated labels, status pills, relative times, calibration/OLS messages, and theme names instantaneously with zero page reload.
+  - Persists via `GET/POST /api/ui/lang` (`uiLang` in `accounts.json`), `ag_lang` cookie, and `localStorage` (works on both `http://` and offline `file://`).
+- **Zero-Lag 60fps `ⓘ` Parameter Tooltips (`themes/param-tooltips.js`):**
+  - Refined `ⓘ` info badges appear beside KPIs, table headers, 5h/7d quota windows, plan multipliers, calibration/OLS controls, `Σ` subagent rollups, and turn inspector metrics across all 19 themes.
+  - Powered by a single GPU-positioned (`translate3d`) viewport-clamped popover portal with zero `backdrop-filter` overhead, instant hide on scroll/drag, and live bilingual updates on `ag:langchange`.
+- **Zero-Lag 60fps Drag-and-Drop Account Reordering (`themes/account-dnd.js` v2.0):**
+  - Grab anywhere on an account card (`3px` threshold, immediate `translate3d` lift with `transition: none`, cached slot geometry with 0 layout reads per drag frame, top-layer `popover="manual"` overlay, and full SSE refresh immunity) or use `Alt+Arrow` keys; order persists atomically via `POST /api/accounts/reorder`.
 - **Live Conversation, Swarm & Subagent Tree:**
   - Detects active states (`Düşünüyor…`, `Araç çalışıyor…`, `ALT AJAN (N)`).
   - Groups Swarm workers (`@role`) and subagents under their parent conversation with cumulative token stats (`Σ`) and expandable per-agent breakdown rows.
@@ -34,7 +42,7 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 
 ---
 
-## 17 Built-in Live UI Themes & Architecture Switcher
+## 19 Built-in Live UI Themes & Architecture Switcher
 
 Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE stream, expandable `ANA` / `SWARM` / `ALT AJAN` process tree, multi-account calibration engine, and turn inspector — while offering a completely different spatial workflow and typographic craft:
 
@@ -57,6 +65,8 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | **15** | `15-scada-isometric` | **Endüstriyel SCADA HMI** | Dark | Menu | ISA-101 control-room grey `#2B2E33`, live clickable SVG power-busbar mimic diagram (`Q01..QN` breakers) & docked faceplates |
 | **16** | `16-french-atelier-zine` | **Paris Mimarlık Atölyesi** | Two-Tone | Menu | Split horizon: botanical pine `#111C18` conservatory with apothecary `LOT` burettes over warm linen `#F4F0E8` brass-ruled ledger |
 | **17** | `17-amiga-workstation` | **1991 NeXTSTEP İş İstasyonu** | Platinum | Menu | `2px` X11 stipple desktop, `1px` chiseled 3D Motif/NeXT bevel tiled windows & recessed black phosphor-green LED gauges |
+| **18** | `18-apple-liquid-glass` | **Apple Liquid Glass (Tahoe)** | Light | Menu | macOS Tahoe optical Liquid Glass (`blur(24px) saturate(180%)`), `1px` specular inner rim, concentric `22→14→9px` radii & Control Center Bento deck |
+| **19** | `19-apple-pro-studio` | **Apple Pro Studio (Instruments)** | Dark | Menu | `100vh` space-black anodized Instruments console (`#0E0F12`/`#16181D`), recessed LCD timecode bar, 16-segment LED account rack & docked waveform inspector |
 
 ### Visual Theme Showcase
 
@@ -74,11 +84,11 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | **16 · Paris Atelier (`16-french-atelier-zine`)** | **17 · NeXTSTEP Workstation (`17-amiga-workstation`)** | **Side-by-Side Comparison (`/drafts`)** |
 | ![16 Paris Atelier](docs/screenshots/16-french-atelier-zine.png) | ![17 NeXTSTEP Workstation](docs/screenshots/17-amiga-workstation.png) | ![Comparison Gallery](docs/screenshots/gallery-comparison.png) |
 
-### Switching & Persisting Themes
-- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** in the header of any theme to pick from all **17** themes directly.
+### Switching & Persisting Themes & Language
+- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** (or **`View: <Theme> ▾`**) in the header of any theme to pick from all **19** themes directly, and click **`TR | EN`** beside it to switch language live without reloading.
 - **Keyboard Shortcuts:** Press **`Alt+1`** through **`Alt+9`** for quick switching across themes `01`..`09`.
-- **Direct URL / Query Override:** Open `http://127.0.0.1:8765/?theme=10-japanese-washi` (or `?theme=1` .. `?theme=17`).
-- **REST API:** `POST /api/ui/theme` with `{"theme": "15-scada-isometric"}` (persists `"uiTheme"` in `accounts.json` without touching accounts or observations).
+- **Direct URL / Query Override:** Open `http://127.0.0.1:8765/?theme=18-apple-liquid-glass` (or `?theme=1` .. `?theme=19`, plus optional `&lang=en|tr`).
+- **REST API:** `POST /api/ui/theme` with `{"theme": "19-apple-pro-studio"}` and `POST /api/ui/lang` with `{"lang": "en"}` (persists `"uiTheme"` and `"uiLang"` in `accounts.json` without touching accounts or observations).
 
 ---
 
@@ -153,17 +163,17 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 | File / Folder | Description |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 17-theme router, multi-account tracker & quota learning engine |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 19-theme & `uiLang` router, multi-account tracker & quota learning engine |
 | `index.html` | Root offline-capable entry UI (`02-linear-graphite` + `./themes/theme-switcher.js` for direct `file://` usage) |
-| `themes/` | All 17 built-in production UI architectures (`01-swiss-editorial.html` .. `17-amiga-workstation.html`) and zero-dependency chameleon switcher (`themes/theme-switcher.js`) |
+| `themes/` | All 19 built-in production UI architectures (`01-swiss-editorial.html` .. `19-apple-pro-studio.html`), chameleon theme/language switcher (`themes/theme-switcher.js`), bilingual `TR | EN` engine (`themes/i18n.js`), 60fps `ⓘ` parameter tooltips (`themes/param-tooltips.js`), and v2.0 zero-lag drag-and-drop (`themes/account-dnd.js`) |
 | `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
-| `docs/screenshots/` | Anonymized `1440×900` screenshots of all 17 built-in themes and the comparison gallery |
+| `docs/screenshots/` | Anonymized `1440×900` screenshots of built-in themes and the comparison gallery |
 | `assets/` | Custom vector/raster brand icons (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
 | `launch_app.pyw` | Standalone desktop app launcher (starts `server.py` silently and opens a chromeless Edge/Chrome `--app=` window) |
 | `install-desktop-app.bat` | One-click Windows installer that creates the Desktop app shortcut with `assets/logo.ico` and enables login autostart |
 | `start.bat` / `stop.bat` | Windows background launcher and stopper |
 | `start.sh` / `stop.sh` | macOS / Linux background launcher and stopper |
-| `accounts.json` | Auto-generated locally on first run (git-ignored) to store account profiles, active `uiTheme`, switch history, and quota observations |
+| `accounts.json` | Auto-generated locally on first run (git-ignored) to store account profiles, active `uiTheme` & `uiLang`, `autoStart`, switch history, and quota observations |
 | `AGENTS.md` | Architecture notes, API reference, and project guidelines (Turkish) |
 
 ---
@@ -172,7 +182,8 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 **Antigravity Live Monitor**, Antigravity üzerinde çalışan tüm sohbetleri, Swarm işçilerini, alt ajanları ve **1–16 farklı Google hesabının 5 saatlik / 7 günlük kota durumunu** sıfır token tüketimiyle canlı izleyen yerel web panelidir.
 
-- **17 Yerleşik Canlı Arayüz Teması ve Tek Liste Seçici:** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 17 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır, `09` Klasik Koyu, `10` Japon Washi & Hanko, `11` 1969 Apollo FIDO Konsolu, `12` Edward Tufte Monografi, `13` 1926 Dessau Bauhaus, `14` E-Ink Carta 1300, `15` Endüstriyel SCADA HMI, `16` Paris Mimarlık Atölyesi ve `17` 1991 NeXTSTEP İş İstasyonu. Üst çubuktaki **`Görünüm`** menüsünden (veya `Alt+1`..`Alt+9` kısayollarıyla) anında geçiş yapabilirsiniz; seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
+- **19 Yerleşik Canlı Arayüz Teması ve Tek Liste Seçici:** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 19 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır, `09` Klasik Koyu, `10` Japon Washi & Hanko, `11` 1969 Apollo FIDO Konsolu, `12` Edward Tufte Monografi, `13` 1926 Dessau Bauhaus, `14` E-Ink Carta 1300, `15` Endüstriyel SCADA HMI, `16` Paris Mimarlık Atölyesi, `17` 1991 NeXTSTEP İş İstasyonu, `18` **Apple Liquid Glass (Tahoe)** ve `19` **Apple Pro Studio (Instruments)**. Üst çubuktaki **`Görünüm`** menüsünden (veya `Alt+1`..`Alt+9` kısayollarıyla) anında geçiş yapabilirsiniz; seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
+- **Anlık Çift Dil (`TR | EN`), 60fps `ⓘ` Bilgi İpuçları ve Sıfır Gecikmeli Sürükle-Bırak:** Üst çubuktaki **`TR | EN`** düğmesiyle sayfa yenilemeden Türkçe/İngilizce geçişi (`themes/i18n.js`, `GET/POST /api/ui/lang`, `uiLang`), her metrik ve kalibrasyon parametresi yanında 60fps tekil portal `ⓘ` açıklamaları (`themes/param-tooltips.js`) ve `3px` eşikli sıfır gecikmeli hesap kartı sürükle-bırak sıralaması (`themes/account-dnd.js` v2.0) tüm 19 temada yerleşiktir.
 - **Çok Katmanlı Abonelik Planları (v1.1):** Her hesap kartı bağımsız olarak **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen kota motoru tüm gözlemleri Pro (`1×`) temeline normalize ederek diğer planların limitlerini otomatik ölçekler.
 - **Masaüstü Uygulaması & Otomatik Başlatma (Varsayılan Açık):** Windows'ta `install-desktop-app.bat` dosyasını bir kez çalıştırarak masaüstüne özel logolu **Antigravity Live Monitor** uygulama kısayolunu ekleyebilirsiniz (`launch_app.pyw` üzerinden tarayıcı sekme çubuğu olmadan bağımsız pencere olarak açılır). Sistem açılışında otomatik başlatma **varsayılan olarak açıktır** ve üst çubuktaki **`Görünüm`** menüsündeki **`Otomatik Başlat`** anahtarından (veya `python server.py --autostart on|off` komutuyla) dilediğiniz zaman açılıp kapatılabilir.
 - **Kurulum:** `pip install` gerekmez; yalnızca Python 3 yeterlidir.

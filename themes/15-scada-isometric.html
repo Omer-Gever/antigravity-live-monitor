@@ -159,20 +159,30 @@
     /* 1. TOP SUBSTATION ANNUNCIATOR BAR */
     .scada-topbar {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 6px 10px;
+      gap: 6px;
+      padding: 5px 8px;
       background-color: var(--hmi-panel);
       border-bottom: 2px solid var(--hmi-etched);
     }
 
     .topbar-left, .topbar-right {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .topbar-right {
+      flex-shrink: 0;
+    }
+
+    .topbar-right button {
+      padding: 3px 6px;
+      font-size: 10px;
     }
 
     .nav-back {
@@ -195,14 +205,16 @@
     .station-plate {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 3px 9px;
+      gap: 5px;
+      padding: 2px 7px;
       background-color: var(--hmi-sunken);
       border: 1px solid var(--hmi-etched);
       font-family: var(--mono);
       font-weight: 700;
-      font-size: 11.5px;
-      letter-spacing: 0.05em;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .station-code {
@@ -212,22 +224,24 @@
     /* ISA-101 Annunciator Tiles */
     .annunciator-strip {
       display: inline-flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
+      min-width: 0;
     }
 
     .ann-tile {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 8px;
+      gap: 4px;
+      padding: 2px 6px;
       background-color: var(--hmi-sunken);
       border: 1px solid var(--hmi-etched);
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       color: var(--hmi-muted);
+      white-space: nowrap;
     }
 
     .ann-tile.energized {
@@ -494,11 +508,11 @@
 
     .isa-bar-row {
       display: grid;
-      grid-template-columns: 26px 118px 50px minmax(0, 1fr);
+      grid-template-columns: 22px 76px 46px minmax(0, 1fr);
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 10px;
     }
 
     .isa-track {
@@ -640,8 +654,8 @@
       align-items: center;
     }
 
-    .btn-bank button + button {
-      margin-left: -1px;
+    .btn-bank button:not(:last-child) {
+      border-right: 0;
     }
 
     .tag-search {
@@ -707,7 +721,14 @@
     table.isa-grid th.col-ctx   { width: 148px; }
     table.isa-grid th.col-tok   { width: 174px; }
     table.isa-grid th.col-cache { width: 58px; text-align: right; }
-    table.isa-grid th.col-spark { width: 76px; text-align: center; }
+    table.isa-grid th.col-spark { width: 88px; text-align: center; }
+
+    table.isa-grid td.cell-spark svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
 
     table.isa-grid tbody tr {
       border-bottom: 1px solid #3A3F47;
@@ -1091,7 +1112,28 @@
     .fp-log-table th:nth-child(2), .fp-log-table td:nth-child(2) { width: 58px; text-align: left; }
     .fp-log-table th:last-child, .fp-log-table td:last-child { width: 88px; text-align: left; }
 
+    @media (max-width: 1380px) {
+      #wallClock {
+        display: none;
+      }
+      .station-plate {
+        font-size: 10.5px;
+        padding: 2px 5px;
+      }
+      .ann-tile {
+        padding: 2px 4px;
+        font-size: 9.5px;
+      }
+      .topbar-right button {
+        padding: 2px 5px;
+        font-size: 9.5px;
+      }
+    }
+
     @media (max-width: 1200px) {
+      .scada-topbar {
+        flex-wrap: wrap;
+      }
       .feeder-bay {
         flex: 0 1 calc(50% - 3px);
         width: calc(50% - 3px);
@@ -1129,17 +1171,17 @@
     <header class="scada-topbar">
       <div class="topbar-left">
         <a id="backToDrafts" href="/drafts-v2" class="nav-back">&larr; 2. Dalga Galeri</a>
-        <div class="station-plate">
+        <div class="station-plate" data-param="theme_met_scada_tufte">
           <span class="station-code">TRAFO-15 //</span>
-          <span>ENDÜSTRİYEL SCADA SİNOPTİK HMI</span>
+          <span>SCADA HMI</span>
         </div>
         <div class="annunciator-strip">
-          <span id="modeTag" class="ann-tile"><span class="isa-lamp"></span> VERİ: --</span>
+          <span id="modeTag" class="ann-tile" data-param="data_source_mode"><span class="isa-lamp"></span> VERİ: --</span>
           <span id="streamTag" class="ann-tile running"><span class="isa-lamp lime"></span> TELEMETRİ: DEVREDE</span>
-          <span class="ann-tile energized">AKTİF YÜK: <strong id="annRunning">0</strong></span>
-          <span class="ann-tile">BAĞLAM: <strong id="annActiveCtx">0</strong></span>
-          <span class="ann-tile">AKIŞ (<span id="annRangeLbl">7G</span>): <strong id="annTotalTok">0</strong></span>
-          <span class="ann-tile">CACHE: <strong id="annCacheHit">0%</strong></span>
+          <span class="ann-tile energized" data-param="kpi_active_sessions">AKTİF YÜK: <strong id="annRunning">0</strong></span>
+          <span class="ann-tile" data-param="kpi_active_context">BAĞLAM: <strong id="annActiveCtx">0</strong></span>
+          <span class="ann-tile" data-param="kpi_cumulative_tokens">AKIŞ (<span id="annRangeLbl">7G</span>): <strong id="annTotalTok">0</strong></span>
+          <span class="ann-tile" data-param="kpi_cache_hit">CACHE: <strong id="annCacheHit">0%</strong></span>
         </div>
       </div>
       <div class="topbar-right">
@@ -1190,23 +1232,23 @@
       <!-- Docked Calibration HMI Faceplate -->
       <div class="hmi-cal-bar">
         <div class="hmi-cluster">
-          <strong class="c-cyan">KALİBRASYON FACEPLATE &gt;</strong>
+          <strong class="c-cyan" data-param="calib_remain_pct">KALİBRASYON FACEPLATE &gt;</strong>
           <select id="syncAccSelect" title="Kalibre edilecek fider hesabı"></select>
           <input id="syncPct5h" type="number" min="0" max="100" step="0.5" style="width:94px" placeholder="5s Kalan %" aria-label="5 saatlik kalan yüzde" />
           <input id="syncPct7d" type="number" min="0" max="100" step="0.5" style="width:94px" placeholder="7g Kalan %" aria-label="7 günlük kalan yüzde" />
           <button id="syncQuotaBtn" class="btn-energized" type="button">[KALİBRE ET]</button>
           <span class="c-dim">|</span>
-          <button id="reset5hBtn" type="button">[5S=%100 SIFIRLA]</button>
-          <button id="reset7dBtn" type="button">[7G=%100 SIFIRLA]</button>
+          <button id="reset5hBtn" type="button" data-param="calib_reset_window">[5S=%100 SIFIRLA]</button>
+          <button id="reset7dBtn" type="button" data-param="calib_reset_window">[7G=%100 SIFIRLA]</button>
         </div>
         <div class="hmi-cluster">
-          <span class="c-muted">[PRO 1× BAZ REGRESYON · OTOMATİK FİDER ÇARPANI 1×/5×/20×]</span>
+          <span class="c-muted" data-param="ols_pro_base">[PRO 1× BAZ REGRESYON · OTOMATİK FİDER ÇARPANI 1×/5×/20×]</span>
         </div>
       </div>
 
       <div class="hmi-learn-bar">
-        <span id="modelStatusText">Otomatik regresyon modeli hazırlanıyor...</span>
-        <button id="historyToggleBtn" class="btn-xs" type="button">[GÖZLEM KAYITLARI: 0]</button>
+        <span id="modelStatusText" data-param="ols_weights">Otomatik regresyon modeli hazırlanıyor...</span>
+        <button id="historyToggleBtn" class="btn-xs" type="button" data-param="obs_history">[GÖZLEM KAYITLARI: 0]</button>
       </div>
       <div id="obsList" class="hmi-obs-tray"></div>
     </section>
@@ -1232,7 +1274,7 @@
               <span class="tag-search-lbl">ETİKET ARA</span>
               <input id="searchInput" type="search" placeholder="Sohbet, ID, model, araç..." aria-label="Süreç ara" />
             </div>
-            <select id="ctxLimitSelect" title="Bağlam referans tavanı">
+            <select id="ctxLimitSelect" title="Bağlam referans tavanı" data-param="context_cap_ref">
               <option value="auto" selected>SETPOINT: OTO (MODEL)</option>
               <option value="200000">SETPOINT: 200K</option>
               <option value="512000">SETPOINT: 512K</option>
@@ -1245,14 +1287,14 @@
           <table class="isa-grid">
             <thead>
               <tr>
-                <th class="col-state">DURUM / ALARM</th>
-                <th class="col-chat">SÜREÇ / SOHBET ETİKETİ</th>
-                <th class="col-kids">ALT BİRİMLER</th>
-                <th class="col-model">MODEL &amp; SON KOMUT</th>
-                <th class="col-ctx">ANLIK BAĞLAM YÜKÜ</th>
-                <th class="col-tok">KÜMÜLATİF TOKEN AKIŞI</th>
-                <th class="col-cache" style="text-align:right">CACHE</th>
-                <th class="col-spark" style="text-align:center">EĞİLİM</th>
+                <th class="col-state" data-param="col_status">DURUM / ALARM</th>
+                <th class="col-chat" data-param="col_conversation">SÜREÇ / SOHBET ETİKETİ</th>
+                <th class="col-kids" data-param="col_subagents">ALT BİRİMLER</th>
+                <th class="col-model" data-param="col_model_tool">MODEL &amp; SON KOMUT</th>
+                <th class="col-ctx" data-param="col_context">ANLIK BAĞLAM YÜKÜ</th>
+                <th class="col-tok" data-param="col_cumulative">KÜMÜLATİF TOKEN AKIŞI</th>
+                <th class="col-cache" style="text-align:right" data-param="col_cache_pct">CACHE</th>
+                <th class="col-spark" style="text-align:center" data-param="col_sparkline">EĞİLİM</th>
               </tr>
             </thead>
             <tbody id="convBody">
@@ -1293,11 +1335,11 @@
               <tr>
                 <th>#</th>
                 <th>SAAT</th>
-                <th>GİRİŞ</th>
-                <th>CACHE</th>
-                <th>ÇIKIŞ</th>
-                <th>BAĞLAM</th>
-                <th>KOMUT</th>
+                <th data-param="drawer_turn_breakdown">GİRİŞ</th>
+                <th data-param="drawer_turn_breakdown">CACHE</th>
+                <th data-param="drawer_turn_breakdown">ÇIKIŞ</th>
+                <th data-param="col_context">BAĞLAM</th>
+                <th data-param="drawer_turn_breakdown">KOMUT</th>
               </tr>
             </thead>
             <tbody id="drawerHistory"></tbody>
@@ -1739,9 +1781,12 @@
 
     const $ = (id) => document.getElementById(id);
 
+    const agLocale = () => (window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR";
+    const agT = (s) => (window.AG_I18N && typeof window.AG_I18N.t === "function") ? window.AG_I18N.t(s) : s;
+
     function updateWallClock() {
       const el = $("wallClock");
-      if (el) el.textContent = "SAAT " + new Date().toLocaleTimeString("tr-TR", { hour12: false });
+      if (el) el.textContent = (agLocale() === "en-GB" ? "TIME " : "SAAT ") + new Date().toLocaleTimeString(agLocale(), { hour12: false });
     }
     updateWallClock();
     setInterval(updateWallClock, 1000);
@@ -2288,8 +2333,8 @@
           }).join("");
 
           const planRightHtml = isCustom
-            ? `<button class="btn-xs btn-amber" type="button" data-act="edit-limits" data-acc="${esc(acc.id)}">${isEditingLimits ? "[KAPAT]" : "[LİMİT]"}</button>`
-            : `<span class="c-muted">${fmtMult(mult)} PRO BAZ</span>`;
+            ? `<button class="btn-xs btn-amber" type="button" data-act="edit-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits">${isEditingLimits ? "[KAPAT]" : "[LİMİT]"}</button>`
+            : `<span class="c-muted" data-param="plan_tier">${fmtMult(mult)} PRO BAZ</span>`;
 
           const customEditorHtml = isEditingLimits
             ? `<div class="inline-faceplate" data-limit-editor="${esc(acc.id)}">
@@ -2321,7 +2366,7 @@
               </div>
               <div class="bay-actions">
                 ${acc.isActive
-                  ? `<span class="closed-tag">ŞALTER KAPALI (AKTİF)</span>`
+                  ? `<span class="closed-tag" data-param="account_active">ŞALTER KAPALI (AKTİF)</span>`
                   : `<button class="btn-xs" type="button" data-act="switch" data-acc="${esc(acc.id)}">AKTİF YAP</button>`}
                 ${canDelete
                   ? `<button class="btn-xs btn-trip" type="button" data-act="ask-delete" data-acc="${esc(acc.id)}" title="Fideri kaldır">X</button>`
@@ -2330,18 +2375,18 @@
             </div>
             ${deleteConfirmHtml}
             <div class="bay-plan-row">
-              <select data-plan-select="${esc(acc.id)}" aria-label="${esc(acc.name)} planı">${planOptionsHtml}</select>
+              <select data-plan-select="${esc(acc.id)}" data-param="plan_tier" aria-label="${esc(acc.name)} planı">${planOptionsHtml}</select>
               ${planRightHtml}
             </div>
             ${customEditorHtml}
             <div class="isa-bar-row">
-              <strong class="c-muted">5S</strong>
+              <strong class="c-muted" data-param="quota_5h_window">5S</strong>
               ${renderIsaBar(p5, false)}
               <strong class="${c5}" style="text-align:right">${p5.toFixed(1)}%</strong>
               <span class="c-muted" style="text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}">${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)} · ${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
             </div>
             <div class="isa-bar-row">
-              <strong class="c-muted">7G</strong>
+              <strong class="c-muted" data-param="quota_7d_window">7G</strong>
               ${renderIsaBar(p7, false)}
               <strong class="${c7}" style="text-align:right">${p7.toFixed(1)}%</strong>
               <span class="c-muted" style="text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}">${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)} · ${fmtExact(w7.turns || 0)}t</span>
@@ -2517,7 +2562,7 @@
         obsEl.innerHTML = `<span class="c-muted" style="font-family:var(--mono)">KAYITLI KALİBRASYON GÖZLEMİ YOK.</span>`;
       } else {
         obsEl.innerHTML = recents.slice(0, 15).map((o) => {
-          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "--:--";
+          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString(agLocale(), { hour: "2-digit", minute: "2-digit" }) : "--:--";
           const snapTip = o.snap
             ? `In: ${fmtNum(o.snap.inputTokens)} | Cache: ${fmtNum(o.snap.cacheReadTokens)} | Out: ${fmtNum(o.snap.outputTokens)}`
             : "";
@@ -2632,7 +2677,7 @@
         const mult = Math.max(1, Number(ctxMultiplier) || 1);
         const effectiveLimit = resolveCtxLimit(m, mult, isCum);
         const pct = effectiveLimit > 0 ? Math.min(100, Math.round((ctx / effectiveLimit) * 100)) : 0;
-        const cumMark = isCum ? `<span class="sigma-pill" title="${esc(breakdownTip || "Ana sohbet + alt birimler toplamı")}">[Σ]</span>` : "";
+        const cumMark = isCum ? `<span class="sigma-pill" data-param="col_sigma_rollup" title="${esc(breakdownTip || "Ana sohbet + alt birimler toplamı")}">[Σ]</span>` : "";
         const capLabel = mult > 1
           ? `<div class="c-dim" style="font-family:var(--mono);font-size:9.5px;margin-top:2px">/ ${fmtNum(effectiveLimit)} (${mult}×)</div>`
           : `<div class="c-dim" style="font-family:var(--mono);font-size:9.5px;margin-top:2px">/ ${fmtNum(effectiveLimit)}</div>`;
@@ -2863,9 +2908,9 @@
             <div class="fp-seg-instr" style="width:${instrPct.toFixed(2)}%"></div>
             <div class="fp-seg-conv ${convCls}" style="width:${convPct.toFixed(2)}%"></div>
           </div>
-          <div class="fp-kv"><span class="c-cyan">[■] Sistem talimatları &amp; araçlar</span><span>${fmtNum(estInstr)}</span></div>
-          <div class="fp-kv"><span class="c-lime">[■] Aktif sohbet yükü</span><span>${fmtNum(estConv)}</span></div>
-          <div class="fp-kv"><span class="c-muted">[ ] Yedek kapasite</span><span>${fmtNum(estFree)}</span></div>
+          <div class="fp-kv"><span class="c-cyan" data-param="drawer_base_instructions">[■] Sistem talimatları &amp; araçlar</span><span>${fmtNum(estInstr)}</span></div>
+          <div class="fp-kv"><span class="c-lime" data-param="drawer_conv_tokens">[■] Aktif sohbet yükü</span><span>${fmtNum(estConv)}</span></div>
+          <div class="fp-kv"><span class="c-muted" data-param="drawer_free_context">[ ] Yedek kapasite</span><span>${fmtNum(estFree)}</span></div>
         `;
       } else {
         bdEl.style.display = "none";
@@ -2877,7 +2922,7 @@
       const rows = [...(data.history || [])].reverse().slice(0, 40);
       $("drawerHistory").innerHTML = rows.length
         ? rows.map((h) => {
-            const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR", { hour12: false }) : "--";
+            const t = h.at ? new Date(h.at).toLocaleTimeString(agLocale(), { hour12: false }) : "--";
             return `<tr>
               <td>${h.step}</td>
               <td>${t}</td>
@@ -3090,7 +3135,16 @@
         st.className = "ann-tile caution";
         st.innerHTML = `<span class="isa-lamp amber"></span> SİMÜLASYON: DEMO`;
       } else {
-        connectSSE();
+        window.addEventListener("ag:langchange", () => {
+      updateWallClock();
+      if (state.snapshot) {
+        state.lastTableHtml = "";
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      }
+    });
+
+    connectSSE();
       }
     });
 
@@ -3190,6 +3244,15 @@
     setInterval(() => {
       if (state.snapshot && !state.paused && !state.loadingRange) render();
     }, 5000);
+
+    window.addEventListener("ag:langchange", () => {
+      updateWallClock();
+      if (state.snapshot) {
+        state.lastTableHtml = "";
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      }
+    });
 
     connectSSE();
     setTimeout(() => {

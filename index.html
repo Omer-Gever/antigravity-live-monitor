@@ -843,6 +843,7 @@
 
     table.telemetry-grid {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
       min-width: 0;
     }
@@ -854,12 +855,23 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--text-dim);
+      color: #8E8E99;
       padding: 7px 10px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      white-space: nowrap;
+      white-space: normal;
+      line-height: 1.25;
+      vertical-align: middle;
     }
+
+    table.telemetry-grid thead th:nth-child(1) { width: 10.5%; }
+    table.telemetry-grid thead th:nth-child(2) { width: 20%; }
+    table.telemetry-grid thead th:nth-child(3) { width: 11%; }
+    table.telemetry-grid thead th:nth-child(4) { width: 14%; }
+    table.telemetry-grid thead th:nth-child(5) { width: 13.5%; }
+    table.telemetry-grid thead th:nth-child(6) { width: 15.5%; }
+    table.telemetry-grid thead th:nth-child(7) { width: 8%; }
+    table.telemetry-grid thead th:nth-child(8) { width: 7.5%; }
 
     table.telemetry-grid tbody tr {
       border-bottom: 1px solid var(--border-soft);
@@ -911,6 +923,13 @@
     table.telemetry-grid td {
       padding: 8px 10px;
       vertical-align: middle;
+      overflow: hidden;
+    }
+
+    table.telemetry-grid td svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
     }
 
     table.telemetry-grid tbody tr.child-row td {
@@ -955,7 +974,7 @@
       font-weight: 500;
       font-size: 12.5px;
       color: var(--text);
-      max-width: 235px;
+      max-width: 100%;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -963,6 +982,13 @@
       align-items: center;
       gap: 6px;
       margin-bottom: 2px;
+    }
+
+    .t-title > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
     }
 
     .chev-box {
@@ -1065,6 +1091,9 @@
       font-size: 11px;
       color: var(--text);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     .tl-tag {
@@ -1072,14 +1101,14 @@
       font-size: 10px;
       color: var(--text-sec);
       margin-top: 2px;
-      max-width: 165px;
+      max-width: 100%;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
     .ctx-col {
-      min-width: 112px;
+      min-width: 0;
     }
 
     .ctx-row {
@@ -1121,7 +1150,8 @@
 
     .tok-sub {
       display: flex;
-      gap: 7px;
+      flex-wrap: wrap;
+      gap: 2px 6px;
       font-size: 10px;
       color: var(--text-dim);
     }
@@ -1287,7 +1317,7 @@
     .insp-table th {
       text-align: right;
       font-size: 10px;
-      color: var(--text-dim);
+      color: #8E8E99;
       padding: 5px 6px;
       border-bottom: 1px solid var(--border);
     }
@@ -1304,6 +1334,40 @@
     .insp-table th:last-child,
     .insp-table td:last-child {
       text-align: left;
+    }
+
+    @media (max-width: 1380px) {
+      .workspace {
+        grid-template-columns: 268px minmax(0, 1fr);
+      }
+      .cmd-bar {
+        padding: 0 10px;
+        gap: 8px;
+      }
+      .cmd-left,
+      .cmd-right {
+        gap: 6px;
+      }
+      .cmd-search {
+        width: 155px;
+      }
+      .g-btn {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      table.telemetry-grid thead th,
+      table.telemetry-grid td {
+        padding: 6px 6px;
+      }
+      table.telemetry-grid tbody tr.child-row td {
+        padding: 5px 6px;
+      }
+    }
+
+    @media (max-width: 1340px) {
+      .brand-ver {
+        display: none;
+      }
     }
 
     @media (max-width: 1040px) {
@@ -1358,7 +1422,7 @@
           <span class="brand-name">Antigravity</span>
           <span class="brand-ver">/ TELEMETRİ · 02</span>
         </div>
-        <span id="modeBadge" class="sys-tag">BAĞLANIYOR</span>
+        <span id="modeBadge" class="sys-tag" data-param="data_source_mode">BAĞLANIYOR</span>
         <span id="sseBadge" class="sys-tag"><span class="status-dot live"></span> CANLI</span>
       </div>
 
@@ -1407,7 +1471,7 @@
 
         <div class="rail-calibration">
           <div class="rail-title" style="justify-content:space-between">
-            <span>KOTA EŞİTLEME &amp; SIFIRLAMA</span>
+            <span data-param="calib_remain_pct">KOTA EŞİTLEME &amp; SIFIRLAMA</span>
           </div>
           <select id="syncAccSelect" class="g-select" title="Güncellenecek hesabı seç"></select>
           <div class="cal-grid">
@@ -1416,16 +1480,16 @@
           </div>
           <div class="cal-actions">
             <button id="syncQuotaBtn" class="g-btn primary" style="justify-content:center" type="button">Güncelle</button>
-            <button id="reset5hBtn" class="g-btn" style="justify-content:center" type="button" title="5 saatlik kotayı %100 yap">5s Sıfırla</button>
-            <button id="reset7dBtn" class="g-btn" style="justify-content:center" type="button" title="7 günlük kotayı %100 yap">7g Sıfırla</button>
+            <button id="reset5hBtn" class="g-btn" data-param="calib_reset_window" style="justify-content:center" type="button" title="5 saatlik kotayı %100 yap">5s Sıfırla</button>
+            <button id="reset7dBtn" class="g-btn" data-param="calib_reset_window" style="justify-content:center" type="button" title="7 günlük kotayı %100 yap">7g Sıfırla</button>
           </div>
 
           <div class="ols-console">
             <div class="ols-head">
-              <span class="ols-badge">AI Pro (1×) Baz · 1×/5×/20×</span>
-              <button id="historyToggleBtn" class="link-plain" type="button">Geçmiş (0)</button>
+              <span class="ols-badge" data-param="ols_pro_base">AI Pro (1×) Baz · 1×/5×/20×</span>
+              <button id="historyToggleBtn" class="link-plain" data-param="obs_history" type="button">Geçmiş (0)</button>
             </div>
-            <div id="modelStatusText">Otomatik ağırlık modeli hazırlanıyor…</div>
+            <div id="modelStatusText" data-param="ols_weights">Otomatik ağırlık modeli hazırlanıyor…</div>
             <div id="obsList" class="obs-rail-list"></div>
           </div>
         </div>
@@ -1435,28 +1499,27 @@
       <main class="main-pane">
         <section class="metric-bar">
           <div class="metric-cell">
-            <div class="m-lbl">
-              <span>Aktif Oturum</span>
-              <span id="kpiLiveDot" class="status-dot live"></span>
+            <div class="m-lbl" data-param="kpi_active_sessions">
+              <span style="display:inline-flex;align-items:center;gap:6px"><span id="kpiLiveDot" class="status-dot live"></span>Aktif Oturum</span>
             </div>
             <div id="kpiRunning" class="m-val">0</div>
             <div id="kpiRunningSub" class="m-sub">0 boşta · 0 ana sohbet</div>
           </div>
 
           <div class="metric-cell">
-            <div class="m-lbl"><span>Aktif Bağlam Yükü</span></div>
+            <div class="m-lbl"><span data-param="kpi_active_context">Aktif Bağlam Yükü</span></div>
             <div id="kpiActiveCtx" class="m-val">0</div>
             <div id="kpiActiveTok" class="m-sub">Kümülatif: 0 token</div>
           </div>
 
           <div class="metric-cell">
-            <div class="m-lbl"><span id="kpiAllLabel">Kümülatif Token (7G)</span></div>
+            <div class="m-lbl"><span id="kpiAllLabel" data-param="kpi_cumulative_tokens">Kümülatif Token (7G)</span></div>
             <div id="kpiAllTotal" class="m-val">0</div>
             <div id="kpiAllBreakdown" class="m-sub">In: 0 · Ca: 0 · Out: 0</div>
           </div>
 
           <div class="metric-cell">
-            <div class="m-lbl"><span>Ortalama Cache İsabeti</span></div>
+            <div class="m-lbl"><span data-param="kpi_cache_hit">Ortalama Cache İsabeti</span></div>
             <div id="kpiCacheHit" class="m-val">0%</div>
             <div id="kpiLastSync" class="m-sub">Son güncelleme: —</div>
           </div>
@@ -1490,14 +1553,14 @@
           <table class="telemetry-grid">
             <thead>
               <tr>
-                <th>Durum</th>
-                <th>Sohbet / Son Aktivite</th>
-                <th>Alt Ajanlar</th>
-                <th>Model &amp; Son Araç</th>
-                <th>Anlık Bağlam</th>
-                <th>Kümülatif Token (In / Cache / Out)</th>
-                <th>Cache %</th>
-                <th>Eğilim</th>
+                <th data-param="col_status">Durum</th>
+                <th data-param="col_conversation">Sohbet / Son Aktivite</th>
+                <th data-param="col_subagents">Alt Ajanlar</th>
+                <th data-param="col_model_tool">Model &amp; Son Araç</th>
+                <th data-param="col_context">Anlık Bağlam</th>
+                <th data-param="col_cumulative">Kümülatif Token (In / Cache / Out)</th>
+                <th data-param="col_cache_pct">Cache %</th>
+                <th data-param="col_sparkline">Eğilim</th>
               </tr>
             </thead>
             <tbody id="convBody">
@@ -1537,7 +1600,7 @@
 
       <div class="insp-section">
         <div class="insp-sec-title">
-          <span>Son Model Turları (Token Dökümü)</span>
+          <span data-param="drawer_turn_breakdown">Son Model Turları (Token Dökümü)</span>
         </div>
         <div style="overflow-x:auto;">
           <table class="insp-table">
@@ -2346,8 +2409,8 @@
           }).join("");
 
           const planRightHtml = isCustom
-            ? `<button class="micro-btn" data-act="edit-limits" data-acc="${esc(acc.id)}" type="button">${isEditingLimits ? "Kapat" : "Limit"}</button>`
-            : `<span class="plan-mult-lbl">${fmtMult(mult)} Pro baz</span>`;
+            ? `<button class="micro-btn" data-act="edit-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" type="button">${isEditingLimits ? "Kapat" : "Limit"}</button>`
+            : `<span class="plan-mult-lbl" data-param="plan_tier">${fmtMult(mult)} Pro baz</span>`;
 
           const customEditorHtml = isEditingLimits
             ? `<div class="mod-limit-box" data-limit-editor="${esc(acc.id)}">
@@ -2403,7 +2466,7 @@
 
             <div class="win-block">
               <div class="win-line">
-                <span class="win-tag">5 SAATLİK</span>
+                <span class="win-tag" data-param="quota_5h_window">5 SAATLİK</span>
                 <span class="win-pct-val ${cls5}">${p5.toFixed(1)}%</span>
               </div>
               <div class="flat-track"><div class="flat-fill ${cls5}" style="width:${p5.toFixed(1)}%"></div></div>
@@ -2415,7 +2478,7 @@
 
             <div class="win-block">
               <div class="win-line">
-                <span class="win-tag">HAFTALIK (7G)</span>
+                <span class="win-tag" data-param="quota_7d_window">HAFTALIK (7G)</span>
                 <span class="win-pct-val ${cls7}">${p7.toFixed(1)}%</span>
               </div>
               <div class="flat-track"><div class="flat-fill ${cls7}" style="width:${p7.toFixed(1)}%"></div></div>
@@ -2602,7 +2665,7 @@
         obsEl.innerHTML = `<span>Kayıtlı gözlem yok.</span>`;
       } else {
         obsEl.innerHTML = recents.slice(0, 15).map((o) => {
-          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
           return `<div class="obs-item">
             <span>${esc(o.accountName)} · ${o.window === "5h" ? "5s" : "7g"} <strong style="color:var(--text)">${o.remainPct}%</strong> <span style="color:var(--text-dim)">${t}</span></span>
             <button data-del-obs="${esc(o.id)}" type="button" title="Sil">×</button>
@@ -2644,7 +2707,7 @@
       $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
       $("kpiAllBreakdown").textContent = `In:${fmtNum(s.allTotals.inputTokens)} · Ca:${fmtNum(s.allTotals.cacheReadTokens)} · Out:${fmtNum(s.allTotals.outputTokens)}`;
       $("kpiCacheHit").textContent = `${s.allTotals.cacheHitPct}%`;
-      $("kpiLastSync").textContent = `Son güncelleme: ${new Date(snap.serverTime).toLocaleTimeString("tr-TR")}`;
+      $("kpiLastSync").textContent = `Son güncelleme: ${new Date(snap.serverTime).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR")}`;
       $("kpiLiveDot").className = s.runningCount > 0 ? "status-dot live" : "status-dot";
 
       renderQuota(snap);
@@ -2710,7 +2773,7 @@
         const effectiveLimit = resolveCtxLimit(m, mult, isCum);
         const pct = effectiveLimit > 0 ? Math.min(100, Math.round((ctx / effectiveLimit) * 100)) : 0;
         const barCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
-        const cumBadge = isCum ? `<span class="sigma-chip" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">Σ</span>` : "";
+        const cumBadge = isCum ? `<span class="sigma-chip" data-param="col_sigma_rollup" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">Σ</span>` : "";
         const ctxCapHtml = mult > 1
           ? `<div class="ctx-cap-sub">/ ${fmtNum(effectiveLimit)} (${mult} ajan)</div>`
           : (state.ctxLimit === "auto" ? `<div class="ctx-cap-sub">/ ${fmtNum(effectiveLimit)}</div>` : "");
@@ -2949,15 +3012,15 @@
           </div>
           <div class="bd-list">
             <div class="bd-item">
-              <span><span class="sq-dot" style="background:var(--text-dim)"></span>Talimatlar ve araçlar (tahmini)</span>
+              <span data-param="drawer_base_instructions"><span class="sq-dot" style="background:var(--text-dim)"></span>Talimatlar ve araçlar (tahmini)</span>
               <span class="num" style="color:var(--text)">${fmtNum(estInstr)}</span>
             </div>
             <div class="bd-item">
-              <span><span class="sq-dot" style="background:var(--accent)"></span>Sohbet geçmişi</span>
+              <span data-param="drawer_conv_tokens"><span class="sq-dot" style="background:var(--accent)"></span>Sohbet geçmişi</span>
               <span class="num" style="color:var(--text)">${fmtNum(estConv)}</span>
             </div>
             <div class="bd-item">
-              <span><span class="sq-dot" style="border:1px solid var(--border)"></span>Boş kapasite</span>
+              <span data-param="drawer_free_context"><span class="sq-dot" style="border:1px solid var(--border)"></span>Boş kapasite</span>
               <span class="num" style="color:var(--text)">${fmtNum(estFree)}</span>
             </div>
           </div>
@@ -2971,7 +3034,7 @@
       const rows = [...(data.history || [])].reverse().slice(0, 40);
       $("drawerHistory").innerHTML = rows.length
         ? rows.map((h) => {
-            const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+            const t = h.at ? new Date(h.at).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR") : "—";
             return `<tr>
               <td>${h.step}</td>
               <td>${t}</td>
@@ -3307,6 +3370,14 @@
     setInterval(() => {
       if (state.snapshot && !state.paused && !state.loadingRange) render();
     }, 5000);
+
+    window.addEventListener("ag:langchange", () => {
+      if (state.snapshot) {
+        state.lastTableHtml = "";
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      }
+    });
 
     connectSSE();
     setTimeout(() => {

@@ -734,7 +734,8 @@
     table.hw-table th.c-ctx   { width: 142px; }
     table.hw-table th.c-tok   { width: 176px; }
     table.hw-table th.c-cache { width: 58px; text-align: right; }
-    table.hw-table th.c-spark { width: 78px; text-align: center; }
+    table.hw-table th.c-spark { width: 88px; text-align: center; }
+    table.hw-table td.cell-spark svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 
     table.hw-table tbody tr {
       border-bottom: 1px solid var(--rule-soft);
@@ -1217,7 +1218,7 @@
           <div class="lcd-status-strip">
             <span class="lcd-item">
               <span id="modeLed" class="led green"></span>
-              <span id="modeText">KAYNAK: BAĞLANIYOR</span>
+              <span id="modeText" data-param="data_source_mode">KAYNAK: BAĞLANIYOR</span>
             </span>
             <span class="lcd-div"></span>
             <span class="lcd-item">
@@ -1243,7 +1244,7 @@
         <div class="readout-bank">
           <div class="readout-card">
             <div class="readout-top">
-              <span>CH.01 // AKTİF İŞLENEN CHAT</span>
+              <span data-param="kpi_active_sessions">CH.01 // AKTİF İŞLENEN CHAT</span>
               <span class="led green"></span>
             </div>
             <div id="kpiRunning" class="readout-val">0</div>
@@ -1252,7 +1253,7 @@
 
           <div class="readout-card">
             <div class="readout-top">
-              <span>CH.02 // AKTİF BAĞLAM (CTX)</span>
+              <span data-param="kpi_active_context">CH.02 // AKTİF BAĞLAM (CTX)</span>
               <span>TOK</span>
             </div>
             <div id="kpiActiveCtx" class="readout-val">0</div>
@@ -1261,7 +1262,7 @@
 
           <div class="readout-card">
             <div class="readout-top">
-              <span id="kpiAllLabel">CH.03 // KÜMÜLATİF (7 GÜN)</span>
+              <span id="kpiAllLabel" data-param="kpi_cumulative_tokens">CH.03 // KÜMÜLATİF (7 GÜN)</span>
               <span>Σ</span>
             </div>
             <div id="kpiAllTotal" class="readout-val">0</div>
@@ -1270,7 +1271,7 @@
 
           <div class="readout-card">
             <div class="readout-top">
-              <span>CH.04 // CACHE İSABET ORANI</span>
+              <span data-param="kpi_cache_hit">CH.04 // CACHE İSABET ORANI</span>
               <span>VERİM</span>
             </div>
             <div id="kpiCacheHit" class="readout-val">0%</div>
@@ -1284,7 +1285,7 @@
         <div class="bay-header">
           <div class="mod-code-group">
             <span class="mod-code">MOD-02 // KOTA BANKASI</span>
-            <span class="mod-desc"><strong id="accCountText">4 Hesap</strong> · Hesap geçişinde ilgili modülden <strong>AKTİF YAP</strong> seçilir (Claude turları hariç)</span>
+            <span class="mod-desc" data-param="claude_exclusion"><strong id="accCountText">4 Hesap</strong> · Hesap geçişinde ilgili modülden <strong>AKTİF YAP</strong> seçilir (Claude turları hariç)</span>
           </div>
           <button id="toggleAddAccBtn" class="key-btn orange" type="button">+ HESAP EKLE</button>
         </div>
@@ -1303,24 +1304,24 @@
         <div class="calib-deck">
           <div class="calib-controls">
             <div class="calib-group">
-              <span class="spec-tag"><strong>KALİBRASYON:</strong></span>
+              <span class="spec-tag" data-param="calib_remain_pct"><strong>KALİBRASYON:</strong></span>
               <select id="syncAccSelect" class="lcd-select" title="Kalibre edilecek hesap"></select>
               <input id="syncPct5h" class="lcd-input" style="width:104px" type="number" min="0" max="100" step="0.5" placeholder="5s Kalan %" aria-label="5 saatlik kalan yüzde" />
               <input id="syncPct7d" class="lcd-input" style="width:104px" type="number" min="0" max="100" step="0.5" placeholder="7g Kalan %" aria-label="7 günlük kalan yüzde" />
               <button id="syncQuotaBtn" class="key-btn orange" type="button">GÜNCELLE</button>
             </div>
             <div class="calib-group">
-              <button id="reset5hBtn" class="key-btn" type="button">5S YENİLENDİ (%100)</button>
-              <button id="reset7dBtn" class="key-btn" type="button">7G YENİLENDİ (%100)</button>
+              <button id="reset5hBtn" class="key-btn" data-param="calib_reset_window" type="button">5S YENİLENDİ (%100)</button>
+              <button id="reset7dBtn" class="key-btn" data-param="calib_reset_window" type="button">7G YENİLENDİ (%100)</button>
             </div>
           </div>
 
           <div class="calib-foot">
             <div class="calib-group">
-              <span class="pro-stamp">AI PRO (1×) BAZ · OTO ÖLÇEK (1× / 5× / 20×)</span>
-              <span id="modelStatusText">Otomatik ağırlık modeli hazırlanıyor...</span>
+              <span class="pro-stamp" data-param="ols_pro_base">AI PRO (1×) BAZ · OTO ÖLÇEK (1× / 5× / 20×)</span>
+              <span id="modelStatusText" data-param="ols_weights">Otomatik ağırlık modeli hazırlanıyor...</span>
             </div>
-            <button id="historyToggleBtn" class="key-btn key-xs" type="button">GÖZLEM KAYITLARI (0)</button>
+            <button id="historyToggleBtn" class="key-btn key-xs" data-param="obs_history" type="button">GÖZLEM KAYITLARI (0)</button>
           </div>
 
           <div id="obsList" class="obs-tape"></div>
@@ -1362,14 +1363,14 @@
           <table class="hw-table">
             <thead>
               <tr>
-                <th class="c-state">DURUM</th>
-                <th class="c-chat">SOHBET / SON AKTİVİTE</th>
-                <th class="c-kids">ALT AJANLAR</th>
-                <th class="c-model">MODEL &amp; SON ARAÇ</th>
-                <th class="c-ctx">ANLIK BAĞLAM</th>
-                <th class="c-tok">KÜMÜLATİF TOKEN</th>
-                <th class="c-cache" style="text-align:right">CACHE</th>
-                <th class="c-spark" style="text-align:center">EĞİLİM</th>
+                <th class="c-state" data-param="col_status">DURUM</th>
+                <th class="c-chat" data-param="col_conversation">SOHBET / SON AKTİVİTE</th>
+                <th class="c-kids" data-param="col_subagents">ALT AJANLAR</th>
+                <th class="c-model" data-param="col_model_tool">MODEL &amp; SON ARAÇ</th>
+                <th class="c-ctx" data-param="col_context">ANLIK BAĞLAM</th>
+                <th class="c-tok" data-param="col_cumulative">KÜMÜLATİF TOKEN</th>
+                <th class="c-cache" data-param="col_cache_pct" style="text-align:right">CACHE</th>
+                <th class="c-spark" data-param="col_sparkline" style="text-align:center">EĞİLİM</th>
               </tr>
             </thead>
             <tbody id="convBody">
@@ -1407,7 +1408,7 @@
 
       <div class="insp-module">
         <div class="insp-mod-head">
-          <span>SON MODEL TURLARI (TOKEN DÖKÜMÜ)</span>
+          <span data-param="drawer_turn_breakdown">SON MODEL TURLARI (TOKEN DÖKÜMÜ)</span>
         </div>
         <table class="turn-log-table">
           <thead>
@@ -2171,8 +2172,8 @@
           }).join("");
 
           const planRightHtml = isCustom
-            ? `<button class="key-btn key-xs" type="button" data-act="edit-limits" data-acc="${esc(acc.id)}">${isEditingLimits ? "KAPAT" : "LİMİT AYARLA"}</button>`
-            : `<span class="spec-tag">${fmtMult(mult)} PRO BAZ</span>`;
+            ? `<button class="key-btn key-xs" type="button" data-act="edit-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits">${isEditingLimits ? "KAPAT" : "LİMİT AYARLA"}</button>`
+            : `<span class="spec-tag" data-param="plan_tier">${fmtMult(mult)} PRO BAZ</span>`;
 
           const customEditorHtml = isEditingLimits
             ? `<div class="tactile-alert-box" data-limit-editor="${esc(acc.id)}">
@@ -2223,7 +2224,7 @@
 
             <div class="lcd-meter-block">
               <div class="lcd-meter-head">
-                <span class="lcd-meter-lbl">5 Saatlik Pencere</span>
+                <span class="lcd-meter-lbl" data-param="quota_5h_window">5 Saatlik Pencere</span>
                 <span class="lcd-meter-pct ${cls5}">${p5.toFixed(1)}% kalan</span>
               </div>
               <div class="seg-lcd-frame">${renderLcdSegments(p5, 20, false)}</div>
@@ -2235,7 +2236,7 @@
 
             <div class="lcd-meter-block">
               <div class="lcd-meter-head">
-                <span class="lcd-meter-lbl">7 Günlük Pencere</span>
+                <span class="lcd-meter-lbl" data-param="quota_7d_window">7 Günlük Pencere</span>
                 <span class="lcd-meter-pct ${cls7}">${p7.toFixed(1)}% kalan</span>
               </div>
               <div class="seg-lcd-frame">${renderLcdSegments(p7, 20, false)}</div>
@@ -2434,7 +2435,7 @@
         obsEl.innerHTML = `<span class="spec-tag">Henüz kayıtlı kalibrasyon gözlemi yok.</span>`;
       } else {
         obsEl.innerHTML = recents.slice(0, 15).map((o) => {
-          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "--:--";
+          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR", { hour: "2-digit", minute: "2-digit" }) : "--:--";
           const snapTip = o.snap
             ? `In: ${fmtNum(o.snap.inputTokens)} | Cache: ${fmtNum(o.snap.cacheReadTokens)} | Out: ${fmtNum(o.snap.outputTokens)}`
             : "";
@@ -2489,7 +2490,7 @@
       $("kpiAllTotal").textContent = fmtNum(s.allTotals?.totalTokens || 0);
       $("kpiAllBreakdown").textContent = `In: ${fmtNum(s.allTotals?.inputTokens || 0)} · Ca: ${fmtNum(s.allTotals?.cacheReadTokens || 0)} · Out: ${fmtNum(s.allTotals?.outputTokens || 0)}`;
       $("kpiCacheHit").textContent = `${s.allTotals?.cacheHitPct ?? 0}%`;
-      $("kpiLastSync").textContent = `SON SENKRON: ${new Date(snap.serverTime || Date.now()).toLocaleTimeString("tr-TR", { hour12: false })}`;
+      $("kpiLastSync").textContent = `SON SENKRON: ${new Date(snap.serverTime || Date.now()).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR", { hour12: false })}`;
 
       renderQuota(snap);
 
@@ -2553,7 +2554,7 @@
         const mult = Math.max(1, Number(ctxMultiplier) || 1);
         const effectiveLimit = resolveCtxLimit(m, mult, isCum);
         const pct = effectiveLimit > 0 ? Math.min(100, Math.round((ctx / effectiveLimit) * 100)) : 0;
-        const cumBadge = isCum ? `<span class="sigma-stamp" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">Σ</span>` : "";
+        const cumBadge = isCum ? `<span class="sigma-stamp" data-param="col_sigma_rollup" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">Σ</span>` : "";
         const capInfo = mult > 1
           ? `<div style="font-family:var(--mono);font-size:9.5px;color:var(--ink-muted);margin-top:2px">/ ${fmtNum(effectiveLimit)} (${mult} ajan)</div>`
           : `<div style="font-family:var(--mono);font-size:9.5px;color:var(--ink-muted);margin-top:2px">/ ${fmtNum(effectiveLimit)}</div>`;
@@ -2784,15 +2785,15 @@
             <div class="ctx-part-conv ${convCls}" style="width:${convPct.toFixed(2)}%"></div>
           </div>
           <div class="spec-line">
-            <span><span class="sq-swatch" style="background:var(--ink)"></span>Talimatlar ve araçlar (tahmini)</span>
+            <span data-param="drawer_base_instructions"><span class="sq-swatch" style="background:var(--ink)"></span>Talimatlar ve araçlar (tahmini)</span>
             <strong>${fmtNum(estInstr)}</strong>
           </div>
           <div class="spec-line">
-            <span><span class="sq-swatch" style="background:var(--forest)"></span>Sohbet geçmişi</span>
+            <span data-param="drawer_conv_tokens"><span class="sq-swatch" style="background:var(--forest)"></span>Sohbet geçmişi</span>
             <strong>${fmtNum(estConv)}</strong>
           </div>
           <div class="spec-line">
-            <span><span class="sq-swatch" style="background:var(--lcd)"></span>Boş kapasite</span>
+            <span data-param="drawer_free_context"><span class="sq-swatch" style="background:var(--lcd)"></span>Boş kapasite</span>
             <strong>${fmtNum(estFree)}</strong>
           </div>
         `;
@@ -2806,7 +2807,7 @@
       const rows = [...(data.history || [])].reverse().slice(0, 40);
       $("drawerHistory").innerHTML = rows.length
         ? rows.map((h) => {
-            const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR", { hour12: false }) : "--";
+            const t = h.at ? new Date(h.at).toLocaleTimeString((window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR", { hour12: false }) : "--";
             return `<tr>
               <td>${h.step}</td>
               <td>${t}</td>
@@ -3119,6 +3120,14 @@
     setInterval(() => {
       if (state.snapshot && !state.paused && !state.loadingRange) render();
     }, 5000);
+
+    window.addEventListener("ag:langchange", () => {
+      if (state.snapshot) {
+        state.lastTableHtml = "";
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      }
+    });
 
     connectSSE();
     setTimeout(() => {

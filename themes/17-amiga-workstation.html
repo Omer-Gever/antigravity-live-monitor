@@ -444,6 +444,12 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .lg-sub.wrap-sub {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      line-height: 1.28;
+    }
 
     /* =======================================================================
        LOWER TILED WORKSPACE: WINDOW 2 (LEFT) + WINDOWS 3 & 4 (RIGHT)
@@ -705,8 +711,8 @@
     col.mc-model { width: 16%; }
     col.mc-ctx   { width: 124px; }
     col.mc-tok   { width: 164px; }
-    col.mc-cache { width: 62px; }
-    col.mc-spark { width: 76px; }
+    col.mc-cache { width: 60px; }
+    col.mc-spark { width: 82px; }
 
     table.motif-table thead th {
       position: sticky;
@@ -771,6 +777,8 @@
       white-space: nowrap;
     }
     table.motif-table tbody td:last-child { border-right: none; }
+    table.motif-table tbody td:nth-child(4) { padding-right: 10px; }
+    table.motif-table tbody td svg { max-width: 100%; height: auto; }
 
     .proc-state {
       display: inline-flex;
@@ -980,12 +988,13 @@
       flex: 1;
       min-height: 0;
       overflow-y: auto;
+      overflow-x: auto;
     }
 
     .turn-motif-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 10.5px;
+      font-size: 10px;
     }
     .turn-motif-table thead th {
       position: sticky;
@@ -994,7 +1003,7 @@
       border-top: 1px solid var(--hi);
       border-bottom: 1px solid var(--frame-black);
       border-right: 1px solid var(--sh);
-      padding: 3px 6px;
+      padding: 3px 4px;
       text-align: right;
       font-weight: 700;
     }
@@ -1007,7 +1016,7 @@
       text-align: left;
     }
     .turn-motif-table tbody td {
-      padding: 3px 6px;
+      padding: 3px 4px;
       border-bottom: 1px solid #CCCCCC;
       border-right: 1px solid #DADADA;
       text-align: right;
@@ -1020,6 +1029,30 @@
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--ink-muted);
+    }
+
+    @media (max-width: 1380px) {
+      .wm-menubar {
+        gap: 5px;
+        padding: 0 5px;
+      }
+      .wm-left, .wm-center, .wm-right {
+        gap: 4px;
+      }
+      .wm-title-ext {
+        display: none;
+      }
+      .wm-title {
+        font-size: 11px;
+      }
+      .host-badge {
+        padding: 2px 6px;
+        font-size: 10px;
+      }
+      .wm-menubar .nx-btn {
+        padding: 0 5px;
+        font-size: 10px;
+      }
     }
 
     @media (max-width: 1080px) {
@@ -1046,10 +1079,10 @@
     <header class="wm-menubar">
       <div class="wm-left">
         <a id="galleryBackLink" href="./index.html" class="nx-btn" title="2. Dalga Taslak Galerisine Dön">← 2. Dalga Galeri</a>
-        <span class="wm-title">NeXT // Antigravity İş İstasyonu 3.0</span>
+        <span class="wm-title">NeXT // Antigravity <span class="wm-title-ext">İş İstasyonu </span>3.0</span>
         <div class="host-badge">
           <span id="connLed" class="led-lamp ok"></span>
-          <span id="modeReadout">BAĞLANIYOR</span>
+          <span id="modeReadout" data-param="data_source_mode">BAĞLANIYOR</span>
           <span>|</span>
           <span id="clockReadout">--:--:--</span>
         </div>
@@ -1089,7 +1122,7 @@
           <div class="summary-body">
             <div class="led-gauge-box">
               <div class="lg-top">
-                <span class="lg-label">Aktif Süreçler</span>
+                <span class="lg-label" data-param="kpi_active_sessions">Aktif Süreçler</span>
                 <span id="kpiRunning" class="lg-val">0</span>
               </div>
               <div id="meterRunning" class="seg-meter"></div>
@@ -1098,7 +1131,7 @@
 
             <div class="led-gauge-box">
               <div class="lg-top">
-                <span class="lg-label">Anlık Bağlam</span>
+                <span class="lg-label" data-param="kpi_active_context">Anlık Bağlam</span>
                 <span id="kpiActiveCtx" class="lg-val">0</span>
               </div>
               <div id="meterCtx" class="seg-meter"></div>
@@ -1107,7 +1140,7 @@
 
             <div class="led-gauge-box">
               <div class="lg-top">
-                <span id="kpiRangeLbl" class="lg-label">7G Kümülatif</span>
+                <span id="kpiRangeLbl" class="lg-label" data-param="kpi_cumulative_tokens">7G Kümülatif</span>
                 <span id="kpiAllTotal" class="lg-val">0</span>
               </div>
               <div id="meterTotal" class="seg-meter"></div>
@@ -1116,11 +1149,11 @@
 
             <div class="led-gauge-box">
               <div class="lg-top">
-                <span class="lg-label">Önbellek Verimi</span>
+                <span class="lg-label" data-param="kpi_cache_hit">Önbellek Verimi</span>
                 <span id="kpiCacheHit" class="lg-val">0%</span>
               </div>
               <div id="meterCache" class="seg-meter"></div>
-              <div id="kpiCacheSub" class="lg-sub">OLS Pro 1× bazı hesaplanıyor…</div>
+              <div id="kpiCacheSub" class="lg-sub wrap-sub">OLS Pro 1× bazı hesaplanıyor…</div>
             </div>
           </div>
 
@@ -1142,7 +1175,7 @@
 
             <div class="acc-toolbar">
               <button id="toggleAddAccBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button">+ Hesap Ekle</button>
-              <button id="applyLearnedBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button" title="Keşfedilen AI Pro (1×) baz limitlerini uygula">Öğrenileni Uygula</button>
+              <button id="applyLearnedBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button" data-param="ols_apply_learned" title="Keşfedilen AI Pro (1×) baz limitlerini uygula">Öğrenileni Uygula</button>
             </div>
 
             <div id="addAccBox" class="add-acc-panel">
@@ -1159,8 +1192,8 @@
             <!-- Calibration & OLS Sub-Panel -->
             <div class="cal-frame">
               <div class="cal-head">
-                <span>Kalibrasyon &amp; OLS Gözlemi</span>
-                <button id="obsToggleBtn" class="nx-btn nx-mini-btn" type="button">Kayıtlar (0)</button>
+                <span data-param="calib_remain_pct">Kalibrasyon &amp; OLS Gözlemi</span>
+                <button id="obsToggleBtn" class="nx-btn nx-mini-btn" type="button" data-param="obs_history">Kayıtlar (0)</button>
               </div>
               <select id="syncAccSelect" class="nx-select" style="width:100%" aria-label="Kalibre edilecek hesap"></select>
               <div class="cal-grid">
@@ -1169,10 +1202,10 @@
                 <button id="syncQuotaBtn" class="nx-btn" type="button">Kaydet</button>
               </div>
               <div class="cal-resets">
-                <button id="reset5hBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button">5s Sıfırla (%100)</button>
-                <button id="reset7dBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button">7g Sıfırla (%100)</button>
+                <button id="reset5hBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button" data-param="calib_reset_window">5s Sıfırla (%100)</button>
+                <button id="reset7dBtn" class="nx-btn nx-mini-btn" style="height:20px" type="button" data-param="calib_reset_window">7g Sıfırla (%100)</button>
               </div>
-              <div id="olsReadoutText" class="ols-readout">Pro 1× baz bekleniyor…</div>
+              <div id="olsReadoutText" class="ols-readout" data-param="ols_weights">Pro 1× baz bekleniyor…</div>
               <div id="obsListWell" class="obs-well bevel-recessed"></div>
             </div>
 
@@ -1201,7 +1234,7 @@
 
                 <div style="display:flex;align-items:center;gap:5px">
                   <input id="searchInput" class="nx-input" style="width:195px" type="search" placeholder="Süreç, UUID, model, araç…" aria-label="Süreç ara" />
-                  <select id="ctxLimitSelect" class="nx-select" title="Bağlam referans tavanı" aria-label="Bağlam tavanı">
+                  <select id="ctxLimitSelect" class="nx-select" data-param="context_cap_ref" title="Bağlam referans tavanı" aria-label="Bağlam tavanı">
                     <option value="auto" selected>Tavan: Oto</option>
                     <option value="200000">Tavan: 200K</option>
                     <option value="512000">Tavan: 512K</option>
@@ -1224,14 +1257,14 @@
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>Durum</th>
-                      <th>Süreç / Sohbet Başlığı</th>
-                      <th>Alt Ajanlar</th>
-                      <th>Model &amp; Son Araç</th>
-                      <th>Anlık Bağlam</th>
-                      <th>Kümülatif Token</th>
-                      <th class="num">Önb.</th>
-                      <th>Eğilim</th>
+                      <th data-param="col_status">Durum</th>
+                      <th data-param="col_conversation">Süreç / Sohbet Başlığı</th>
+                      <th data-param="col_subagents">Alt Ajanlar</th>
+                      <th data-param="col_model_tool">Model &amp; Son Araç</th>
+                      <th data-param="col_context">Anlık Bağlam</th>
+                      <th data-param="col_cumulative">Kümülatif Token</th>
+                      <th class="num" data-param="col_cache_pct">Önb.</th>
+                      <th data-param="col_sparkline">Eğilim</th>
                     </tr>
                   </thead>
                   <tbody id="convBody">
@@ -1310,11 +1343,11 @@
                         <tr>
                           <th>Tur</th>
                           <th>Saat</th>
-                          <th>Girdi</th>
-                          <th>Önbellek</th>
-                          <th>Çıktı</th>
-                          <th>Bağlam</th>
-                          <th>Araç Çağrıları</th>
+                          <th data-param="drawer_turn_breakdown">Girdi</th>
+                          <th data-param="drawer_turn_breakdown">Önbellek</th>
+                          <th data-param="drawer_turn_breakdown">Çıktı</th>
+                          <th data-param="col_context">Bağlam</th>
+                          <th data-param="drawer_turn_breakdown">Araç Çağrıları</th>
                         </tr>
                       </thead>
                       <tbody id="inspHistory">
@@ -1336,6 +1369,9 @@
 
   <script>
     (function () {
+      const agLocale = () => (window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR";
+      const agT = (s) => (window.AG_I18N && typeof window.AG_I18N.t === "function") ? window.AG_I18N.t(s) : s;
+
       const DEFAULT_PLANS = [
         { id: "pro", label: "AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0 },
         { id: "ultra-5x", label: "AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0 },
@@ -2038,7 +2074,7 @@
                 '</div>' +
                 '<div style="display:flex;gap:3px;flex-shrink:0">' +
                   (acc.isActive
-                    ? '<span class="nx-btn nx-mini-btn latched-dark" style="cursor:default">AKTİF</span>'
+                    ? '<span class="nx-btn nx-mini-btn latched-dark" data-param="account_active" style="cursor:default">AKTİF</span>'
                     : '<button class="nx-btn nx-mini-btn" data-act="switch" data-acc="' + esc(acc.id) + '" type="button">Seç</button>') +
                   (canDelete
                     ? '<button class="nx-btn nx-mini-btn danger" data-act="ask-del" data-acc="' + esc(acc.id) + '" type="button" title="Hesabı kaldır">x</button>'
@@ -2071,20 +2107,20 @@
               '<div class="nx-acc-head">' + topHtml + '</div>' +
               confirmHtml +
               '<div class="nx-acc-mid">' +
-                '<select class="nx-select" style="height:19px;font-size:10.5px" data-plan-sel="' + esc(acc.id) + '" aria-label="Abonelik planı">' + planOpts + '</select>' +
+                '<select class="nx-select" style="height:19px;font-size:10.5px" data-plan-sel="' + esc(acc.id) + '" data-param="plan_tier" aria-label="Abonelik planı">' + planOpts + '</select>' +
                 (isCustom
-                  ? '<button class="nx-btn nx-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" type="button">' + (isEditingLimits ? "Kapat" : "Limitler") + '</button>'
-                  : '<span class="mono" style="font-size:10px;color:var(--ink-sec)">' + fmtNum(w5.limit || acc.limit5h) + ' / 5s</span>') +
+                  ? '<button class="nx-btn nx-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" data-param="account_manual_limits" type="button">' + (isEditingLimits ? "Kapat" : "Limitler") + '</button>'
+                  : '<span class="mono" data-param="plan_tier" style="font-size:10px;color:var(--ink-sec)">' + fmtNum(w5.limit || acc.limit5h) + ' / 5s</span>') +
               '</div>' +
               customHtml +
               '<div class="nx-led-well">' +
                 '<div class="nx-led-row">' +
-                  '<span>5S</span>' +
+                  '<span data-param="quota_5h_window">5S</span>' +
                   '<div class="seg-meter" style="grid-template-columns:repeat(16,1fr)">' + buildSegmentHtml(p5, 16, "quota") + '</div>' +
                   '<span style="text-align:right">' + p5.toFixed(0) + '%</span>' +
                 '</div>' +
                 '<div class="nx-led-row">' +
-                  '<span>7G</span>' +
+                  '<span data-param="quota_7d_window">7G</span>' +
                   '<div class="seg-meter" style="grid-template-columns:repeat(16,1fr)">' + buildSegmentHtml(p7, 16, "quota") + '</div>' +
                   '<span style="text-align:right">' + p7.toFixed(0) + '%</span>' +
                 '</div>' +
@@ -2196,7 +2232,7 @@
         obsWell.classList.toggle("open", state.obsOpen);
         obsWell.innerHTML = recents.length
           ? recents.slice(0, 14).map((o) => {
-              const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+              const t = o.at ? new Date(o.at * 1000).toLocaleTimeString(agLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
               return '<div class="obs-line mono">' +
                 '<span>' + esc(o.accountName) + ' ' + (o.window === "5h" ? "5s" : "7g") + ' <strong>%' + o.remainPct + '</strong> (' + t + ')</span>' +
                 '<button class="nx-btn nx-mini-btn danger" style="height:16px;padding:0 4px" data-del-obs="' + esc(o.id) + '" type="button">x</button>' +
@@ -2237,7 +2273,7 @@
           led.className = "led-lamp warn";
           modeTxt.textContent = "DİSK MODU";
         }
-        $("clockReadout").textContent = new Date(snap.serverTime || Date.now()).toLocaleTimeString("tr-TR");
+        $("clockReadout").textContent = new Date(snap.serverTime || Date.now()).toLocaleTimeString(agLocale());
 
         const s = snap.summary;
         const rMap = { "24h": "24S Kümülatif", "7d": "7G Kümülatif", "all": "Tüm Zamanlar" };
@@ -2319,12 +2355,12 @@
           const cap = resolveCtxLimit(m, mult, isCum);
           const pct = cap > 0 ? Math.min(100, Math.round((ctx / cap) * 100)) : 0;
           const fillCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
-          const sigma = isCum ? " Σ" : "";
+          const sigma = isCum ? ' <span data-param="col_sigma_rollup" title="Ana sohbet + alt ajanlar toplamı">Σ</span>' : "";
           const modelStr = (m && m.model) ? esc(m.model) : "—";
           const toolStr = (m && m.lastTools && m.lastTools.length) ? esc(m.lastTools.slice(0, 2).join(", ")) : "";
 
           return {
-            modelTd: '<div class="mono" style="font-size:11px;font-weight:700">' + modelStr + '</div>' +
+            modelTd: '<div class="mono" style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + modelStr + '">' + modelStr + '</div>' +
                      (toolStr ? '<span class="sub-txt">' + toolStr + '</span>' : ''),
             ctxTd: '<div class="cell-ctx-top mono"><span><strong>' + fmtNum(ctx) + sigma + '</strong></span><span class="sub-txt" style="display:inline">%' + pct + '</span></div>' +
                    '<div class="cell-meter"><div class="cell-meter-fill ' + fillCls + '" style="width:' + pct + '%"></div></div>',
@@ -2534,16 +2570,16 @@
         segConv.style.width = convPct.toFixed(2) + "%";
         segConv.className = "mem-conv" + (usedPct >= 80 ? " crit" : usedPct >= 55 ? " warn" : "");
         $("inspCtxLegend").innerHTML =
-          '<span>Talimat: ' + fmtNum(estInstr) + '</span>' +
-          '<span>Sohbet: ' + fmtNum(estConv) + '</span>' +
-          '<span>Boş: ' + fmtNum(estFree) + '</span>';
+          '<span data-param="drawer_base_instructions">Talimat: ' + fmtNum(estInstr) + '</span>' +
+          '<span data-param="drawer_conv_tokens">Sohbet: ' + fmtNum(estConv) + '</span>' +
+          '<span data-param="drawer_free_context">Boş: ' + fmtNum(estFree) + '</span>';
 
         $("inspChart").innerHTML = renderOscilloscope(history);
 
         const rev = [...history].reverse().slice(0, 45);
         $("inspHistory").innerHTML = rev.length
           ? rev.map((h) => {
-              const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+              const t = h.at ? new Date(h.at).toLocaleTimeString(agLocale()) : "—";
               return '<tr>' +
                 '<td>#' + h.step + '</td>' +
                 '<td>' + t + '</td>' +
@@ -2731,7 +2767,14 @@
           state.eventSource.close();
           state.eventSource = null;
         } else if (!state.paused) {
-          connectSSE();
+          window.addEventListener("ag:langchange", () => {
+        if (state.snapshot) {
+          render(true);
+          if (state.selectedId) inspectConversation(state.selectedId, false);
+        }
+      });
+
+      connectSSE();
         }
         render(false);
       });
@@ -2820,6 +2863,13 @@
       setInterval(() => {
         if (state.snapshot && !state.paused) render(false);
       }, 5000);
+
+      window.addEventListener("ag:langchange", () => {
+        if (state.snapshot) {
+          render(true);
+          if (state.selectedId) inspectConversation(state.selectedId, false);
+        }
+      });
 
       connectSSE();
       setTimeout(() => {

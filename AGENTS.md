@@ -14,17 +14,18 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
    - Belgelenmemiş dahili servisler veya erişim kontrolleri zorlanmaz / kurcalanmaz.
 2. **Sıfır Harici Bağımlılık:**
    - Backend (`server.py`) yalnızca **Python 3 standart kütüphanesi** kullanır (`http.server`, `threading`, `urllib.request`, `json`, `pathlib`). `pip install` gerektirmez.
-   - Frontend (`index.html`, `themes/*.html`, `themes/theme-switcher.js`, `drafts/*.html`) bağımlılıksızdır; build adımı ve harici CDN bağımlılığı yoktur (çevrimdışı ve `file://` üzerinden de çalışır).
+   - Frontend (`index.html`, `themes/*.html`, `themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`, `drafts/*.html`) bağımlılıksızdır; build adımı ve harici CDN bağımlılığı yoktur (çevrimdışı ve `file://` üzerinden de çalışır).
 3. **Performans & Artımlı Okuma (Incremental Tail):**
    - `transcript.jsonl` dosyaları byte-offset (`offset`, `size`, `mtime_ns`) ile artımlı okunur; değişmemiş dosyalar tekrar okunmaz.
    - Büyük `GENERIC` araç çıktılarında ağır `json.loads` çağrısı hızlı ön-filtre ile atlanır.
    - 7 günlük kota taraması ve klasör taraması önbelleklenir (`_window_cache`, `_recent_disk_ids`).
 4. **Kalıcı Veri Güvenliği (`accounts.json`):**
-   - Kullanıcının hesap profilleri (varsayılan 4, 1–16 arası dinamik), hesap isimleri, seçili arayüz teması (`uiTheme`), geçiş zaman damgaları (`switches`) ve girdiği kota gözlemleri (`observations`) `accounts.json` içinde saklanır.
-   - Kod güncellemelerinde, tema değişimlerinde veya yeniden başlatmalarda `accounts.json` içindeki hesap ve gözlem verileri **asla sıfırlanmaz veya ezilmez**.
-5. **Türkçe & Sade Arayüz Kuralları:**
-   - Tüm arayüz metinleri, durum etiketleri ve açıklamalar Türkçe ve anlaşılır olmalıdır.
+   - Kullanıcının hesap profilleri (varsayılan 4, 1–16 arası dinamik), hesap isimleri, seçili arayüz teması (`uiTheme`), arayüz dili (`uiLang`: `"tr"` varsayılan | `"en"`), otomatik başlatma tercihi (`autoStart`), geçiş zaman damgaları (`switches`) ve girdiği kota gözlemleri (`observations`) `accounts.json` içinde saklanır.
+   - Kod güncellemelerinde, tema veya dil değişimlerinde ya da yeniden başlatmalarda `accounts.json` içindeki hesap ve gözlem verileri **asla sıfırlanmaz veya ezilmez**.
+5. **Çift Dilli (`TR | EN`) & Sade Arayüz Kuralları:**
+   - Varsayılan arayüz dili Türkçe (`tr`) olup üst çubuktaki **`TR | EN`** seçicisiyle sayfa yenilemeden anında İngilizceye (`en`) geçilebilir (`themes/i18n.js` — `window.AG_I18N`, `POST /api/ui/lang` + `Cookie: ag_lang` + `localStorage.ag_lang` + `accounts.json` `uiLang`).
    - Arayüzde gereksiz "0 Token Tüketimi" rozeti bulunmaz.
+   - Tüm KPI başlıkları, tablo sütunları, 5s/7g kota pencereleri, plan çarpanları, kalibrasyon/OLS kontrolleri ve `Σ` kümülatif göstergeleri yanında sıfır gecikmeli tekil portal `ⓘ` bilgi ipuçları bulunur (`themes/param-tooltips.js` — `window.AG_TOOLTIPS`).
    - Tablo yatay taşma yapmadan tek ekrana sığmalıdır (`min-width: 0`, `tabular-nums`, kompakt sütunlar ve eğilim grafiği).
 6. **Sohbete Bağlı Arka Plan Sunucusu Bırakmama:**
    - Ajanlar `server.py`'yi **asla** sohbete bağlı kalıcı arka plan görevi (`IsDaemon: true`) olarak açık bırakmaz; aksi hâlde Antigravity her yeniden başladığında sohbet kendi kendine uyanır ve gereksiz token harcar.
@@ -58,8 +59,8 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 - **Aktif Yap** tıklandığında zaman damgalı geçiş (`switches`) kaydedilir; her model turu oluştuğu andaki aktif hesaba yazılır.
 - **Plan-Normalize Öğrenen Kota Tahmin Motoru:** Kullanıcının ara ara girdiği kalan `%` gözlemlerindeki (`observations`) aynı hesap içi `Δ%` / `Δtoken` fark çiftleri ve tekil örnekler, gözlemin yapıldığı hesabın plan çarpanına bölünerek **ortak AI Pro (`1×`) temeline** normalize edilir. OLS / ağırlıklı regresyon ile token ağırlıkları ve **keşfedilen AI Pro (`1×`) %100 temel limiti** hesaplanır. Öğrenilen limitler uygulandığında her `custom` dışı hesabın limitleri `round(pro_base_limit * plan_multiplier)` ile kendi planına göre otomatik ölçeklenir; `custom` hesaplara dokunulmaz.
 
-### D. 17 Yerleşik Canlı Arayüz Teması ve Mimari Geçiş Motoru (`UI_THEMES`)
-Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbirinden farklı** 17 yerleşik üretim arayüzü içerir (varsayılan: `02-linear-graphite`):
+### D. 19 Yerleşik Canlı Arayüz Teması ve Mimari Geçiş Motoru (`UI_THEMES`)
+Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbirinden farklı** 19 yerleşik üretim arayüzü içerir (varsayılan: `02-linear-graphite`):
 1. **`01-swiss-editorial` (`01 · İsviçre Editoryal (Kağıt)`, açık):** Arşiv kağıdı `#F6F4EF`, serif başlık, kartsız yatay cetvelli KPI şeridi ve 20 bölmeli fiziksel kota cetvelleri.
 2. **`02-linear-graphite` (`02 · Grafit Mühendislik`, koyu — varsayılan):** Mat nötr grafit `#0D0D0E`, 40px üst komut çubuğu ve açılır/kapanır sol kota rayı + tam boy telemetri tablosu.
 3. **`03-bloomberg-terminal` (`03 · Borsa & Telemetri Terminali`, koyu):** `#050505` zemin, `0px` keskin köşeler, %100 tabular monospace, ASCII blok barlar ve sağa kenetli denetçi paneli.
@@ -77,8 +78,13 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 15. **`15-scada-isometric` (`15 · Endüstriyel SCADA HMI`, koyu):** ISA-101 gri `#2B2E33`, üstte tıklanabilir kesici şalterli canlı SVG enerji barası mimik diyagramı ve kenetli kontrol yüzleri.
 16. **`16-french-atelier-zine` (`16 · Paris Mimarlık Atölyesi`, çift ton):** Koyu çam `#111C18` konservatuvar + eczacı `LOT` büretleri ve keten krem `#F4F0E8` pirinç çizgili sicil tablosu.
 17. **`17-amiga-workstation` (`17 · 1991 NeXTSTEP İş İstasyonu`, platin):** `2px` X11 stipple masaüstü, yontulmuş `1px` 3B bevel döşeli pencereler ve fosfor-yeşil gömülü LED göstergeler.
+18. **`18-apple-liquid-glass` (`18 · Apple Liquid Glass (Tahoe)`, açık):** macOS Tahoe optik Liquid Glass katmanları (`blur(24px) saturate(180%)`), `1px` speküler kenar parıltısı, eşmerkezli köşe yarıçapları (`22→14→9px`), yüzen cam üst kapsül ve Control Center Bento KPI/kalibrasyon düzeni.
+19. **`19-apple-pro-studio` (`19 · Apple Pro Studio (Instruments)`, koyu):** `100vh` kilitli Xcode Instruments / Final Cut Pro koyu eloksallı stüdyo konsolu (`#0E0F12`/`#16181D`/`#1E2027`), gömülü LCD zaman kodu çubuğu, 16-segmentli LED kota rafları ve sağa kenetli canlı dalga formu denetçisi.
 
-- **Bukalemun Tema Seçici (`themes/theme-switcher.js`):** 17 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾`), tek açılır listeden tüm `01`..`17` temalarına geçiş sağlar (`Alt+1`..`Alt+9` hızlı kısayollarıyla), seçimi `POST /api/ui/theme` + `Cookie: ag_theme` + `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
+- **Bukalemun Tema & Dil Seçici (`themes/theme-switcher.js`):** 19 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾` / `View: 02 Graphite ▾` + bukalemun **`TR | EN`** dil hapı). Dar kapsayıcılarda (`ResizeObserver`) otomatik kompakt/dar kipe geçerek taşmayı önler; `themes/i18n.js` ve `themes/param-tooltips.js` betiklerini otomatik yükler, seçimleri `POST /api/ui/theme`, `POST /api/ui/lang`, çerez ve `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
+- **Çift Dilli (`TR | EN`) Çeviri Motoru (`themes/i18n.js` — `window.AG_I18N`):** Açık `data-i18n*` niteliklerini ve `WeakMap` destekli kayıpsız otomatik DOM metin/nitelik/regex çevirisini destekler; `TR ↔ EN` geçişini sayfa yenilemeden anında uygular, `ag:langchange` olayını yayınlar ve sürükle-bırak sırasında (`window.__agDndDragging === true`) `MutationObserver` döngüsünü duraklatır.
+- **Sıfır Gecikmeli 60fps `ⓘ` Parametre İpuçları (`themes/param-tooltips.js` — `window.AG_TOOLTIPS`):** 36 kanonik `data-param` anahtarı ve otomatik TR/EN etiket eşleştirmesiyle her metrik/KPI/tablo sütunu/kalibrasyon kontrolüne tekil `ⓘ` rozeti ekler; `backdrop-filter` kullanmayan tek sabit GPU `translate3d` portalı ile ekran kenarlarından taşmadan anında açılır ve `scroll`/`pointerdown`/`ag:dndstart` anında gizlenir.
+- **60fps Sıfır Gecikmeli Hesap Sürükle-Bırak Motoru (`themes/account-dnd.js` v2.0):** `3px` eşikle anında kavrama, sürükleme süresince `transition: none`, önbellekli slot geometrisiyle sürükleme karelerinde `0` layout okuma, `popover="manual"` üst katman taşıyıcı, SSE yenilemelerine ve geciken `POST /api/accounts/reorder` yanıtlarına karşı kilit koruması (`window.__agDndDragging`, `ag:dndstart`/`ag:dndend`) ve `Alt+Ok` klavye sıralaması sunar.
 
 ---
 
@@ -86,12 +92,12 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 
 | Dosya / Klasör | Görev |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 17-tema yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
-| `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 17 tema arası geçiş sağlar) |
-| `themes/` | 17 yerleşik üretim teması (`01-swiss-editorial.html` .. `17-amiga-workstation.html`), paylaşımlı bukalemun tema seçici (`themes/theme-switcher.js`) ve 60fps FLIP sürükle-bırak hesap sıralayıcı (`themes/account-dnd.js`) |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 19-tema & `uiLang` yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
+| `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 19 tema arası geçiş ve `TR | EN` desteği sağlar) |
+| `themes/` | 19 yerleşik üretim teması (`01-swiss-editorial.html` .. `19-apple-pro-studio.html`), bukalemun tema & dil seçici (`themes/theme-switcher.js`), çift dilli `TR | EN` motoru (`themes/i18n.js`), 60fps `ⓘ` parametre ipuçları (`themes/param-tooltips.js`) ve v2.0 sıfır gecikmeli sürükle-bırak sıralayıcı (`themes/account-dnd.js`) |
 | `drafts/` | Yan yana canlı tasarım karşılaştırma galerisi (`drafts/index.html` ve referans şablonlar) |
 | `docs/screenshots/` | İzole/anonimleştirilmiş örnek verilerle üretilmiş `1440×900` tema ve galeri ekran görüntüleri |
-| `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` tercihi, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
+| `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` ve `uiLang` tercihleri, `autoStart`, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
 | `turns_history.jsonl` | Tur bazlı sayısal token defteri (kalıcı yerel veri — `.gitignore` ile korunur) |
 | `assets/` | Anti-AI-slop vektör/raster uygulama ikonları (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
 | `launch_app.pyw` | Bağımsız masaüstü uygulaması başlatıcısı (`server.py` kapalıysa sessizce açar, Edge/Chrome `--app=` penceresinde görüntüler) |
@@ -106,14 +112,15 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 ## 4. Yerel API Uç Noktaları ve CLI Seçenekleri (`http://127.0.0.1:8765`)
 
 ### HTTP / SSE Uç Noktaları
-- `GET /` (veya `GET /?theme=<01..17|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
-- `GET /themes/<id>.html`, `GET /themes/theme-switcher.js` ve `GET /themes/account-dnd.js` — Tema dosyalarını, bukalemun tema seçiciyi ve 60fps sürükle-bırak motorunu güvenli `pathlib` doğrulamasıyla sunar
+- `GET /` (veya `GET /?theme=<01..19|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
+- `GET /themes/<id>.html`, `GET /themes/theme-switcher.js`, `GET /themes/i18n.js`, `GET /themes/param-tooltips.js` ve `GET /themes/account-dnd.js` (ve kök eşdeğerleri `/theme-switcher.js`, `/i18n.js`, `/param-tooltips.js`, `/account-dnd.js`) — Tema dosyalarını ve paylaşımlı ön yüz motorlarını güvenli `pathlib` doğrulamasıyla sunar
 - `GET /drafts` — Tekli / 2'li yan yana canlı arayüz karşılaştırma galerisi (`drafts/index.html`)
 - `GET /api/settings/autostart` & `POST /api/settings/autostart` — Sistem açılışında otomatik başlatma durumunu okur/değiştirir (`{"enabled": true|false}`, varsayılan `true`, `accounts.json` içinde `autoStart` olarak saklanır ve Windows Startup / macOS LaunchAgent / Linux XDG autostart kaydını senkronlar)
 - `GET /manifest.json`, `GET /favicon.ico`, `GET /favicon.svg`, `GET /assets/<dosya>` — Web App Manifest ve uygulama logolarını sunar
-- `GET /api/ui/themes` — Mevcut aktif `uiTheme` kimliğini ve 17 yerleşik temanın meta verisini döndürür
-- `POST /api/ui/theme` — Aktif arayüz temasını değiştirir (`{"theme": "01-swiss-editorial"}`), `accounts.json` içine diğer alanlara dokunmadan kaydeder ve `Set-Cookie: ag_theme=<id>` ayarlar
-- `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası ve Pro (`1×`) temelli öğrenme motoru sonuçları
+- `GET /api/ui/themes` — Mevcut aktif `uiTheme`, `uiLang`, `autoStart` değerlerini ve 19 yerleşik temanın meta verisini döndürür
+- `POST /api/ui/theme` — Aktif arayüz temasını değiştirir (`{"theme": "18-apple-liquid-glass"}`), `accounts.json` içine diğer alanlara dokunmadan kaydeder ve `Set-Cookie: ag_theme=<id>` ayarlar
+- `GET /api/ui/lang` & `POST /api/ui/lang` — Kalıcı arayüz dilini (`"tr"` | `"en"`) okur veya değiştirir (`{"lang": "en"}`), `accounts.json` içinde `uiLang` alanını diğer verileri bozmadan günceller ve `Set-Cookie: ag_lang=<lang>; Path=/; Max-Age=31536000; SameSite=Lax` ayarlar
+- `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `uiLang`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası ve Pro (`1×`) temelli öğrenme motoru sonuçları
 - `GET /api/events?limit=60&range=7d` — Gerçek zamanlı SSE akışı (yalnızca fark imzası değiştiğinde veri gönderir)
 - `GET /api/conversation/<id>` — Seçili sohbetin tur bazlı token dökümü ve bağlam geçmişi
 - `POST /api/accounts/switch` — Aktif hesabı değiştirir (`{"accountId": "acc-2"}`)

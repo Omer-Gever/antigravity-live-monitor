@@ -842,7 +842,7 @@
         <span class="smallcaps">Monografi XII · Edward Tufte Veri-Mürekkep Maksimalizmi</span>
       </div>
       <div class="running-right">
-        <span id="modeStamp" class="mono"><span class="anomaly-dot"></span> Başlatılıyor</span>
+        <span id="modeStamp" class="mono" data-param="data_source_mode"><span class="anomaly-dot"></span> Başlatılıyor</span>
         <span id="streamStamp" class="mono"><span class="anomaly-dot"></span> Akış Bekleniyor</span>
         <span id="kpiLastSync" class="italic">—</span>
       </div>
@@ -855,7 +855,7 @@
         <p class="title-subtitle">Yerel oturum kayıtları, çok katmanlı hesap kotaları ve plan-normalize en küçük kareler (OLS) tahminlemesi.</p>
       </div>
       <div class="folio-actions">
-        <span class="italic">Dönem:</span>
+        <span class="italic" data-param="time_range">Dönem:</span>
         <button class="txt-action tab-btn" data-range="24h" type="button">24s</button>
         <button class="txt-action tab-btn active" data-range="7d" type="button">7g</button>
         <button class="txt-action tab-btn" data-range="all" type="button">Tümü</button>
@@ -881,7 +881,7 @@
           <div class="inline-measures">
             <div class="measure-line">
               <div class="measure-top">
-                <span class="measure-title">i. Etkin Oturumlar</span>
+                <span class="measure-title" data-param="kpi_active_sessions">i. Etkin Oturumlar</span>
                 <span class="measure-val-wrap">
                   <span id="sparkRunning" class="word-spark"></span>
                   <span id="kpiRunning" class="measure-val">0</span>
@@ -892,7 +892,7 @@
 
             <div class="measure-line">
               <div class="measure-top">
-                <span class="measure-title">ii. Etkin Bağlam Yükü</span>
+                <span class="measure-title" data-param="kpi_active_context">ii. Etkin Bağlam Yükü</span>
                 <span class="measure-val-wrap">
                   <span id="sparkActiveCtx" class="word-spark"></span>
                   <span id="kpiActiveCtx" class="measure-val">0</span>
@@ -903,7 +903,7 @@
 
             <div class="measure-line">
               <div class="measure-top">
-                <span class="measure-title">iii. Kümülatif Token Hacmi</span>
+                <span class="measure-title" data-param="kpi_cumulative_tokens">iii. Kümülatif Token Hacmi</span>
                 <span class="measure-val-wrap">
                   <span id="sparkAllTotal" class="word-spark"></span>
                   <span id="kpiAllTotal" class="measure-val">0</span>
@@ -914,7 +914,7 @@
 
             <div class="measure-line">
               <div class="measure-top">
-                <span class="measure-title">iv. Önbellek (Cache) İsabeti</span>
+                <span class="measure-title" data-param="kpi_cache_hit">iv. Önbellek (Cache) İsabeti</span>
                 <span class="measure-val-wrap">
                   <span id="sparkCacheHit" class="word-spark"></span>
                   <span id="kpiCacheHit" class="measure-val">0%</span>
@@ -951,15 +951,15 @@
       <aside class="margin-column" aria-label="Akademik Kenar Notları">
         <div class="sidenote">
           <span class="sidenote-num">1</span>
-          <div class="sidenote-title">Veri-Mürekkep Oranı ve Aykırı Nokta Kuralı</div>
+          <div class="sidenote-title" data-param="theme_met_scada_tufte">Veri-Mürekkep Oranı ve Aykırı Nokta Kuralı</div>
           <p>
-            Tufte ilkesi gereği tüm kutu çerçeveleri ve dolgu çubukları kaldırılmıştır. Mikro kızıl nokta (<span class="anomaly-dot crimson"></span>) yalnızca aktif hesabı, çalışan ajanları veya kritik kota eşiklerini (&le;%15) işaretler. <span class="sigma-sup">Σ</span> imi ana sohbet ile bağlı tüm alt ajanların toplamını gösterir.
+            Tufte ilkesi gereği tüm kutu çerçeveleri ve dolgu çubukları kaldırılmıştır. Mikro kızıl nokta (<span class="anomaly-dot crimson"></span>) yalnızca aktif hesabı, çalışan ajanları veya kritik kota eşiklerini (&le;%15) işaretler. <span class="sigma-sup" data-param="col_sigma_rollup">Σ</span> imi ana sohbet ile bağlı tüm alt ajanların toplamını gösterir.
           </p>
         </div>
 
         <div class="sidenote">
           <span class="sidenote-num">2</span>
-          <div class="sidenote-title">Kota Gözlem Kalibrasyonu</div>
+          <div class="sidenote-title" data-param="calib_remain_pct">Kota Gözlem Kalibrasyonu</div>
           <p>Seçili hesap için gözlenen gerçek kalan yüzde değerini girerek OLS modelini besleyiniz:</p>
           <div class="sidenote-row">
             <select id="syncAccSelect" class="under-select" style="max-width:100%" aria-label="Kalibrasyon hesabı"></select>
@@ -971,23 +971,23 @@
           </div>
           <div class="sidenote-row" style="font-size:11.5px">
             <span class="italic">Pencere sıfırlama:</span>
-            <button id="reset5hBtn" class="txt-action" type="button">5s Sıfırla</button>
+            <button id="reset5hBtn" class="txt-action" type="button" data-param="calib_reset_window">5s Sıfırla</button>
             <span>·</span>
-            <button id="reset7dBtn" class="txt-action" type="button">7g Sıfırla</button>
+            <button id="reset7dBtn" class="txt-action" type="button" data-param="calib_reset_window">7g Sıfırla</button>
           </div>
         </div>
 
         <div class="sidenote">
           <span class="sidenote-num">3</span>
-          <div class="sidenote-title">Plan-Normalize OLS Tahmin Denklemi</div>
+          <div class="sidenote-title" data-param="ols_pro_base">Plan-Normalize OLS Tahmin Denklemi</div>
           <div class="equation-block">
             ŷ<sub>Pro</sub> <span class="op">=</span> β<sub>in</sub>T<sub>in</sub> <span class="op">+</span> β<sub>ca</sub>T<sub>ca</sub> <span class="op">+</span> β<sub>out</sub>T<sub>out</sub> <span class="op">/</span> m<sub>plan</sub>
           </div>
-          <p id="modelStatusText" class="mono" style="font-size:11px;line-height:1.45;color:var(--ink)">—</p>
+          <p id="modelStatusText" class="mono" data-param="ols_weights" style="font-size:11px;line-height:1.45;color:var(--ink)">—</p>
           <div class="sidenote-row">
-            <button id="applyLearnedBtn" class="txt-action" type="button">Öğrenilen Limitleri Uygula</button>
+            <button id="applyLearnedBtn" class="txt-action" type="button" data-param="ols_apply_learned">Öğrenilen Limitleri Uygula</button>
             <span>·</span>
-            <button id="historyToggleBtn" class="txt-action" type="button">Gözlem Geçmişi (0)</button>
+            <button id="historyToggleBtn" class="txt-action" type="button" data-param="obs_history">Gözlem Geçmişi (0)</button>
           </div>
           <div id="obsList" class="obs-marginalia"></div>
         </div>
@@ -1007,7 +1007,7 @@
             <span>·</span>
             <input id="searchInput" class="under-input" type="search" placeholder="Başlık, ID, model veya araç ara…" style="width:205px" />
             <span>·</span>
-            <label class="italic">Tavan:
+            <label class="italic" data-param="context_cap_ref">Tavan:
               <select id="ctxLimitSelect" class="under-select">
                 <option value="auto">Otomatik</option>
                 <option value="256000">256K</option>
@@ -1022,14 +1022,14 @@
       <table class="booktabs booktabs-top booktabs-bottom conv-table" aria-label="Oturum Telemetri Sicili">
         <thead>
           <tr>
-            <th class="col-state">Durum</th>
-            <th class="col-title">Oturum Başlığı &amp; Kimlik</th>
-            <th class="col-hier">Alt Ajanlar</th>
-            <th class="col-model">Model &amp; Son Araç</th>
-            <th class="col-ctx">Bağlam (Menzil)</th>
-            <th class="col-tok">Kümülatif Token</th>
-            <th class="col-ca r">Önb.</th>
-            <th class="col-spark r">Eğilim</th>
+            <th class="col-state" data-param="col_status">Durum</th>
+            <th class="col-title" data-param="col_conversation">Oturum Başlığı &amp; Kimlik</th>
+            <th class="col-hier" data-param="col_subagents">Alt Ajanlar</th>
+            <th class="col-model" data-param="col_model_tool">Model &amp; Son Araç</th>
+            <th class="col-ctx" data-param="col_context">Bağlam (Menzil)</th>
+            <th class="col-tok" data-param="col_cumulative">Kümülatif Token</th>
+            <th class="col-ca r" data-param="col_cache_pct">Önb.</th>
+            <th class="col-spark r" data-param="col_sparkline">Eğilim</th>
           </tr>
         </thead>
         <tbody id="convBody">
@@ -1072,11 +1072,11 @@
             <tr>
               <th>Tur</th>
               <th>Saat</th>
-              <th style="text-align:right">Input</th>
-              <th style="text-align:right">Cache</th>
-              <th style="text-align:right">Output</th>
-              <th style="text-align:right">Bağlam</th>
-              <th>Araçlar</th>
+              <th style="text-align:right" data-param="drawer_turn_breakdown">Input</th>
+              <th style="text-align:right" data-param="drawer_turn_breakdown">Cache</th>
+              <th style="text-align:right" data-param="drawer_turn_breakdown">Output</th>
+              <th style="text-align:right" data-param="col_context">Bağlam</th>
+              <th data-param="drawer_turn_breakdown">Araçlar</th>
             </tr>
           </thead>
           <tbody id="drawerHistory"></tbody>
@@ -1086,6 +1086,9 @@
   </div>
 
   <script>
+    const agLocale = () => (window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR";
+    const agT = (s) => (window.AG_I18N && typeof window.AG_I18N.t === "function") ? window.AG_I18N.t(s) : s;
+
     const DEFAULT_PLANS = [
       { id: "pro", label: "Google AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0, description: "Standart Pro plan (1× referans baz)" },
       { id: "ultra-5x", label: "Google AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0, description: "Ultra 5× planı (20 TB — Pro'nun 5 katı)" },
@@ -1989,7 +1992,7 @@
               </div>
               <div style="padding-left:24px;font-size:11.5px;color:var(--graphite);margin-top:2px">
                 ${acc.isActive
-                  ? `<span class="italic" style="color:var(--crimson)">Aktif kayıt hesabı</span>`
+                  ? `<span class="italic" data-param="account_active" style="color:var(--crimson)">Aktif kayıt hesabı</span>`
                   : `<button class="txt-action" data-act="switch" data-acc="${esc(acc.id)}" type="button">Aktif Yap</button>`}
                 <span> · </span>
                 <button class="txt-action" data-act="rename" data-acc="${esc(acc.id)}" type="button">Ad</button>
@@ -1997,17 +2000,17 @@
               </div>
             </div>
             <div>
-              <select class="under-select" data-plan-select="${esc(acc.id)}" aria-label="${esc(acc.name)} planı">
+              <select class="under-select" data-plan-select="${esc(acc.id)}" data-param="plan_tier" aria-label="${esc(acc.name)} planı">
                 ${planOptionsHtml}
               </select>
               <div style="font-size:11px;color:var(--graphite);margin-top:3px">
                 ${isCustom
-                  ? `<button class="txt-action" data-act="edit-limits" data-acc="${esc(acc.id)}" type="button">${isEditingLimits ? "Kapat" : "Limit Düzenle"}</button>`
-                  : `<span class="mono">${fmtMult(mult)} Pro baz</span>`}
+                  ? `<button class="txt-action" data-act="edit-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" type="button">${isEditingLimits ? "Kapat" : "Limit Düzenle"}</button>`
+                  : `<span class="mono" data-param="plan_tier">${fmtMult(mult)} Pro baz</span>`}
               </div>
             </div>
             <div class="dotdash-wrap">
-              <span class="quota-window-label">5 Saatlik Pencere</span>
+              <span class="quota-window-label" data-param="quota_5h_window">5 Saatlik Pencere</span>
               <div class="dotdash-head">
                 <span class="mono" style="font-weight:600;color:${crit5 ? "var(--crimson)" : "var(--ink)"}">${p5.toFixed(1)}%</span>
                 <span class="mono" style="color:var(--graphite)">${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
@@ -2019,7 +2022,7 @@
               </div>
             </div>
             <div class="dotdash-wrap">
-              <span class="quota-window-label">7 Günlük Pencere</span>
+              <span class="quota-window-label" data-param="quota_7d_window">7 Günlük Pencere</span>
               <div class="dotdash-head">
                 <span class="mono" style="font-weight:600;color:${crit7 ? "var(--crimson)" : "var(--ink)"}">${p7.toFixed(1)}%</span>
                 <span class="mono" style="color:var(--graphite)">${fmtExact(w7.turns || 0)} tur</span>
@@ -2190,7 +2193,7 @@
         obsEl.innerHTML = `<span class="italic" style="color:var(--graphite)">Kayıtlı gözlem bulunmuyor.</span>`;
       } else {
         obsEl.innerHTML = recents.slice(0, 15).map((o) => {
-          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString(agLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
           return `<div class="obs-line">
             <span>${esc(o.accountName)} · ${o.window === "5h" ? "5s" : "7g"} <strong>${o.remainPct}%</strong> <span style="color:var(--graphite)">${t}</span></span>
             <button class="txt-action" data-del-obs="${esc(o.id)}" type="button" title="Kaydı sil">×</button>
@@ -2231,7 +2234,7 @@
       $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
       $("kpiAllBreakdown").textContent = `In ${fmtNum(s.allTotals.inputTokens)} · Cache ${fmtNum(s.allTotals.cacheReadTokens)} · Out ${fmtNum(s.allTotals.outputTokens)}`;
       $("kpiCacheHit").textContent = `${s.allTotals.cacheHitPct}%`;
-      $("kpiLastSync").textContent = `Eşitleme: ${new Date(snap.serverTime).toLocaleTimeString("tr-TR")}`;
+      $("kpiLastSync").textContent = `Eşitleme: ${new Date(snap.serverTime).toLocaleTimeString(agLocale())}`;
 
       // Derive authentic word-sized sparklines from current conversations
       const convs = snap.conversations || [];
@@ -2307,7 +2310,7 @@
         const mult = Math.max(1, Number(ctxMultiplier) || 1);
         const effectiveLimit = resolveCtxLimit(m, mult, isCum);
         const pct = effectiveLimit > 0 ? Math.min(100, Math.round((ctx / effectiveLimit) * 100)) : 0;
-        const cumMark = isCum ? `<span class="sigma-sup" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">Σ</span>` : "";
+        const cumMark = isCum ? `<span class="sigma-sup" data-param="col_sigma_rollup" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">Σ</span>` : "";
 
         const modelHtml = m && m.model
           ? `<div class="model-line">${esc(m.model)}${m.models && m.models.length > 1 ? ` +${m.models.length - 1}` : ""}</div>`
@@ -2527,9 +2530,9 @@
             <circle cx="${(4 + (usedPct / 100) * 492).toFixed(1)}" cy="9" r="3" fill="${usedPct >= 80 ? "#9E1B1B" : "#111111"}" />
           </svg>
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--graphite);padding-bottom:12px;border-bottom:1px solid var(--hairline)">
-            <span>Talimatlar: <strong class="mono" style="color:var(--ink)">${fmtNum(estInstr)}</strong></span>
-            <span>Sohbet: <strong class="mono" style="color:var(--ink)">${fmtNum(estConv)}</strong></span>
-            <span>Boş: <strong class="mono" style="color:var(--ink)">${fmtNum(estFree)}</strong></span>
+            <span data-param="drawer_base_instructions">Talimatlar: <strong class="mono" style="color:var(--ink)">${fmtNum(estInstr)}</strong></span>
+            <span data-param="drawer_conv_tokens">Sohbet: <strong class="mono" style="color:var(--ink)">${fmtNum(estConv)}</strong></span>
+            <span data-param="drawer_free_context">Boş: <strong class="mono" style="color:var(--ink)">${fmtNum(estFree)}</strong></span>
           </div>
         `;
       } else {
@@ -2541,7 +2544,7 @@
       const rows = [...(data.history || [])].reverse().slice(0, 40);
       $("drawerHistory").innerHTML = rows.length
         ? rows.map((h) => {
-            const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+            const t = h.at ? new Date(h.at).toLocaleTimeString(agLocale()) : "—";
             return `<tr>
               <td>${h.step}</td>
               <td>${t}</td>
@@ -2866,6 +2869,14 @@
     setInterval(() => {
       if (state.snapshot && !state.paused && !state.loadingRange) render();
     }, 5000);
+
+    window.addEventListener("ag:langchange", () => {
+      if (state.snapshot) {
+        state.lastTableHtml = "";
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      }
+    });
 
     document.addEventListener("DOMContentLoaded", () => {
       window.AccountDnd?.onDragEnd?.(() => queueMicrotask(flushPendingSnapshot));

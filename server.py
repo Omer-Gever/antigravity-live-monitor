@@ -70,6 +70,8 @@ PLAN_TIERS: list[dict[str, Any]] = [
 PLAN_BY_ID: dict[str, dict[str, Any]] = {p["id"]: p for p in PLAN_TIERS}
 
 DEFAULT_UI_THEME = "02-linear-graphite"
+DEFAULT_UI_LANG = "tr"
+SUPPORTED_UI_LANGS: tuple[str, ...] = ("tr", "en")
 
 UI_THEMES: list[dict[str, Any]] = [
     {
@@ -208,6 +210,22 @@ UI_THEMES: list[dict[str, Any]] = [
         "mode": "light",
         "file": "17-amiga-workstation.html",
     },
+    {
+        "id": "18-apple-liquid-glass",
+        "num": "18",
+        "label": "18 · Apple Liquid Glass (Tahoe)",
+        "shortLabel": "18 Liquid Glass",
+        "mode": "light",
+        "file": "18-apple-liquid-glass.html",
+    },
+    {
+        "id": "19-apple-pro-studio",
+        "num": "19",
+        "label": "19 · Apple Pro Studio (Instruments)",
+        "shortLabel": "19 Pro Studio",
+        "mode": "dark",
+        "file": "19-apple-pro-studio.html",
+    },
 ]
 THEME_BY_ID: dict[str, dict[str, Any]] = {t["id"]: t for t in UI_THEMES}
 THEME_BY_NUM: dict[str, str] = {}
@@ -228,6 +246,21 @@ def _normalize_theme_id(raw: Any) -> str | None:
         return s
     if s in THEME_BY_NUM:
         return THEME_BY_NUM[s]
+    return None
+
+
+def _normalize_lang(raw: Any) -> str | None:
+    if raw is None:
+        return None
+    s = str(raw).strip().lower()
+    if not s:
+        return None
+    if s in SUPPORTED_UI_LANGS:
+        return s
+    if s.startswith("tr-") or s.startswith("tr_"):
+        return "tr"
+    if s.startswith("en-") or s.startswith("en_"):
+        return "en"
     return None
 
 
@@ -918,6 +951,7 @@ class MonitorEngine:
         return {
             "activeAccountId": "acc-1",
             "uiTheme": DEFAULT_UI_THEME,
+            "uiLang": DEFAULT_UI_LANG,
             "autoStart": True,
             "quotaModel": "weighted-v1",
             "weights": {
@@ -982,6 +1016,7 @@ class MonitorEngine:
                     if valid_ids and data.get("activeAccountId") not in valid_ids:
                         data["activeAccountId"] = data["accounts"][0]["id"]
                     data["uiTheme"] = _normalize_theme_id(data.get("uiTheme")) or DEFAULT_UI_THEME
+                    data["uiLang"] = _normalize_lang(data.get("uiLang")) or DEFAULT_UI_LANG
                     if not isinstance(data.get("autoStart"), bool):
                         data["autoStart"] = True
                     return data
@@ -1043,6 +1078,31 @@ class MonitorEngine:
                 self._save_accounts_cfg(self._accounts_cfg)
                 self._invalidate_caches()
         return {"ok": True, "uiTheme": norm, "theme": THEME_BY_ID[norm]}
+
+    def get_ui_lang(self) -> str:
+        with self._lock:
+            return _normalize_lang(self._accounts_cfg.get("uiLang")) or DEFAULT_UI_LANG
+
+    def set_ui_lang(self, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload.get("lang") or payload.get("uiLang") or ""
+        norm = _normalize_lang(raw)
+        if not norm:
+            return {
+                "ok": False,
+                "error": "Invalid language code (supported: tr, en)",
+                "supported": list(SUPPORTED_UI_LANGS),
+            }
+        with self._lock:
+            if self._accounts_cfg.get("uiLang") != norm:
+                self._accounts_cfg["uiLang"] = norm
+                self._save_accounts_cfg(self._accounts_cfg)
+                self._invalidate_caches()
+        return {
+            "ok": True,
+            "lang": norm,
+            "uiLang": norm,
+            "supported": list(SUPPORTED_UI_LANGS),
+        }
 
     # ── OS Autostart (Windows Startup / macOS LaunchAgent / Linux XDG) ────────
     @staticmethod
@@ -3115,6 +3175,7 @@ class MonitorEngine:
                 "range": range_key,
                 "allLoaded": self._all_loaded,
                 "uiTheme": _normalize_theme_id(self._accounts_cfg.get("uiTheme")) or DEFAULT_UI_THEME,
+                "uiLang": _normalize_lang(self._accounts_cfg.get("uiLang")) or DEFAULT_UI_LANG,
                 "autoStart": bool(self._accounts_cfg.get("autoStart", True)),
                 "themes": UI_THEMES,
                 "plans": PLAN_TIERS,
@@ -3275,6 +3336,14 @@ def make_handler(engine: MonitorEngine):
                 self._serve_static_in_dir(themes_dir, "account-dnd.js", (".js",))
                 return
 
+            if path in ("/i18n.js", "/themes/i18n.js"):
+                self._serve_static_in_dir(themes_dir, "i18n.js", (".js",))
+                return
+
+            if path in ("/param-tooltips.js", "/themes/param-tooltips.js"):
+                self._serve_static_in_dir(themes_dir, "param-tooltips.js", (".js",))
+                return
+
             if path in ("/themes", "/themes/"):
                 active_id = engine.get_ui_theme()
                 self._serve_static_in_dir(
@@ -3312,8 +3381,21 @@ def make_handler(engine: MonitorEngine):
                 self._send_json(
                     {
                         "uiTheme": engine.get_ui_theme(),
+                        "uiLang": engine.get_ui_lang(),
                         "autoStart": engine.get_autostart_status().get("enabled", True),
                         "themes": UI_THEMES,
+                    }
+                )
+                return
+
+            if path == "/api/ui/lang":
+                lang = engine.get_ui_lang()
+                self._send_json(
+                    {
+                        "ok": True,
+                        "lang": lang,
+                        "uiLang": lang,
+                        "supported": list(SUPPORTED_UI_LANGS),
                     }
                 )
                 return
@@ -3432,6 +3514,7 @@ def make_handler(engine: MonitorEngine):
                             "mode": snap["mode"],
                             "range": snap.get("range"),
                             "uiTheme": snap.get("uiTheme"),
+                            "uiLang": snap.get("uiLang"),
                             "summary": snap["summary"],
                             "acc": [
                                 (
@@ -3558,6 +3641,17 @@ def make_handler(engine: MonitorEngine):
                 if res.get("ok"):
                     cookie_hdr = (
                         f"ag_theme={res['uiTheme']}; Path=/; Max-Age=31536000; SameSite=Lax"
+                    )
+                    self._send_json(res, status=200, extra_headers={"Set-Cookie": cookie_hdr})
+                else:
+                    self._send_json(res, status=400)
+                return
+
+            if path == "/api/ui/lang":
+                res = engine.set_ui_lang(payload)
+                if res.get("ok"):
+                    cookie_hdr = (
+                        f"ag_lang={res['uiLang']}; Path=/; Max-Age=31536000; SameSite=Lax"
                     )
                     self._send_json(res, status=200, extra_headers={"Set-Cookie": cookie_hdr})
                 else:

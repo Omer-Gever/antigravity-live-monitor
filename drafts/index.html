@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Antigravity Live Monitor — Arayüz Taslakları (01–08)</title>
+  <title>Antigravity Live Monitor — Tema Galerisi (01–19)</title>
   <style>
     *, *::before, *::after {
       box-sizing: border-box;
@@ -125,7 +125,8 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      min-width: 0;
+      flex: 1 1 180px;
+      min-width: 160px;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -140,12 +141,15 @@
       border: 1px solid var(--bar-border-strong);
       padding: 1px 6px;
       font-variant-numeric: tabular-nums;
+      flex: 0 0 auto;
     }
 
     .active-title {
       font-weight: 600;
       color: var(--bar-ink);
       font-size: 12.5px;
+      min-width: 160px;
+      flex: 1 1 auto;
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -155,6 +159,38 @@
       font-size: 12px;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .lang-pill {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--bar-border-strong);
+      background: var(--bar-surface);
+      border-radius: 2px;
+      overflow: hidden;
+      height: 26px;
+    }
+
+    .lang-pill button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--bar-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 0 7px;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .lang-pill button + button {
+      border-left: 1px solid var(--bar-border);
+    }
+
+    .lang-pill button.is-active {
+      background: var(--bar-ink);
+      color: var(--bar-bg);
     }
 
     .actions-cluster {
@@ -257,11 +293,25 @@
       line-height: 1.4;
     }
 
-    /* 8-TAB DIRECT RAIL */
+    /* 19-THEME DIRECT SCROLLABLE RAIL */
     .tab-rail {
-      display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
       background: var(--bar-bg);
+      scrollbar-width: thin;
+      scrollbar-color: var(--bar-border-strong) var(--bar-bg);
+    }
+
+    .tab-rail::-webkit-scrollbar {
+      height: 5px;
+    }
+    .tab-rail::-webkit-scrollbar-track {
+      background: var(--bar-bg);
+    }
+    .tab-rail::-webkit-scrollbar-thumb {
+      background: var(--bar-border-strong);
     }
 
     .draft-tab {
@@ -270,9 +320,11 @@
       display: flex;
       align-items: center;
       gap: 7px;
-      min-width: 0;
+      flex: 0 0 auto;
+      min-width: 146px;
+      max-width: 196px;
       height: 40px;
-      padding: 0 10px;
+      padding: 0 11px;
       border: 0;
       border-right: 1px solid var(--bar-border);
       background: var(--bar-bg);
@@ -662,18 +714,36 @@
       background: var(--bar-hover);
     }
 
-    @media (max-width: 1180px) {
+    @media (max-width: 1520px) {
       .active-sub {
         display: none;
       }
+    }
+
+    @media (max-width: 1360px) {
+      .utility-row {
+        gap: 8px;
+        padding: 4px 8px;
+      }
+      .brand-cluster {
+        gap: 7px;
+      }
+      .mode-status {
+        display: none;
+      }
+      .ctrl-btn, .ctrl-link {
+        padding: 0 7px;
+        font-size: 11px;
+      }
+      .seg-btn {
+        padding: 4px 7px;
+        font-size: 11px;
+      }
+    }
+
+    @media (max-width: 1180px) {
       .catalog-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .tab-rail {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-      .draft-tab {
-        border-bottom: 1px solid var(--bar-border);
       }
     }
 
@@ -696,7 +766,7 @@
     <header class="switcher-header" id="switcherHeader">
       <div class="utility-row">
         <div class="brand-cluster">
-          <span class="brand-mark">Antigravity Taslak Seçici</span>
+          <span class="brand-mark" id="brandMark">Antigravity Galeri</span>
           <span class="divider-v" aria-hidden="true"></span>
           <span class="mode-status" id="envBadge" title="Veri kaynağı kipi">
             <span class="status-dot" id="envDot"></span>
@@ -704,7 +774,7 @@
           </span>
           <span class="divider-v" aria-hidden="true"></span>
           <div class="active-summary" id="activeSummary">
-            <span class="active-code" id="activeCode">01 / 08</span>
+            <span class="active-code" id="activeCode">01 / 19</span>
             <span class="active-title" id="activeTitle">İsviçre Tipografik / Kağıt Editoryal</span>
             <span class="active-sub" id="activeSub">— Açık Tema, Mürekkep &amp; Kağıt</span>
           </div>
@@ -712,26 +782,27 @@
 
         <div class="actions-cluster">
           <div class="seg-group" role="tablist" aria-label="Görünüm kipi">
-            <button type="button" class="seg-btn is-active" data-set-view="single">Tekli Önizleme</button>
-            <button type="button" class="seg-btn" data-set-view="split">Yan Yana (2'li)</button>
-            <button type="button" class="seg-btn" data-set-view="catalog">Katalog (8)</button>
+            <button type="button" class="seg-btn is-active" data-set-view="single" id="viewSingleBtn">Tekli</button>
+            <button type="button" class="seg-btn" data-set-view="split" id="viewSplitBtn">Yan Yana (2'li)</button>
+            <button type="button" class="seg-btn" data-set-view="catalog" id="viewCatalogBtn">Katalog (19)</button>
           </div>
 
-          <button type="button" class="ctrl-btn" id="prevBtn" title="Önceki taslak (Sol Ok)">‹</button>
-          <button type="button" class="ctrl-btn" id="nextBtn" title="Sonraki taslak (Sağ Ok)">›</button>
-          <button type="button" class="ctrl-btn" id="reloadBtn" title="Aktif taslak çerçevesini yenile">Yenile</button>
+          <button type="button" class="ctrl-btn" id="prevBtn" title="Önceki tema (Sol Ok)">‹</button>
+          <button type="button" class="ctrl-btn" id="nextBtn" title="Sonraki tema (Sağ Ok)">›</button>
+          <button type="button" class="ctrl-btn" id="reloadBtn" title="Aktif çerçeveyi yenile">Yenile</button>
 
-          <a class="ctrl-link is-primary" id="openFullLink" href="./01-swiss-editorial.html" target="_blank" rel="noopener">
-            Yeni Sekmede Tam Ekran Aç ↗
+          <a class="ctrl-link is-primary" id="openFullLink" href="/themes/01-swiss-editorial.html" target="_blank" rel="noopener">
+            Tam Ekran ↗
           </a>
 
-          <button type="button" class="ctrl-btn" id="collapseBtn" title="Üst çubuğu gizleyerek %100 ekran yüksekliğinde incele (Kısayol: H)">
-            Üst Çubuğu Gizle <span class="kbd-hint">H</span>
+          <button type="button" class="ctrl-btn" id="collapseBtn" title="Üst çubuğu gizle (Kısayol: H)">
+            <span id="collapseBtnLbl">Gizle</span> <span class="kbd-hint">H</span>
           </button>
 
-          <a class="ctrl-link is-subtle" id="wave2Link" href="../drafts-v2/index.html" title="2. Dalga deneysel taslak galerisine geç (10–17)">
-            2. Dalga (10–17)
-          </a>
+          <div class="lang-pill" id="galleryLangToggle" role="group" aria-label="Dil Seçimi" data-i18n-skip="1">
+            <button type="button" data-set-lang="tr" class="is-active">TR</button>
+            <button type="button" data-set-lang="en">EN</button>
+          </div>
 
           <a class="ctrl-link is-subtle" id="rootAppLink" href="../index.html" title="Ana canlı panele dön">
             Ana Panel
@@ -739,7 +810,7 @@
         </div>
       </div>
 
-      <nav class="tab-rail" id="tabRail" aria-label="8 Taslak Sekmesi"></nav>
+      <nav class="tab-rail" id="tabRail" aria-label="19 Tema Sekmesi"></nav>
     </header>
 
     <main class="stage">
@@ -774,102 +845,21 @@
         </div>
       </section>
 
-      <!-- 8-DRAFT ARCHITECTURAL INDEX -->
-      <section class="catalog-view" id="catalogView" aria-label="Taslak Kataloğu">
+      <!-- 19-THEME ARCHITECTURAL INDEX -->
+      <section class="catalog-view" id="catalogView" aria-label="Tema Kataloğu">
         <div class="catalog-inner">
           <div class="catalog-head">
             <div>
-              <h1>Antigravity Live Monitor — 8 Arayüz Taslağı</h1>
-              <p>Tüm taslaklar sıfır harici bağımlılıkla gerçek canlı veriye (<code>/api/snapshot</code> &amp; <code>/api/events</code>) bağlanır; çevrimdışı açıldığında örnek veriyle çalışır.</p>
+              <h1 id="catalogHeading">Antigravity Live Monitor — 19 Canlı Arayüz Teması</h1>
+              <p id="catalogSub">Tüm temalar sıfır harici bağımlılıkla gerçek canlı veriye (<code>/api/snapshot</code> &amp; <code>/api/events</code>) bağlanır; çevrimdışı açıldığında örnek veriyle çalışır.</p>
             </div>
-            <div class="catalog-meta">
-              <div>Klavye Geçişi: <strong>1</strong>–<strong>8</strong> veya <strong>←</strong> / <strong>→</strong></div>
+            <div class="catalog-meta" id="catalogMeta">
+              <div>Klavye Geçişi: <strong>1</strong>–<strong>9</strong> veya <strong>←</strong> / <strong>→</strong></div>
               <div>Tam Boyut İnceleme: <strong>H</strong> (Üst Çubuğu Gizle/Göster)</div>
             </div>
           </div>
 
-          <div class="catalog-grid" id="catalogGrid">
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">01</span><span class="spec-file">01-swiss-editorial.html</span></div>
-                <h2 class="spec-title">İsviçre Tipografik / Kağıt Editoryal</h2>
-                <div class="spec-sub">Açık Tema, Mürekkep &amp; Kağıt</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./01-swiss-editorial.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">02</span><span class="spec-file">02-linear-graphite.html</span></div>
-                <h2 class="spec-title">Grafit Mühendislik</h2>
-                <div class="spec-sub">Mat Kömür, 1px Keskin Kenar, Sıfır Glow</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./02-linear-graphite.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">03</span><span class="spec-file">03-bloomberg-terminal.html</span></div>
-                <h2 class="spec-title">Borsa / Telemetri Terminali</h2>
-                <div class="spec-sub">Yüksek Yoğunluklu Tabular Monospace, Kehribar &amp; Yeşil</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./03-bloomberg-terminal.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">04</span><span class="spec-file">04-teenage-engineering.html</span></div>
-                <h2 class="spec-title">Endüstriyel Donanım / Dieter Rams</h2>
-                <div class="spec-sub">Sıcak Gri Alüminyum, Turuncu Mekanik Aksan</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./04-teenage-engineering.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">05</span><span class="spec-file">05-nordic-daylight.html</span></div>
-                <h2 class="spec-title">İskandinav Gün Işığı</h2>
-                <div class="spec-sub">Ferah Beyaz/Kül, Yumuşak Kontrast, Kurumsal SaaS</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./05-nordic-daylight.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">06</span><span class="spec-file">06-brutalist-mono.html</span></div>
-                <h2 class="spec-title">Brutalist Teknik Katalog</h2>
-                <div class="spec-sub">Yüksek Kontrast Siyah/Krem, Kalın Çizgiler, Etiketli Izgara</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./06-brutalist-mono.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">07</span><span class="spec-file">07-macos-native.html</span></div>
-                <h2 class="spec-title">Masaüstü Sistem Monitörü</h2>
-                <div class="spec-sub">Activity Monitor / macOS Yerel Uygulama Hissi, Sol Kenar Çubuklu</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./07-macos-native.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-            <article class="spec-card">
-              <div>
-                <div class="spec-top"><span class="spec-idx">08</span><span class="spec-file">08-solarized-cockpit.html</span></div>
-                <h2 class="spec-title">Sıcak Bakır &amp; Arduvaz Gece Kokpiti</h2>
-                <div class="spec-sub">Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar</div>
-              </div>
-              <div class="spec-actions">
-                <a class="spec-link" href="./08-solarized-cockpit.html" target="_blank" rel="noopener">Yeni Sekmede Aç ↗</a>
-              </div>
-            </article>
-          </div>
+          <div class="catalog-grid" id="catalogGrid"></div>
         </div>
       </section>
     </main>
@@ -885,119 +875,256 @@
   </div>
 
   <script>
+    (function loadI18nScript() {
+      var s = document.createElement("script");
+      s.src = window.location.protocol === "file:" ? "../themes/i18n.js" : "/themes/i18n.js";
+      s.onerror = function () {
+        if (s.getAttribute("data-fallback")) return;
+        var fb = document.createElement("script");
+        fb.setAttribute("data-fallback", "1");
+        fb.src = "../themes/i18n.js";
+        document.head.appendChild(fb);
+      };
+      document.head.appendChild(s);
+    })();
+  </script>
+  <script>
     (function () {
       "use strict";
 
       var DRAFTS = [
         {
-          num: "01",
-          key: "1",
-          file: "01-swiss-editorial.html",
-          shortTitle: "İsviçre Editoryal",
-          shortTag: "Kağıt & Mürekkep",
-          title: "İsviçre Tipografik / Kağıt Editoryal",
-          subtitle: "Açık Tema, Mürekkep & Kağıt",
+          num: "01", key: "1", file: "01-swiss-editorial.html",
+          shortTitle: "İsviçre Editoryal", shortTitleEn: "Swiss Editorial",
+          shortTag: "Kağıt & Mürekkep", shortTagEn: "Paper & Ink",
+          title: "İsviçre Tipografik / Kağıt Editoryal", titleEn: "Swiss Editorial (Paper & Ink)",
+          subtitle: "Açık Tema, Mürekkep & Kağıt", subtitleEn: "Light Theme, Archival Paper & Rules",
           desc: "Arşiv kağıdı zemin, keskin yatay cetvel çizgileri, editoryal tipografi ve kart karmaşası olmayan tek şeritli hesap/veri cetveli.",
+          descEn: "Archival paper canvas, crisp horizontal rules, editorial typography, and frameless 20-segment physical quota rulers.",
           swatches: ["#F6F4EF", "#FFFFFF", "#141413", "#C83E2B"]
         },
         {
-          num: "02",
-          key: "2",
-          file: "02-linear-graphite.html",
-          shortTitle: "Grafit Mühendislik",
-          shortTag: "Mat Kömür · 1px",
-          title: "Grafit Mühendislik",
-          subtitle: "Mat Kömür, 1px Keskin Kenar, Sıfır Glow",
+          num: "02", key: "2", file: "02-linear-graphite.html",
+          shortTitle: "Grafit Mühendislik", shortTitleEn: "Graphite Engineering",
+          shortTag: "Mat Kömür · 1px", shortTagEn: "Matte Carbon · 1px",
+          title: "Grafit Mühendislik", titleEn: "Graphite Engineering",
+          subtitle: "Mat Kömür, 1px Keskin Kenar, Sıfır Glow", subtitleEn: "Matte Neutral Carbon, Collapsible Quota Rail",
           desc: "Nötr mat karbon yüzey, sıfır gölge ve sıfır gradyan, yan rayda kompakt hesap kotaları ve yüksek yoğunluklu mühendislik tablosu.",
+          descEn: "Neutral matte carbon surfaces, zero glow, collapsible left quota rail, and high-density telemetry grid.",
           swatches: ["#0D0D0E", "#1C1C1F", "#EDEDEF", "#2EA043"]
         },
         {
-          num: "03",
-          key: "3",
-          file: "03-bloomberg-terminal.html",
-          shortTitle: "Borsa Terminali",
-          shortTag: "Monospace · Kehribar",
-          title: "Borsa / Telemetri Terminali",
-          subtitle: "Yüksek Yoğunluklu Tabular Monospace, Kehribar & Yeşil",
+          num: "03", key: "3", file: "03-bloomberg-terminal.html",
+          shortTitle: "Borsa Terminali", shortTitleEn: "Telemetry Terminal",
+          shortTag: "Monospace · Kehribar", shortTagEn: "Monospace · Amber",
+          title: "Borsa / Telemetri Terminali", titleEn: "Bloomberg Telemetry Terminal",
+          subtitle: "Yüksek Yoğunluklu Tabular Monospace, Kehribar & Yeşil", subtitleEn: "0px Sharp Corners, ASCII Meters & Docked Inspector",
           desc: "0px köşe yarıçaplı tam monospace telemetri masası, üst veri bandı, blok segmentli kota sayaçları ve sabit sağ denetim paneli.",
+          descEn: "Zero-radius pure monospace telemetry desk with ASCII block meters and a docked right-hand inspector.",
           swatches: ["#050505", "#141614", "#FF9F1C", "#33D17A"]
         },
         {
-          num: "04",
-          key: "4",
-          file: "04-teenage-engineering.html",
-          shortTitle: "Endüstriyel Rams",
-          shortTag: "Alüminyum & Turuncu",
-          title: "Endüstriyel Donanım / Dieter Rams",
-          subtitle: "Sıcak Gri Alüminyum, Turuncu Mekanik Aksan",
+          num: "04", key: "4", file: "04-teenage-engineering.html",
+          shortTitle: "Endüstriyel Rams", shortTitleEn: "Industrial Hardware",
+          shortTag: "Alüminyum & Turuncu", shortTagEn: "Anodized & Orange",
+          title: "Endüstriyel Donanım / Dieter Rams", titleEn: "Industrial Hardware (TE)",
+          subtitle: "Sıcak Gri Alüminyum, Turuncu Mekanik Aksan", subtitleEn: "Anodized Aluminum Chassis & LCD Segment Bars",
           desc: "Eloksallı alüminyum şasi modülleri, teknik köşe etiketleri, fiziksel mekanik anahtar hissi ve LCD segmentli kota göstergeleri.",
+          descEn: "Warm anodized aluminum hardware bays, tactile mechanical switches, and 20-segment LCD quota bars.",
           swatches: ["#E4E2DD", "#F7F6F2", "#181818", "#FF4F00"]
         },
         {
-          num: "05",
-          key: "5",
-          file: "05-nordic-daylight.html",
-          shortTitle: "İskandinav Gün Işığı",
-          shortTag: "Ferah Beyaz SaaS",
-          title: "İskandinav Gün Işığı",
-          subtitle: "Ferah Beyaz/Kül, Yumuşak Kontrast, Kurumsal SaaS",
+          num: "05", key: "5", file: "05-nordic-daylight.html",
+          shortTitle: "İskandinav Gün Işığı", shortTitleEn: "Nordic Daylight",
+          shortTag: "Ferah Beyaz SaaS", shortTagEn: "Airy White SaaS",
+          title: "İskandinav Gün Işığı", titleEn: "Nordic Daylight",
+          subtitle: "Ferah Beyaz/Kül, Yumuşak Kontrast, Kurumsal SaaS", subtitleEn: "Clean Tabbed Overview & Active Account Ribbon",
           desc: "Ferah beyaz çalışma alanı, sekmeli üst düzen ile kutu yığılmasını önleyen sade ürün hiyerarşisi ve yüksek okunabilirlikli tablo.",
+          descEn: "Airy daylight canvas with tabbed workspace views and a single-row active account ribbon.",
           swatches: ["#FAFAFA", "#FFFFFF", "#111827", "#1D4ED8"]
         },
         {
-          num: "06",
-          key: "6",
-          file: "06-brutalist-mono.html",
-          shortTitle: "Brutalist Katalog",
-          shortTag: "Siyah/Krem Izgara",
-          title: "Brutalist Teknik Katalog",
-          subtitle: "Yüksek Kontrast Siyah/Krem, Kalın Çizgiler, Etiketli Izgara",
+          num: "06", key: "6", file: "06-brutalist-mono.html",
+          shortTitle: "Brutalist Katalog", shortTitleEn: "Brutalist Catalog",
+          shortTag: "Siyah/Krem Izgara", shortTagEn: "Black/Ivory Grid",
+          title: "Brutalist Teknik Katalog", titleEn: "Brutalist Technical Catalog",
+          subtitle: "Yüksek Kontrast Siyah/Krem, Kalın Çizgiler, Etiketli Izgara", subtitleEn: "2px Architectural Sheet Grid & Diagonal Bars",
           desc: "Mimari pafta disiplininde 2px siyah sınır çizgileri, fildişi zemin, net blok vurgular ve büyük tabular rakamlarla teknik şema düzeni.",
+          descEn: "Ivory sheet grid ruled with 2px black structural borders, bold yellow highlights, and 45-degree hatched bars.",
           swatches: ["#F2EFE9", "#0A0A0A", "#FFE600", "#E63926"]
         },
         {
-          num: "07",
-          key: "7",
-          file: "07-macos-native.html",
-          shortTitle: "Masaüstü Monitör",
-          shortTag: "3 Bölmeli Uygulama",
-          title: "Masaüstü Sistem Monitörü",
-          subtitle: "Activity Monitor / macOS Yerel Uygulama Hissi, Sol Kenar Çubuklu",
-          desc: "100vh sabit pencere mimarisi: solda hesaplar ve filtre kenar çubuğu, ortada zebra satırlı süreç tablosu, altta/sağda yerleşik denetçi.",
+          num: "07", key: "7", file: "07-macos-native.html",
+          shortTitle: "Masaüstü Monitör", shortTitleEn: "Desktop Monitor",
+          shortTag: "3 Bölmeli Uygulama", shortTagEn: "3-Pane Native App",
+          title: "Masaüstü Sistem Monitörü", titleEn: "Desktop System Monitor",
+          subtitle: "Activity Monitor / macOS Yerel Uygulama Hissi, Sol Kenar Çubuklu", subtitleEn: "100vh 3-Pane Activity Monitor Layout",
+          desc: "100vh sabit pencere mimarisi: solda hesaplar ve filtre kenar çubuğu, ortada zebra satırlı süreç tablosu, altta yerleşik denetçi.",
+          descEn: "Locked 100vh 3-pane desktop layout with left account sidebar, process tree, and docked 3-column turn inspector.",
           swatches: ["#1E1E1E", "#252526", "#E5E5E7", "#0A84FF"]
         },
         {
-          num: "08",
-          key: "8",
-          file: "08-solarized-cockpit.html",
-          shortTitle: "Bakır Gece Kokpiti",
-          shortTag: "Obsidyen & Bakır",
-          title: "Sıcak Bakır & Arduvaz Gece Kokpiti",
-          subtitle: "Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar",
-          desc: "Soğuk mavi tonlardan arındırılmış sıcak volkanik taş ve bakır/terrakotta paleti, yatay akordeon hesap şeritleri ve ferah gece okuma düzeni.",
+          num: "08", key: "8", file: "08-solarized-cockpit.html",
+          shortTitle: "Bakır Gece Kokpiti", shortTitleEn: "Obsidian & Copper",
+          shortTag: "Obsidyen & Bakır", shortTagEn: "Volcanic & Copper",
+          title: "Sıcak Bakır & Arduvaz Gece Kokpiti", titleEn: "Warm Obsidian & Copper Cockpit",
+          subtitle: "Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar", subtitleEn: "Warm Volcanic Night Cockpit & Horizontal Accordion",
+          desc: "Soğuk mavi tonlardan arındırılmış sıcak volkanik taş ve bakır paleti, yatay akordeon hesap şeritleri ve ferah gece okuma düzeni.",
+          descEn: "Volcanic stone and burnt copper night palette with horizontal account bays and a wide ledger table.",
           swatches: ["#161412", "#1F1C19", "#EDE6DC", "#D97742"]
+        },
+        {
+          num: "09", key: "9", file: "09-classic.html",
+          shortTitle: "Klasik Koyu", shortTitleEn: "Classic Dark",
+          shortTag: "Orijinal Panel", shortTagEn: "Original Dashboard",
+          title: "Klasik Koyu (Orijinal)", titleEn: "Classic Dark (Original)",
+          subtitle: "Orijinal Arduvaz Koyu Kontrol Paneli", subtitleEn: "Original Slate Dark Telemetry Dashboard",
+          desc: "İlk Antigravity Live Monitor düzeni: kartlı üst metrikler, çoklu hesap şeridi ve kayan sohbet detay çekmecesi.",
+          descEn: "The original Antigravity Live Monitor layout with KPI cards, multi-account grid, and slide-over drawer.",
+          swatches: ["#0F172A", "#1E293B", "#F8FAFC", "#10B981"]
+        },
+        {
+          num: "10", key: null, file: "10-japanese-washi.html",
+          shortTitle: "Japon Washi", shortTitleEn: "Japanese Washi",
+          shortTag: "Hanko Mührü", shortTagEn: "Hanko Seal Ledger",
+          title: "Japon Washi & Hanko", titleEn: "Japanese Washi & Hanko",
+          subtitle: "64px Dikey Sırt İndeksi & Kırmızı Hanko Mührü", subtitleEn: "Hemp Washi Paper, Vertical Spine & Vermilion Seal",
+          desc: "Kenevir Washi kağıt dokusu, 64px dikey sol sırt indeksi, aktif hesapta kırmızı kare [AKTİF] Hanko mührü ve noktalı cetveller.",
+          descEn: "Hemp Washi ledger with a 64px vertical chapter spine, vermilion active Hanko seal, and comb-tick meters.",
+          swatches: ["#F3EFE6", "#FAF7F0", "#1C1B19", "#B8332A"]
+        },
+        {
+          num: "11", key: null, file: "11-nasa-apollo-fido.html",
+          shortTitle: "Apollo FIDO", shortTitleEn: "Apollo FIDO",
+          shortTag: "1969 CRT Konsol", shortTagEn: "1969 Vector CRT",
+          title: "1969 Apollo FIDO Konsolu", titleEn: "1969 Apollo FIDO Console",
+          subtitle: "Vektör CRT, Canlı MET Sayacı & Retikül Kadranlar", subtitleEn: "Vector Phosphor CRT, Live MET & Dual-Scale Reticles",
+          desc: "MCC-Houston vektör CRT konsolu, + nişangahlı çift çerçeveler, canlı görev saati (MET) ve çift ölçekli SVG retikül kadranları.",
+          descEn: "Mission-control vector CRT console with crosshair frames, live MET counter, and dual-scale SVG reticles.",
+          swatches: ["#0A100D", "#121D17", "#6BFF9C", "#E0B341"]
+        },
+        {
+          num: "12", key: null, file: "12-tufte-sparkline.html",
+          shortTitle: "Tufte Monografi", shortTitleEn: "Tufte Monograph",
+          shortTag: "Veri-Mürekkep", shortTagEn: "Data-Ink Ratio",
+          title: "Edward Tufte Monografi", titleEn: "Edward Tufte Monograph",
+          subtitle: "Kutusuz Kelime-Boyu Sparkline & Kenar Notları", subtitleEn: "Frameless Inline Sparklines, Sidenotes & Booktabs",
+          desc: "Kitap kağıdı tuvali, kutusuz metin içi sparkline grafikleri, sağ kenar OLS notları ve dikey çizgisiz akademik booktabs tablo.",
+          descEn: "Book-paper typography with word-sized inline sparklines, right-margin OLS sidenotes, and booktabs table.",
+          swatches: ["#FCFBF8", "#F4F2EC", "#111111", "#9E1B1B"]
+        },
+        {
+          num: "13", key: null, file: "13-bauhaus-atelier.html",
+          shortTitle: "Dessau Bauhaus", shortTitleEn: "Dessau Bauhaus",
+          shortTag: "1926 Konstrüktivist", shortTagEn: "1926 Constructivist",
+          title: "1926 Dessau Bauhaus", titleEn: "1926 Dessau Bauhaus",
+          subtitle: "3px Siyah Kirişler, 90° Dikey Bantlar & Geometrik Glifler", subtitleEn: "Gypsum Poster Grid, 3px Beams & Primary Forms",
+          desc: "Müze alçısı yüzeyde 3px siyah taşıyıcı kirişler, 90° döndürülmüş dikey bölüm bantları ve temel geometrik SVG durum glifleri.",
+          descEn: "Museum gypsum poster framed in 3px black beams, rotated 90-degree section spines, and geometric status glyphs.",
+          swatches: ["#EFECE4", "#121212", "#1B498A", "#C92A2A"]
+        },
+        {
+          num: "14", key: null, file: "14-eink-carta.html",
+          shortTitle: "E-Ink Carta", shortTitleEn: "E-Ink Carta",
+          shortTag: "Monokrom · 1-Bit", shortTagEn: "Monochrome · 1-Bit",
+          title: "E-Ink Carta 1300", titleEn: "E-Ink Carta 1300",
+          subtitle: "Sıfır Renk Tonu, Sıfır Animasyon & Piksel Dither", subtitleEn: "Pure Monochrome E-Paper & Halftone Dither Meters",
+          desc: "Sıfır renk tonu ve sıfır CSS animasyonuyla e-mürekkep okuyucu estetiği, 1-bit halftone piksel dither göstergeler ve alt okuma yaprağı.",
+          descEn: "Zero-color, zero-animation e-paper reader layout with 1-bit pixel halftone meters and docked reading sheet.",
+          swatches: ["#ECEAE2", "#DFDDD4", "#191918", "#5C5B56"]
+        },
+        {
+          num: "15", key: null, file: "15-scada-isometric.html",
+          shortTitle: "SCADA HMI", shortTitleEn: "SCADA HMI",
+          shortTag: "ISA-101 Sinoptik", shortTagEn: "ISA-101 Mimic Bus",
+          title: "Endüstriyel SCADA HMI", titleEn: "Industrial SCADA HMI",
+          subtitle: "Tıklanabilir Şalterli Canlı SVG Enerji Barası Diyagramı", subtitleEn: "Interactive SVG Busbar Mimic & Feeder Faceplates",
+          desc: "ISA-101 kontrol odası grisi üzerinde tıklanabilir kesici şalterli canlı SVG enerji barası mimik diyagramı ve kenetli kontrol yüzleri.",
+          descEn: "ISA-101 industrial gray HMI with an interactive breaker busbar SVG mimic and docked feeder faceplates.",
+          swatches: ["#2B2E33", "#1F2226", "#38BDF8", "#84CC16"]
+        },
+        {
+          num: "16", key: null, file: "16-french-atelier-zine.html",
+          shortTitle: "Paris Atölyesi", shortTitleEn: "Paris Atelier",
+          shortTag: "Çam & Keten Krem", shortTagEn: "Pine & Linen Zine",
+          title: "Paris Mimarlık Atölyesi", titleEn: "Paris Architecture Atelier",
+          subtitle: "Koyu Çam Konservatuvar & Keten Krem Sicil Tablosu", subtitleEn: "Dual-Tone Dark Pine Apothecary & Linen Folio",
+          desc: "Üstte koyu çam konservatuvar ve eczacı LOT büretleri, altta keten krem zeminli pirinç çizgili mimari sicil tablosu.",
+          descEn: "Dual-tone atelier pairing a dark pine apothecary quota deck with a warm linen brass-ruled folio ledger.",
+          swatches: ["#111C18", "#F4F0E8", "#9C8253", "#2E6F4E"]
+        },
+        {
+          num: "17", key: null, file: "17-amiga-workstation.html",
+          shortTitle: "NeXTSTEP 1991", shortTitleEn: "NeXTSTEP 1991",
+          shortTag: "Platin 3B Bevel", shortTagEn: "Platinum 3D Bevel",
+          title: "1991 NeXTSTEP İş İstasyonu", titleEn: "1991 NeXTSTEP Workstation",
+          subtitle: "X11 Stipple Masaüstü, Döşeli Pencereler & Fosfor LED", subtitleEn: "Tiled Bevel Windows & Recessed Phosphor LEDs",
+          desc: "2px X11 stipple masaüstü, yontulmuş 1px 3B bevel döşeli 4 pencere ve siyah zeminli fosfor-yeşil gömülü LED göstergeler.",
+          descEn: "X11 stipple desktop with 4 sculpted 3D-bevel tiled windows and recessed phosphor-green LED bar gauges.",
+          swatches: ["#CCCCCC", "#888888", "#111111", "#33FF99"]
+        },
+        {
+          num: "18", key: null, file: "18-apple-liquid-glass.html",
+          shortTitle: "Apple Liquid Glass", shortTitleEn: "Apple Liquid Glass",
+          shortTag: "macOS Tahoe · Açık", shortTagEn: "macOS Tahoe · Light",
+          title: "Apple Liquid Glass (Tahoe)", titleEn: "Apple Liquid Glass (Tahoe)",
+          subtitle: "Optik Cam Kapsüller, Eşmerkezli Köşeler & SF Pro", subtitleEn: "Optical Glass Capsules, Concentric Radii & SF Pro",
+          desc: "macOS Tahoe Control Center estetiği: bulanık optik cam yüzeyler, 1px speküler kenar parıltısı, eşmerkezli köşe geometrisi ve keskin veri tablosu.",
+          descEn: "macOS Tahoe Liquid Glass surfaces with specular inner rims, concentric corner geometry, and crisp opaque table.",
+          swatches: ["#EEF3F9", "#FFFFFF", "#1D1D1F", "#007AFF"]
+        },
+        {
+          num: "19", key: null, file: "19-apple-pro-studio.html",
+          shortTitle: "Apple Pro Studio", shortTitleEn: "Apple Pro Studio",
+          shortTag: "Instruments · Koyu", shortTagEn: "Instruments · Dark",
+          title: "Apple Pro Studio (Instruments)", titleEn: "Apple Pro Studio (Instruments)",
+          subtitle: "Eloksallı Uzay Siyahı Konsol & Kenetli Zaman Çizelgesi", subtitleEn: "Anodized Space-Black Console & Docked Timeline",
+          desc: "Xcode Instruments & Final Cut Pro ilhamlı 100vh kilitli uzay siyahı konsol, 16-segmentli LED kota rafı ve kenetli tur zaman çizelgesi.",
+          descEn: "Xcode Instruments inspired 100vh anodized space-black console with 16-segment LED meters and docked inspector.",
+          swatches: ["#0E0F12", "#16181D", "#F5F5F7", "#0A84FF"]
         }
       ];
 
       var isFileProtocol = window.location.protocol === "file:";
 
+      function getLang() {
+        if (window.AG_I18N && typeof window.AG_I18N.getLang === "function") {
+          return window.AG_I18N.getLang();
+        }
+        try {
+          return localStorage.getItem("ag_lang") === "en" ? "en" : "tr";
+        } catch (_e) {
+          return "tr";
+        }
+      }
+
+      function setLang(lang) {
+        var next = lang === "en" ? "en" : "tr";
+        if (window.AG_I18N && typeof window.AG_I18N.setLang === "function") {
+          window.AG_I18N.setLang(next);
+        } else {
+          try { localStorage.setItem("ag_lang", next); } catch (_e) {}
+          document.documentElement.lang = next;
+          window.dispatchEvent(new CustomEvent("ag:langchange", { detail: { lang: next } }));
+        }
+        [singleFrame, leftFrame, rightFrame].forEach(function (f) {
+          try {
+            if (f && f.contentWindow && f.contentWindow.AG_I18N && typeof f.contentWindow.AG_I18N.setLang === "function") {
+              f.contentWindow.AG_I18N.setLang(next);
+            }
+          } catch (_err) {}
+        });
+      }
+
       function resolveDraftUrl(filename) {
         if (isFileProtocol) {
-          return "./" + filename;
+          return "../themes/" + filename;
         }
-        var pathname = window.location.pathname || "";
-        if (pathname.endsWith("/") || pathname.endsWith(".html")) {
-          return "./" + filename;
-        }
-        return pathname.replace(/\/+$/, "") + "/" + filename;
+        return "/themes/" + filename;
       }
 
       function resolveRootAppUrl() {
         return isFileProtocol ? "../index.html" : "/";
-      }
-
-      function resolveWave2Url() {
-        return isFileProtocol ? "../drafts-v2/index.html" : "/drafts-v2";
       }
 
       var state = {
@@ -1025,21 +1152,50 @@
       var activeSub = document.getElementById("activeSub");
       var openFullLink = document.getElementById("openFullLink");
       var rootAppLink = document.getElementById("rootAppLink");
-      var wave2Link = document.getElementById("wave2Link");
       var dockLabel = document.getElementById("dockLabel");
       var dockOpenLink = document.getElementById("dockOpenLink");
       var envDot = document.getElementById("envDot");
       var envText = document.getElementById("envText");
 
+      function updateGalleryLocaleStrings() {
+        var isEn = getLang() === "en";
+        document.documentElement.lang = isEn ? "en" : "tr";
+        document.getElementById("brandMark").textContent = isEn ? "Antigravity Gallery" : "Antigravity Galeri";
+        document.getElementById("viewSingleBtn").textContent = isEn ? "Single" : "Tekli";
+        document.getElementById("viewSplitBtn").textContent = isEn ? "Side-by-Side (2)" : "Yan Yana (2'li)";
+        document.getElementById("viewCatalogBtn").textContent = isEn ? "Catalog (19)" : "Katalog (19)";
+        document.getElementById("reloadBtn").textContent = isEn ? "Reload" : "Yenile";
+        openFullLink.textContent = isEn ? "Full Screen ↗" : "Tam Ekran ↗";
+        document.getElementById("collapseBtnLbl").textContent = isEn ? "Hide" : "Gizle";
+        rootAppLink.textContent = isEn ? "Main App" : "Ana Panel";
+        document.getElementById("expandBtn").textContent = isEn ? "Show Top Bar [H]" : "Üst Çubuğu Göster [H]";
+        dockOpenLink.textContent = isEn ? "New Tab ↗" : "Yeni Sekme ↗";
+        document.getElementById("catalogHeading").textContent = isEn
+          ? "Antigravity Live Monitor — 19 Live UI Themes"
+          : "Antigravity Live Monitor — 19 Canlı Arayüz Teması";
+        document.getElementById("catalogSub").innerHTML = isEn
+          ? "All 19 themes connect with zero external dependencies to real live telemetry (<code>/api/snapshot</code> &amp; <code>/api/events</code>), falling back cleanly to offline demo data."
+          : "Tüm temalar sıfır harici bağımlılıkla gerçek canlı veriye (<code>/api/snapshot</code> &amp; <code>/api/events</code>) bağlanır; çevrimdışı açıldığında örnek veriyle çalışır.";
+        document.getElementById("catalogMeta").innerHTML = isEn
+          ? "<div>Keyboard: <strong>1</strong>–<strong>9</strong> or <strong>←</strong> / <strong>→</strong></div><div>Full-Viewport Mode: <strong>H</strong> (Toggle Top Bar)</div>"
+          : "<div>Klavye Geçişi: <strong>1</strong>–<strong>9</strong> veya <strong>←</strong> / <strong>→</strong></div><div>Tam Boyut İnceleme: <strong>H</strong> (Üst Çubuğu Gizle/Göster)</div>";
+
+        var langBtns = document.querySelectorAll("#galleryLangToggle [data-set-lang]");
+        for (var i = 0; i < langBtns.length; i++) {
+          langBtns[i].classList.toggle("is-active", langBtns[i].getAttribute("data-set-lang") === (isEn ? "en" : "tr"));
+        }
+        setupEnvironmentBadge();
+      }
+
       function setupEnvironmentBadge() {
+        var isEn = getLang() === "en";
         rootAppLink.href = resolveRootAppUrl();
-        if (wave2Link) wave2Link.href = resolveWave2Url();
         if (isFileProtocol) {
           envDot.classList.add("is-file");
-          envText.textContent = "DOSYA KİPİ (file://)";
+          envText.textContent = isEn ? "FILE MODE (file://)" : "DOSYA KİPİ (file://)";
         } else {
           envDot.classList.remove("is-file");
-          envText.textContent = "CANLI VERİ (" + (window.location.host || "127.0.0.1:8765") + ")";
+          envText.textContent = (isEn ? "LIVE (" : "CANLI (") + (window.location.host || "127.0.0.1:8765") + ")";
         }
       }
 
@@ -1049,7 +1205,7 @@
         for (var i = 0; i < DRAFTS.length; i++) {
           var d = DRAFTS[i];
           if (
-            raw === d.key ||
+            (d.key && raw === d.key) ||
             raw === d.num ||
             raw === d.file.toLowerCase() ||
             raw === d.file.replace(/\.html$/i, "").toLowerCase()
@@ -1061,6 +1217,7 @@
       }
 
       function buildTabsAndCatalog() {
+        var isEn = getLang() === "en";
         tabRail.innerHTML = "";
         catalogGrid.innerHTML = "";
         leftSelect.innerHTML = "";
@@ -1068,13 +1225,18 @@
 
         DRAFTS.forEach(function (d, idx) {
           var url = resolveDraftUrl(d.file);
+          var tTitle = isEn ? d.titleEn : d.title;
+          var tShort = isEn ? d.shortTitleEn : d.shortTitle;
+          var tTag = isEn ? d.shortTagEn : d.shortTag;
+          var tSub = isEn ? d.subtitleEn : d.subtitle;
+          var tDesc = isEn ? d.descEn : d.desc;
 
           // 1. Top tab button
           var btn = document.createElement("button");
           btn.type = "button";
           btn.className = "draft-tab" + (idx === state.activeIndex ? " is-active" : "");
           btn.setAttribute("data-idx", String(idx));
-          btn.title = d.num + " — " + d.title + " (" + d.subtitle + ") [Tuş: " + d.key + "]";
+          btn.title = d.num + " — " + tTitle + " (" + tSub + ")" + (d.key ? " [" + (isEn ? "Key: " : "Tuş: ") + d.key + "]" : "");
 
           var numSpan = document.createElement("span");
           numSpan.className = "tab-num";
@@ -1093,12 +1255,12 @@
           txt.className = "tab-text";
           var tName = document.createElement("span");
           tName.className = "tab-name";
-          tName.textContent = d.shortTitle;
-          var tTag = document.createElement("span");
-          tTag.className = "tab-tag";
-          tTag.textContent = d.shortTag;
+          tName.textContent = tShort;
+          var tTagEl = document.createElement("span");
+          tTagEl.className = "tab-tag";
+          tTagEl.textContent = tTag;
           txt.appendChild(tName);
-          txt.appendChild(tTag);
+          txt.appendChild(tTagEl);
 
           btn.appendChild(numSpan);
           btn.appendChild(swatch);
@@ -1111,12 +1273,12 @@
           // 2. Split view select options
           var optL = document.createElement("option");
           optL.value = String(idx);
-          optL.textContent = d.num + " — " + d.title;
+          optL.textContent = d.num + " — " + tTitle;
           leftSelect.appendChild(optL);
 
           var optR = document.createElement("option");
           optR.value = String(idx);
-          optR.textContent = d.num + " — " + d.title;
+          optR.textContent = d.num + " — " + tTitle;
           rightSelect.appendChild(optR);
 
           // 3. Catalog card
@@ -1130,7 +1292,7 @@
           topRow.className = "spec-top";
           var cIdx = document.createElement("span");
           cIdx.className = "spec-idx";
-          cIdx.textContent = "TASLAK " + d.num;
+          cIdx.textContent = (isEn ? "THEME " : "TEMA ") + d.num;
           var cFile = document.createElement("span");
           cFile.className = "spec-file";
           cFile.textContent = d.file;
@@ -1139,15 +1301,15 @@
 
           var h2 = document.createElement("h2");
           h2.className = "spec-title";
-          h2.textContent = d.title;
+          h2.textContent = tTitle;
 
           var sub = document.createElement("div");
           sub.className = "spec-sub";
-          sub.textContent = d.subtitle;
+          sub.textContent = tSub;
 
           var desc = document.createElement("p");
           desc.className = "spec-desc";
-          desc.textContent = d.desc;
+          desc.textContent = tDesc;
 
           topWrap.appendChild(topRow);
           topWrap.appendChild(h2);
@@ -1171,7 +1333,7 @@
           var previewBtn = document.createElement("button");
           previewBtn.type = "button";
           previewBtn.className = "spec-btn";
-          previewBtn.textContent = "Burada Önizle";
+          previewBtn.textContent = isEn ? "Preview Here" : "Burada Önizle";
           previewBtn.addEventListener("click", function () {
             selectDraft(idx, true);
           });
@@ -1181,7 +1343,7 @@
           fullLink.href = url;
           fullLink.target = "_blank";
           fullLink.rel = "noopener";
-          fullLink.textContent = "Yeni Sekmede Aç ↗";
+          fullLink.textContent = isEn ? "Open in New Tab ↗" : "Yeni Sekmede Aç ↗";
 
           actions.appendChild(previewBtn);
           actions.appendChild(fullLink);
@@ -1199,20 +1361,28 @@
       }
 
       function updateActiveUI() {
+        var isEn = getLang() === "en";
         var d = DRAFTS[state.activeIndex];
         var url = resolveDraftUrl(d.file);
+        var tTitle = isEn ? d.titleEn : d.title;
+        var tShort = isEn ? d.shortTitleEn : d.shortTitle;
+        var tSub = isEn ? d.subtitleEn : d.subtitle;
 
-        activeCode.textContent = d.num + " / 08";
-        activeTitle.textContent = d.title;
-        activeSub.textContent = "— " + d.subtitle;
+        activeCode.textContent = d.num + " / " + String(DRAFTS.length);
+        activeTitle.textContent = tTitle;
+        activeSub.textContent = "— " + tSub;
         openFullLink.href = url;
-        dockLabel.textContent = d.num + " · " + d.shortTitle;
+        dockLabel.textContent = d.num + " · " + tShort;
         dockOpenLink.href = url;
-        document.title = d.num + " · " + d.shortTitle + " — Antigravity Taslaklar";
+        document.title = d.num + " · " + tShort + (isEn ? " — Antigravity Gallery" : " — Antigravity Galeri");
 
         var tabs = tabRail.querySelectorAll(".draft-tab");
         for (var i = 0; i < tabs.length; i++) {
-          tabs[i].classList.toggle("is-active", i === state.activeIndex);
+          var isAct = i === state.activeIndex;
+          tabs[i].classList.toggle("is-active", isAct);
+          if (isAct && typeof tabs[i].scrollIntoView === "function") {
+            tabs[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+          }
         }
 
         var cards = catalogGrid.querySelectorAll(".spec-card");
@@ -1316,7 +1486,7 @@
         if (isEditableTarget(e.target)) return;
 
         var k = e.key;
-        if (k >= "1" && k <= "8") {
+        if (k >= "1" && k <= "9") {
           e.preventDefault();
           selectDraft(parseInt(k, 10) - 1, state.view === "catalog");
           return;
@@ -1401,11 +1571,24 @@
       bindIframeShortcuts(leftFrame);
       bindIframeShortcuts(rightFrame);
 
+      var langButtons = document.querySelectorAll("#galleryLangToggle [data-set-lang]");
+      for (var li = 0; li < langButtons.length; li++) {
+        langButtons[li].addEventListener("click", function (ev) {
+          setLang(ev.currentTarget.getAttribute("data-set-lang"));
+        });
+      }
+
+      window.addEventListener("ag:langchange", function () {
+        updateGalleryLocaleStrings();
+        buildTabsAndCatalog();
+        updateActiveUI();
+      });
+
       // Initialize
-      setupEnvironmentBadge();
       state.activeIndex = parseHashIndex();
       state.leftIndex = state.activeIndex;
       state.rightIndex = (state.activeIndex + 1) % DRAFTS.length;
+      updateGalleryLocaleStrings();
       buildTabsAndCatalog();
       selectDraft(state.activeIndex, false);
     })();

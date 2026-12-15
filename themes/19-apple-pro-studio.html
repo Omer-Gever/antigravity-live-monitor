@@ -1,0 +1,2885 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Monitor — Apple Pro Studio (Instruments)</title>
+  <meta name="theme-color" content="#0E0F12" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316181D' stroke='%232D313B' stroke-width='1.5'/%3E%3Cpath d='M8.5 22.5L16 8.5L23.5 22.5M11.6 18H20.4' fill='none' stroke='%23F5F5F7' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='24' cy='8.5' r='2.5' fill='%230A84FF'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      /* Machined Space-Black & Dark Anodized Graphite Surfaces */
+      --chassis: #0E0F12;
+      --rack: #16181D;
+      --rack-deep: #121419;
+      --well: #1E2027;
+      --well-hover: #242731;
+      --lcd-bg: #0A0B0E;
+      --ctrl-bg: #262933;
+      --ctrl-hover: #2E323E;
+      --row-even: #13151A;
+      --row-odd: #16181E;
+      --row-child: #101216;
+      --row-hover: #1E222B;
+      --row-selected: rgba(10, 132, 255, 0.19);
+
+      /* Anodized Bevels & Hairlines */
+      --hairline: rgba(255, 255, 255, 0.075);
+      --hairline-strong: rgba(255, 255, 255, 0.13);
+      --hairline-soft: rgba(255, 255, 255, 0.045);
+      --bevel-top: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --bevel-recess: inset 0 1px 2px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.05);
+
+      /* Apple Pro Dark Semantic Colors */
+      --label: #F5F5F7;
+      --label-sec: rgba(235, 235, 245, 0.68);
+      --label-ter: rgba(235, 235, 245, 0.42);
+      --blue: #0A84FF;
+      --blue-soft: rgba(10, 132, 255, 0.18);
+      --blue-border: rgba(10, 132, 255, 0.48);
+      --green: #32D74B;
+      --green-soft: rgba(50, 215, 75, 0.15);
+      --orange: #FF9F0A;
+      --orange-soft: rgba(255, 159, 10, 0.16);
+      --red: #FF453A;
+      --red-soft: rgba(255, 69, 58, 0.16);
+      --led-off: #232630;
+
+      /* Concentric Pro Radii (Tight Instrument Precision) */
+      --r-rack: 10px;
+      --r-well: 7px;
+      --r-ctrl: 5px;
+
+      /* Typography */
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+      /* Snappy Pro Spring Transitions */
+      --spring: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--chassis);
+      color: var(--label);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      line-height: 1.38;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .mono, .num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Custom Thin Machined Dark Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--chassis); }
+    ::-webkit-scrollbar-thumb { background: #2D313C; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3D4250; }
+
+    /* 100vh Locked Pro Studio Console Shell */
+    .studio-console {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      background: var(--chassis);
+    }
+
+    /* ZONE 1: Top Transport & Timecode Toolbar (46px) */
+    .transport-bar {
+      height: 46px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #1B1D24 0%, #15171C 100%);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.65);
+      box-shadow: var(--bevel-top), 0 1px 0 rgba(255, 255, 255, 0.04);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+      z-index: 30;
+    }
+
+    .tr-left, .tr-center, .tr-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tr-left { flex: 0 1 auto; }
+    .tr-center { flex: 0 0 auto; }
+    .tr-right { flex: 0 0 auto; }
+
+    .pro-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .pro-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #272B35 0%, #1B1E25 100%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--bevel-top);
+      display: grid;
+      place-items: center;
+      color: var(--label);
+    }
+
+    .pro-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--label);
+      white-space: nowrap;
+    }
+
+    /* Transport Cluster (Record/Live + Pause + Refresh) */
+    .transport-cluster {
+      display: inline-flex;
+      align-items: center;
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-ctrl);
+      padding: 2px;
+      gap: 2px;
+      box-shadow: var(--bevel-recess);
+      flex-shrink: 0;
+    }
+
+    .tr-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--label-sec);
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 4px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--spring), color var(--spring);
+    }
+
+    .tr-btn:hover {
+      background: var(--ctrl-bg);
+      color: var(--label);
+    }
+
+    .tr-btn.active {
+      background: var(--ctrl-bg);
+      border-color: var(--hairline-strong);
+      box-shadow: var(--bevel-top);
+      color: var(--label);
+    }
+
+    .rec-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--label-ter);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .rec-led.ok { background: var(--green); box-shadow: 0 0 6px rgba(50, 215, 75, 0.55); }
+    .rec-led.warn { background: var(--orange); box-shadow: 0 0 6px rgba(255, 159, 10, 0.5); }
+    .rec-led.err { background: var(--red); box-shadow: 0 0 6px rgba(255, 69, 58, 0.55); }
+
+    /* Recessed Xcode / Final Cut Pro LCD Timecode Readout */
+    .lcd-readout {
+      display: flex;
+      align-items: center;
+      height: 34px;
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-well);
+      box-shadow: var(--bevel-recess);
+      padding: 0 4px;
+      overflow: hidden;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+
+    .lcd-cell {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1px;
+      padding: 0 9px;
+      border-right: 1px solid var(--hairline-soft);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .lcd-cell:last-child { border-right: none; }
+
+    .lcd-k {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--label-ter);
+    }
+
+    .lcd-v {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--label);
+    }
+    .lcd-v.blue { color: var(--blue); }
+    .lcd-v.green { color: var(--green); }
+
+    /* Pro Segmented Control */
+    .pro-seg {
+      display: inline-flex;
+      align-items: center;
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-ctrl);
+      padding: 2px;
+      gap: 1px;
+      box-shadow: var(--bevel-recess);
+      flex-shrink: 0;
+    }
+
+    .pro-seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--label-sec);
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 4px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--spring), color var(--spring);
+    }
+
+    .pro-seg-btn:hover { color: var(--label); }
+
+    .pro-seg-btn.active {
+      background: var(--ctrl-bg);
+      border-color: var(--hairline-strong);
+      box-shadow: var(--bevel-top);
+      color: var(--label);
+      font-weight: 600;
+    }
+
+    /* Anodized Machined Buttons & Inputs */
+    .pro-btn {
+      appearance: none;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: var(--r-ctrl);
+      border: 1px solid var(--hairline-strong);
+      background: linear-gradient(180deg, #2B2F3B 0%, #22252F 100%);
+      box-shadow: var(--bevel-top);
+      color: var(--label);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--spring), border-color var(--spring);
+    }
+
+    .pro-btn:hover {
+      background: linear-gradient(180deg, #333846 0%, #282C38 100%);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .pro-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .pro-btn.primary {
+      background: linear-gradient(180deg, #1B8FFF 0%, #0074E8 100%);
+      border-color: rgba(10, 132, 255, 0.65);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .pro-btn.primary:hover {
+      background: linear-gradient(180deg, #2D9AFF 0%, #0A84FF 100%);
+    }
+
+    .pro-btn.danger {
+      background: var(--red-soft);
+      border-color: rgba(255, 69, 58, 0.45);
+      color: var(--red);
+    }
+
+    .pro-btn.active-toggle {
+      background: var(--blue-soft);
+      border-color: var(--blue-border);
+      color: var(--blue);
+    }
+
+    .pro-input, .pro-select {
+      height: 25px;
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-ctrl);
+      box-shadow: var(--bevel-recess);
+      color: var(--label);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      padding: 0 7px;
+      outline: none;
+    }
+
+    .pro-input:focus, .pro-select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.25);
+    }
+
+    .pro-select {
+      cursor: pointer;
+      padding-right: 20px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%239BA1B0' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 6px center;
+    }
+
+    .switcher-host-slot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* ZONE 2: Machined Account Meter Rack + Docked Calibration Bay */
+    .meter-rack-wrap {
+      flex-shrink: 0;
+      background: var(--rack-deep);
+      border-bottom: 1px solid var(--hairline-strong);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 338px;
+      min-height: 0;
+    }
+
+    .meter-rack-wrap.collapsed {
+      display: none;
+    }
+
+    .channel-rack-pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--hairline);
+      min-width: 0;
+      padding: 7px 10px 8px;
+      gap: 6px;
+    }
+
+    .rack-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rack-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--label-sec);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .rack-pill {
+      background: var(--well);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
+      padding: 0 5px;
+      color: var(--label);
+      font-size: 10px;
+    }
+
+    .add-acc-drawer {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 8px;
+      background: var(--rack);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-well);
+    }
+
+    .add-acc-drawer.open { display: flex; }
+
+    .channels-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      max-height: 158px;
+      overflow-y: auto;
+      padding-right: 2px;
+      min-width: 0;
+    }
+
+    .channel-strip {
+      background: var(--rack);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-well);
+      box-shadow: var(--bevel-top);
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      transition: border-color var(--spring), background var(--spring);
+    }
+
+    .channel-strip:hover {
+      background: #1A1D24;
+      border-color: var(--hairline-strong);
+    }
+
+    .channel-strip.active {
+      background: linear-gradient(180deg, #1B212E 0%, #161A23 100%);
+      border-color: var(--blue-border);
+      box-shadow: inset 0 1px 0 rgba(10, 132, 255, 0.32), 0 0 0 1px rgba(10, 132, 255, 0.14);
+    }
+
+    .channel-strip.ag-dnd-dragging {
+      transition: none !important;
+      background: #202430 !important;
+      border-color: var(--blue) !important;
+    }
+
+    .ch-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .ch-ident {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ch-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--label);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .ch-name:hover { color: var(--blue); }
+
+    .ch-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .micro-btn {
+      appearance: none;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 4px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--well);
+      color: var(--label-sec);
+      font-family: var(--font-ui);
+      font-size: 9.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .micro-btn:hover { background: var(--ctrl-bg); color: var(--label); }
+
+    .micro-btn.active-led {
+      background: var(--blue-soft);
+      border-color: var(--blue-border);
+      color: var(--blue);
+      cursor: default;
+    }
+
+    .micro-btn.del:hover {
+      background: var(--red-soft);
+      border-color: rgba(255, 69, 58, 0.5);
+      color: var(--red);
+    }
+
+    .ch-plan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .ch-plan-row .pro-select {
+      height: 20px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 0 18px 0 6px;
+    }
+
+    .ch-cap-lbl {
+      font-size: 9.5px;
+      color: var(--label-ter);
+      white-space: nowrap;
+    }
+
+    .ch-inline-well {
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 4px;
+      padding: 4px 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 10px;
+    }
+
+    .ch-inline-well.warn {
+      border-color: rgba(255, 69, 58, 0.45);
+      color: var(--red);
+    }
+
+    /* 16-Segment Precision LED Quota Meter */
+    .led-meter-row {
+      display: grid;
+      grid-template-columns: 34px 1fr 34px;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+    }
+
+    .led-win {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      white-space: nowrap;
+      color: var(--label-ter);
+      font-weight: 600;
+    }
+
+    .led-strip {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 1.5px;
+      height: 7px;
+      background: var(--lcd-bg);
+      padding: 1px;
+      border-radius: 2px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .led-seg {
+      border-radius: 1px;
+      background: var(--led-off);
+    }
+    .led-seg.lit.ok { background: var(--green); }
+    .led-seg.lit.blue { background: var(--blue); }
+    .led-seg.lit.warn { background: var(--orange); }
+    .led-seg.lit.crit { background: var(--red); }
+
+    .led-pct {
+      text-align: right;
+      font-weight: 600;
+    }
+    .led-pct.ok { color: var(--green); }
+    .led-pct.warn { color: var(--orange); }
+    .led-pct.crit { color: var(--red); }
+
+    .ch-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--label-ter);
+      margin-top: 1px;
+    }
+
+    /* Docked Calibration & OLS Bay (Right of Channel Rack) */
+    .cal-bay {
+      padding: 7px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--rack);
+      position: relative;
+      min-width: 0;
+    }
+
+    .cal-inputs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 5px;
+    }
+
+    .cal-resets-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .ols-well {
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-ctrl);
+      box-shadow: var(--bevel-recess);
+      padding: 5px 7px;
+      font-size: 9.8px;
+      line-height: 1.35;
+      color: var(--label-sec);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .obs-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 10px;
+      width: 306px;
+      max-height: 190px;
+      overflow-y: auto;
+      z-index: 60;
+      background: #1A1D24;
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-well);
+      box-shadow: var(--bevel-top), 0 16px 36px rgba(0, 0, 0, 0.58);
+      padding: 7px;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .obs-popover.open { display: flex; }
+
+    .obs-pop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline-soft);
+      font-size: 10px;
+      color: var(--label-sec);
+    }
+
+    /* ZONE 3 & 4: Lower Instruments Split (Trace Tree + Right Docked Inspector) */
+    .instruments-split {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 368px;
+      overflow: hidden;
+    }
+
+    .instruments-split.inspector-hidden {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .instruments-split.inspector-hidden .inspector-dock {
+      display: none;
+    }
+
+    /* ZONE 3: Instruments Trace Tree Pane */
+    .trace-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--chassis);
+      border-right: 1px solid var(--hairline-strong);
+      overflow: hidden;
+    }
+
+    .trace-filter-bar {
+      height: 36px;
+      flex-shrink: 0;
+      background: var(--rack);
+      border-bottom: 1px solid var(--hairline);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tf-left, .tf-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .pro-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .pro-search-wrap svg {
+      position: absolute;
+      left: 7px;
+      color: var(--label-ter);
+      pointer-events: none;
+    }
+
+    .pro-search-wrap input {
+      width: 190px;
+      padding-left: 23px;
+      padding-right: 22px;
+    }
+
+    .kbd-chip {
+      position: absolute;
+      right: 5px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--label-ter);
+      background: var(--well);
+      border: 1px solid var(--hairline);
+      border-radius: 3px;
+      padding: 0 4px;
+      line-height: 14px;
+      pointer-events: none;
+    }
+
+    .trace-breakdown {
+      font-size: 10.5px;
+      color: var(--label-ter);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .trace-table-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    table.trace-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+
+    table.trace-table col.c-st   { width: 92px; }
+    table.trace-table col.c-name { width: 26%; }
+    table.trace-table col.c-tree { width: 92px; }
+    table.trace-table col.c-mdl  { width: 16%; }
+    table.trace-table col.c-ctx  { width: 114px; }
+    table.trace-table col.c-tok  { width: 162px; }
+    table.trace-table col.c-ca   { width: 72px; }
+    table.trace-table col.c-sp   { width: 64px; }
+
+    table.trace-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      height: 26px;
+      padding: 0 8px;
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--label-sec);
+      background: #1A1C23;
+      border-bottom: 1px solid var(--hairline-strong);
+      border-right: 1px solid var(--hairline-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+    }
+
+    table.trace-table thead th:last-child { border-right: none; }
+    table.trace-table thead th.r, table.trace-table tbody td.r { text-align: right; }
+
+    table.trace-table tbody tr {
+      height: 36px;
+      border-bottom: 1px solid var(--hairline-soft);
+      cursor: pointer;
+    }
+    table.trace-table tbody tr:nth-child(odd) { background: var(--row-even); }
+    table.trace-table tbody tr:nth-child(even) { background: var(--row-odd); }
+    table.trace-table tbody tr.child-row { background: var(--row-child); height: 33px; }
+    table.trace-table tbody tr:hover { background: var(--row-hover); }
+    table.trace-table tbody tr.selected {
+      background: var(--row-selected);
+      box-shadow: inset 2px 0 0 var(--blue);
+    }
+
+    table.trace-table tbody td {
+      padding: 4px 8px;
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-right: 1px solid rgba(255, 255, 255, 0.03);
+    }
+    table.trace-table tbody td:last-child { border-right: none; }
+
+    .st-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .st-cell.run { color: var(--green); }
+    .st-cell.warn { color: var(--orange); }
+    .st-cell.idle { color: var(--label-sec); font-weight: 500; }
+
+    .st-phase {
+      display: block;
+      font-size: 9.5px;
+      color: var(--label-ter);
+      padding-left: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .proc-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .disc-tri {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--well);
+      color: var(--label-sec);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .disc-tri:hover { color: var(--label); border-color: var(--blue-border); background: var(--blue-soft); }
+
+    .proc-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--label);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .proc-sub {
+      font-size: 9.5px;
+      letter-spacing: -0.02em;
+      color: var(--label-ter);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    table.trace-table tbody td.spark-cell {
+      padding: 4px 6px;
+      text-overflow: clip;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      height: 16px;
+      padding: 0 5px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      border: 1px solid var(--hairline-strong);
+      background: var(--well);
+      color: var(--label-sec);
+      flex-shrink: 0;
+    }
+    .tag-chip.self { background: var(--green-soft); border-color: rgba(50, 215, 75, 0.35); color: var(--green); }
+    .tag-chip.swarm { background: var(--orange-soft); border-color: rgba(255, 159, 10, 0.4); color: var(--orange); }
+    .tag-chip.sub { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+
+    .sigma-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 0 4px;
+      margin-left: 3px;
+      border-radius: 3px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      color: var(--blue);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+
+    .pro-track {
+      height: 4px;
+      border-radius: 2px;
+      background: #252832;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+
+    .pro-fill {
+      height: 100%;
+      background: var(--blue);
+    }
+    .pro-fill.warn { background: var(--orange); }
+    .pro-fill.crit { background: var(--red); }
+
+    .empty-msg {
+      text-align: center;
+      padding: 28px 12px !important;
+      color: var(--label-ter);
+      font-size: 11.5px;
+    }
+
+    /* ZONE 4: Permanently Docked Right Instruments Inspector */
+    .inspector-dock {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--rack);
+      overflow: hidden;
+    }
+
+    .insp-head {
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--hairline-strong);
+      background: linear-gradient(180deg, #1B1E26 0%, #16181F 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .insp-kicker {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+
+    .insp-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--label);
+      margin-top: 2px;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .insp-meta {
+      font-size: 10px;
+      color: var(--label-ter);
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .insp-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 9px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .insp-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .insp-cell {
+      background: var(--well);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-ctrl);
+      box-shadow: var(--bevel-top);
+      padding: 6px 7px;
+      min-width: 0;
+    }
+
+    .insp-cell-k {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--label-ter);
+    }
+
+    .insp-cell-v {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--label);
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .insp-section {
+      background: var(--well);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-well);
+      box-shadow: var(--bevel-top);
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .insp-sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--label-sec);
+    }
+
+    .alloc-track {
+      height: 8px;
+      border-radius: 3px;
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .alloc-instr { background: var(--blue); height: 100%; }
+    .alloc-conv { background: var(--green); height: 100%; }
+    .alloc-conv.warn { background: var(--orange); }
+    .alloc-conv.crit { background: var(--red); }
+
+    .alloc-legend {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--label-sec);
+    }
+
+    .osc-well {
+      background: var(--lcd-bg);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-ctrl);
+      box-shadow: var(--bevel-recess);
+      overflow: hidden;
+    }
+
+    table.insp-turns {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 10px;
+    }
+
+    table.insp-turns th {
+      text-align: left;
+      padding: 4px 4px;
+      color: var(--label-ter);
+      border-bottom: 1px solid var(--hairline);
+      font-weight: 600;
+    }
+
+    table.insp-turns td {
+      padding: 4px 4px;
+      border-bottom: 1px solid var(--hairline-soft);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--label-sec);
+    }
+
+    table.insp-turns th.r, table.insp-turns td.r { text-align: right; }
+
+    /* Responsive Fit at 1280x800 (Zero Horizontal Overflow) */
+    @media (max-width: 1340px) {
+      .instruments-split { grid-template-columns: minmax(0, 1fr) 322px; }
+      .meter-rack-wrap { grid-template-columns: minmax(0, 1fr) 312px; }
+      .lcd-cell { padding: 0 7px; }
+      .lcd-cell.hide-compact { display: none; }
+      .pro-search-wrap input { width: 152px; }
+      .trace-breakdown { display: none; }
+      table.trace-table col.c-tok { width: 144px; }
+      table.trace-table col.c-ctx { width: 98px; }
+      table.trace-table col.c-tree { width: 84px; }
+      table.trace-table col.c-sp { width: 58px; }
+    }
+
+    @media (max-width: 1080px) {
+      .channels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .instruments-split { grid-template-columns: minmax(0, 1fr) 290px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-console">
+    <!-- ZONE 1: Top Transport & Timecode Toolbar -->
+    <header class="transport-bar">
+      <div class="tr-left">
+        <div class="pro-brand">
+          <div class="pro-badge" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 18 18" fill="none">
+              <path d="M3.5 14L9 3.5L14.5 14M5.8 10.6H12.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="14.2" cy="4.2" r="1.9" fill="#0A84FF"/>
+            </svg>
+          </div>
+          <span class="pro-title">Instruments</span>
+        </div>
+
+        <div class="transport-cluster">
+          <button id="pauseBtn" class="tr-btn" type="button" title="Akışı duraklat/sürdür (P)">
+            <span id="connDot" class="rec-led"></span>
+            <span id="pauseBtnText">Duraklat</span>
+          </button>
+          <button id="refreshBtn" class="tr-btn" type="button" title="Anlık yenile (R)">
+            <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M11.6 7a4.6 4.6 0 1 1-1.2-3.1M11.6 2.6v2.5H9.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-i18n="action.refresh">Yenile</span>
+          </button>
+        </div>
+
+        <!-- Recessed LCD Timecode & Live Telemetry Readout -->
+        <div class="lcd-readout mono" aria-label="Canlı Telemetri Özeti">
+          <div class="lcd-cell">
+            <span id="modeText" class="lcd-k" data-param="data_source_mode">BAĞLANIYOR</span>
+            <span id="lcdClock" class="lcd-v">00:00:00</span>
+          </div>
+          <div class="lcd-cell">
+            <span class="lcd-k" data-i18n="kpi.active_sessions" data-param="kpi_active_sessions">AKTİF</span>
+            <span id="kpiRunning" class="lcd-v green">0</span>
+          </div>
+          <div class="lcd-cell">
+            <span class="lcd-k" data-i18n="kpi.active_context" data-param="kpi_active_context">BAĞLAM</span>
+            <span id="kpiActiveCtx" class="lcd-v blue">0</span>
+          </div>
+          <div class="lcd-cell">
+            <span id="kpiAllLabel" class="lcd-k" data-param="kpi_cumulative_tokens">7G TOPLAM</span>
+            <span id="kpiAllTotal" class="lcd-v">0</span>
+          </div>
+          <div class="lcd-cell hide-compact">
+            <span class="lcd-k" data-i18n="kpi.cache_hit" data-param="kpi_cache_hit">CACHE</span>
+            <span id="kpiCacheHit" class="lcd-v">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tr-center">
+        <div class="pro-seg" role="group" aria-label="Zaman aralığı" data-param="time_range">
+          <button class="pro-seg-btn" data-range="24h" data-i18n="range.24h" type="button">24s</button>
+          <button class="pro-seg-btn active" data-range="7d" data-i18n="range.7d" type="button">7g</button>
+          <button class="pro-seg-btn" data-range="all" data-i18n="range.all" type="button">Tümü</button>
+        </div>
+      </div>
+
+      <div class="tr-right">
+        <div class="switcher-host-slot header-badges">
+          <a id="backToDrafts" href="/drafts" style="display:none">Taslaklar</a>
+        </div>
+        <button id="toggleRackBtn" class="pro-btn active-toggle" type="button" title="Hesap kota rafını gizle/göster (K)">
+          <span data-i18n="pro.rack">Kotalar</span>
+        </button>
+        <button id="toggleInspBtn" class="pro-btn active-toggle" type="button" title="Denetçi panelini gizle/göster (I)">
+          <span data-i18n="pro.inspector">Denetçi</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ZONE 2: Machined Account Channel Strip Rack + Calibration Console -->
+    <section id="meterRackWrap" class="meter-rack-wrap" aria-label="Hesap Kotaları ve Kalibrasyon">
+      <div class="channel-rack-pane">
+        <div class="rack-head">
+          <div class="rack-label">
+            <span data-i18n="accounts.title">HESAP KANALLARI</span>
+            <span id="accCountBadge" class="rack-pill">0 / 16</span>
+            <span style="color:var(--label-ter);text-transform:none;letter-spacing:0;font-family:var(--font-ui)" data-i18n="accounts.dnd_hint" data-param="account_dnd">Sürükleyip sıralayın</span>
+          </div>
+          <button id="toggleAddAccBtn" class="pro-btn" style="height:22px;padding:0 8px;font-size:10.5px" data-i18n="accounts.add" type="button">+ Hesap Ekle</button>
+        </div>
+
+        <div id="addAccountBar" class="add-acc-drawer">
+          <input id="newAccName" class="pro-input" type="text" maxlength="40" placeholder="Hesap adı (ör. Stüdyo)" style="width:175px" />
+          <select id="newAccPlan" class="pro-select" aria-label="Abonelik planı"></select>
+          <button id="confirmAddAccBtn" class="pro-btn primary" style="height:24px;padding:0 9px" data-i18n="action.add" type="button">Ekle</button>
+          <button id="cancelAddAccBtn" class="pro-btn" style="height:24px;padding:0 9px" data-i18n="action.cancel" type="button">İptal</button>
+        </div>
+
+        <div id="accountsGrid" class="channels-grid" role="list" aria-label="Hesap Kartları"></div>
+      </div>
+
+      <!-- Docked Calibration & OLS Console Bay -->
+      <div class="cal-bay">
+        <div class="rack-head">
+          <span class="rack-label" data-i18n="cal.title" data-param="calib_remain_pct">KALİBRASYON &amp; OLS</span>
+          <div style="display:inline-flex;gap:4px">
+            <button id="reset5hBtn" class="micro-btn" data-i18n="cal.reset_5h" data-param="calib_reset_window" type="button">5s Sıfırla</button>
+            <button id="reset7dBtn" class="micro-btn" data-i18n="cal.reset_7d" type="button">7g Sıfırla</button>
+          </div>
+        </div>
+
+        <select id="syncAccSelect" class="pro-select" style="width:100%" aria-label="Kalibrasyon hesabı"></select>
+
+        <div class="cal-inputs-grid">
+          <input id="syncPct5h" class="pro-input mono" type="number" min="0" max="100" step="0.1" placeholder="5s %" aria-label="5 saatlik kalan yüzde" />
+          <input id="syncPct7d" class="pro-input mono" type="number" min="0" max="100" step="0.1" placeholder="7g %" aria-label="7 günlük kalan yüzde" />
+          <button id="syncQuotaBtn" class="pro-btn primary" style="height:25px;padding:0 10px" data-i18n="cal.sync" type="button">Eşitle</button>
+        </div>
+
+        <div id="modelStatusText" class="ols-well mono" data-param="ols_pro_base">Pro 1× OLS modeli hazırlanıyor…</div>
+
+        <div class="cal-resets-row">
+          <button id="applyLearnedBtn" class="micro-btn" data-i18n="cal.apply_learned" data-param="ols_apply_learned" type="button">Öğrenilen Limitleri Uygula</button>
+          <button id="historyToggleBtn" class="micro-btn" data-param="obs_history" type="button">Geçmiş (0)</button>
+        </div>
+
+        <div id="obsList" class="obs-popover"></div>
+      </div>
+    </section>
+
+    <!-- ZONE 3 & 4: Instruments Split Workspace -->
+    <div id="instrumentsSplit" class="instruments-split">
+      <!-- ZONE 3: Trace & Process Tree -->
+      <main class="trace-pane">
+        <div class="trace-filter-bar">
+          <div class="tf-left">
+            <div class="pro-seg" role="group" aria-label="Süreç filtresi">
+              <button class="pro-seg-btn active" data-filter="all" data-i18n="filter.all" type="button">Tümü</button>
+              <button class="pro-seg-btn" data-filter="running" data-i18n="filter.running" type="button">Çalışanlar</button>
+              <button class="pro-seg-btn" data-filter="highctx" data-i18n="filter.highctx" type="button">Bağlam &gt;100K</button>
+            </div>
+            <span id="traceBreakdown" class="trace-breakdown mono">—</span>
+          </div>
+
+          <div class="tf-right">
+            <div class="pro-search-wrap">
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.45"/>
+                <path d="M10.9 10.9L14 14" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+              </svg>
+              <input id="searchInput" class="pro-input" type="search" placeholder="Oturum, model veya araç…" aria-label="Sohbet ara" />
+              <span class="kbd-chip">/</span>
+            </div>
+
+            <select id="ctxLimitSelect" class="pro-select" data-param="context_cap_ref" aria-label="Bağlam tavanı">
+              <option value="auto" data-i18n="ctx.auto">Tavan: Oto</option>
+              <option value="256000">256K</option>
+              <option value="512000">512K</option>
+              <option value="1000000">1M</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="trace-table-scroll">
+          <table class="trace-table" aria-label="Oturum ve alt ajan izleme tablosu">
+            <colgroup>
+              <col class="c-st" />
+              <col class="c-name" />
+              <col class="c-tree" />
+              <col class="c-mdl" />
+              <col class="c-ctx" />
+              <col class="c-tok" />
+              <col class="c-ca" />
+              <col class="c-sp" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th data-i18n="col.status" data-param="col_status">Durum</th>
+                <th data-i18n="col.session" data-param="col_conversation">Oturum / İz</th>
+                <th data-i18n="col.agents" data-param="col_subagents">Alt Ajan</th>
+                <th data-i18n="col.model" data-param="col_model_tool">Model</th>
+                <th data-i18n="col.context" data-param="col_context">Bağlam</th>
+                <th data-i18n="col.tokens" data-param="col_cumulative">Kümülatif</th>
+                <th class="r" data-i18n="col.cache" data-param="col_cache_pct">Cache</th>
+                <th class="r" data-i18n="col.trend" data-param="col_sparkline">İz</th>
+              </tr>
+            </thead>
+            <tbody id="convBody">
+              <tr><td colspan="8" class="empty-msg" data-i18n="status.loading">Telemetri izleri yükleniyor…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+
+      <!-- ZONE 4: Permanently Docked Right Instruments Turn Inspector -->
+      <aside class="inspector-dock" aria-label="Tur Zaman Çizelgesi Denetçisi">
+        <div class="insp-head">
+          <div style="min-width:0;flex:1">
+            <div id="inspKicker" class="insp-kicker" data-param="drawer_turn_breakdown">ZAMAN ÇİZELGESİ DENETÇİSİ</div>
+            <div id="inspTitle" class="insp-title">Bir oturum seçin</div>
+            <div id="inspMeta" class="insp-meta mono">—</div>
+          </div>
+          <span id="inspModelTag" class="tag-chip" style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0">—</span>
+        </div>
+
+        <div class="insp-scroll">
+          <div id="inspKpis" class="insp-kpi-grid"></div>
+
+          <div class="insp-section">
+            <div class="insp-sec-head">
+              <span data-i18n="inspector.ctx_alloc" data-param="col_context">BAĞLAM TAHLİLİ</span>
+              <span id="inspCtxCap" class="mono">—</span>
+            </div>
+            <div class="alloc-track">
+              <div id="segInstr" class="alloc-instr" style="width:0%"></div>
+              <div id="segConv" class="alloc-conv" style="width:0%"></div>
+            </div>
+            <div id="inspCtxLegend" class="alloc-legend mono"></div>
+          </div>
+
+          <div class="insp-section">
+            <div class="insp-sec-head">
+              <span data-i18n="inspector.trajectory">DALGA FORMU (BAĞLAM)</span>
+              <span id="inspChartRange" class="mono">—</span>
+            </div>
+            <div id="inspChart" class="osc-well"></div>
+          </div>
+
+          <div class="insp-section" style="flex:1;min-height:140px">
+            <div class="insp-sec-head">
+              <span data-i18n="inspector.turns" data-param="drawer_turn_breakdown">TUR DÖKÜMÜ</span>
+              <span id="inspTurnCount" class="mono">0t</span>
+            </div>
+            <table class="insp-turns mono">
+              <thead>
+                <tr>
+                  <th style="width:20px">#</th>
+                  <th id="thTime" style="width:54px">Saat</th>
+                  <th class="r" style="width:40px">In</th>
+                  <th class="r" style="width:44px">Ca</th>
+                  <th class="r" style="width:36px">Out</th>
+                  <th class="r" style="width:44px">Ctx</th>
+                  <th id="thTools">Araç</th>
+                </tr>
+              </thead>
+              <tbody id="inspHistory">
+                <tr><td colspan="7" class="empty-msg" style="padding:14px 4px !important">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DEFAULT_PLANS = [
+        { id: "pro", label: "Google AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0 },
+        { id: "ultra-5x", label: "Google AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0 },
+        { id: "ultra-20x", label: "Google AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0 },
+        { id: "custom", label: "Özel Limit", shortLabel: "Özel", multiplier: null }
+      ];
+
+      const $ = (id) => document.getElementById(id);
+
+      const EN_FALLBACK = {
+        "BAĞLANIYOR": "CONNECTING",
+        "Duraklat": "Pause",
+        "Devam Et": "Resume",
+        "DURAKLATILDI": "PAUSED",
+        "ÖRNEK VERİ": "DEMO DATA",
+        "API + DİSK": "API + DISK",
+        "DİSK MODU": "DISK MODE",
+        "Çalışıyor": "Running",
+        "Araç çalışıyor…": "Tool running…",
+        "Düşünüyor…": "Thinking…",
+        "İptal": "Cancel",
+        "Kapatıldı": "Closed",
+        "Boşta": "Idle",
+        "Aktif": "Active",
+        "Aktif Yap": "Set Active",
+        "ANA": "MAIN",
+        "Ana Sohbet (Kendi)": "Main Chat (Self)",
+        "ALT AJAN": "SUBAGENT",
+        "Koordinatör": "Coordinator",
+        "Tekil": "Standalone",
+        "Swarm işçisi": "Swarm worker",
+        "Alt ajan": "Subagent",
+        "ZAMAN ÇİZELGESİ DENETÇİSİ": "TIMELINE INSPECTOR",
+        "ZAMAN ÇİZELGESİ": "TIMELINE",
+        "Bir oturum seçin": "Select a session",
+        "Bağlam": "Context",
+        "Toplam": "Total",
+        "Talimat": "Instructions",
+        "Sohbet": "Chat",
+        "Boş": "Free",
+        "Kaydet": "Save",
+        "Sil": "Delete",
+        "Silinsin mi?": "Delete?",
+        "Kapat": "Close",
+        "Limitler": "Limits",
+        "Geçmiş": "History",
+        "bilinmiyor": "unknown",
+        "Adı düzenlemek için tıklayın": "Click to rename",
+        "Hesabı kaldır": "Remove account",
+        "Alt ajanları aç/kapat": "Expand/collapse subagents",
+        "Ana sohbet + alt ajanlar toplamı": "Parent chat + subagents cumulative total",
+        "Henüz gözlem kaydı yok.": "No observations recorded yet.",
+        "Tur kaydı yok": "No turn records",
+        "Yerel transcript.jsonl kaydı yok.": "No local transcript.jsonl record.",
+        "Seçili filtreye uygun oturum bulunamadı.": "No sessions match the selected filter."
+      };
+
+      function getLang() {
+        if (window.AG_I18N && typeof window.AG_I18N.getLang === "function") {
+          return window.AG_I18N.getLang();
+        }
+        try {
+          return window.localStorage.getItem("ag_lang") || document.documentElement.lang || "tr";
+        } catch (_) {
+          return document.documentElement.lang || "tr";
+        }
+      }
+
+      function t(str) {
+        if (window.AG_I18N && typeof window.AG_I18N.t === "function") {
+          const out = window.AG_I18N.t(str);
+          if (out && out !== str) return out;
+        }
+        if (getLang() === "en" && Object.prototype.hasOwnProperty.call(EN_FALLBACK, str)) {
+          return EN_FALLBACK[str];
+        }
+        return str;
+      }
+
+      function setTextKeepTips(el, text) {
+        if (!el) return;
+        let firstText = null;
+        for (let i = 0; i < el.childNodes.length; i++) {
+          const n = el.childNodes[i];
+          if (n.nodeType === 3) {
+            if (!firstText) {
+              firstText = n;
+              if (n.nodeValue !== text) n.nodeValue = text;
+            } else {
+              n.nodeValue = "";
+            }
+          }
+        }
+        if (!firstText) {
+          el.insertBefore(document.createTextNode(text), el.firstChild);
+        }
+      }
+
+      function syncStaticLocale() {
+        const isEn = getLang() === "en";
+        $("pauseBtn").title = isEn ? "Pause or resume stream (P)" : "Akışı duraklat/sürdür (P)";
+        $("refreshBtn").title = isEn ? "Refresh now (R)" : "Anlık yenile (R)";
+        $("toggleRackBtn").title = isEn ? "Toggle account quota rack (K)" : "Hesap kota rafını gizle/göster (K)";
+        $("toggleInspBtn").title = isEn ? "Toggle inspector panel (I)" : "Denetçi panelini gizle/göster (I)";
+        $("newAccName").placeholder = isEn ? "Account name (e.g. Studio)" : "Hesap adı (ör. Stüdyo)";
+        $("syncPct5h").placeholder = isEn ? "5h %" : "5s %";
+        $("syncPct5h").setAttribute("aria-label", isEn ? "5-hour remaining percentage" : "5 saatlik kalan yüzde");
+        $("syncPct7d").placeholder = isEn ? "7d %" : "7g %";
+        $("syncPct7d").setAttribute("aria-label", isEn ? "7-day remaining percentage" : "7 günlük kalan yüzde");
+        $("searchInput").placeholder = isEn ? "Session, model or tool…" : "Oturum, model veya araç…";
+        $("searchInput").setAttribute("aria-label", isEn ? "Search sessions" : "Sohbet ara");
+        const opts = $("ctxLimitSelect").options;
+        if (opts.length > 0) opts[0].textContent = isEn ? "Cap: Auto" : "Tavan: Oto";
+        $("thTime").textContent = isEn ? "Time" : "Saat";
+        $("thTools").textContent = isEn ? "Tools" : "Araç";
+        $("pauseBtnText").textContent = state.paused ? t("Devam Et") : t("Duraklat");
+        if (!state.selectedId) {
+          setTextKeepTips($("inspKicker"), t("ZAMAN ÇİZELGESİ DENETÇİSİ"));
+          $("inspTitle").textContent = t("Bir oturum seçin");
+        }
+      }
+
+      function getLocale() {
+        return getLang() === "en" ? "en-US" : "tr-TR";
+      }
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtNum(n) {
+        if (n == null || isNaN(n)) return "0";
+        const v = Number(n);
+        if (v >= 1_000_000_000) return (v / 1_000_000_000).toFixed(2) + "B";
+        if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + "M";
+        if (v >= 1_000) return (v / 1_000).toFixed(1) + "K";
+        return String(Math.round(v));
+      }
+
+      function fmtExact(n) {
+        return Number(n || 0).toLocaleString(getLocale());
+      }
+
+      function fmtRelative(epochSec) {
+        if (!epochSec) return t("bilinmiyor");
+        const diff = Math.max(0, Math.floor(Date.now() / 1000 - epochSec));
+        const isEn = getLang() === "en";
+        if (diff < 5) return isEn ? "now" : "az önce";
+        if (diff < 60) return isEn ? `${diff}s ago` : `${diff} sn önce`;
+        if (diff < 3600) return isEn ? `${Math.floor(diff / 60)}m ago` : `${Math.floor(diff / 60)} dk önce`;
+        if (diff < 86400) return isEn ? `${Math.floor(diff / 3600)}h ago` : `${Math.floor(diff / 3600)} sa önce`;
+        return isEn ? `${Math.floor(diff / 86400)}d ago` : `${Math.floor(diff / 86400)}g önce`;
+      }
+
+      function fmtCountdown(targetEpoch) {
+        if (!targetEpoch) return getLang() === "en" ? "ready" : "hazır";
+        const diff = Math.max(0, Math.floor(targetEpoch - Date.now() / 1000));
+        if (diff <= 0) return getLang() === "en" ? "resetting" : "sıfırlanıyor";
+        const h = Math.floor(diff / 3600);
+        const m = Math.floor((diff % 3600) / 60);
+        if (getLang() === "en") return h > 0 ? `${h}h ${m}m` : `${m}m`;
+        return h > 0 ? `${h}s ${m}dk` : `${m}dk`;
+      }
+
+      function parseTokenLimit(raw) {
+        const cleaned = String(raw || "").trim().replace(/[\s_]/g, "");
+        if (!cleaned) return null;
+        const m = cleaned.match(/^(\d+(?:[.,]\d+)*)([kmb])?$/i);
+        if (!m) return null;
+        let numStr = m[1];
+        const suffix = (m[2] || "").toLowerCase();
+        if (!suffix && /^\d{1,3}(\.\d{3})+$/.test(numStr)) numStr = numStr.replace(/\./g, "");
+        else numStr = numStr.replace(",", ".");
+        const base = parseFloat(numStr);
+        if (isNaN(base) || base <= 0) return null;
+        const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+        return Math.round(base * mult);
+      }
+
+      function fmtLimitInput(n) {
+        const v = Number(n || 0);
+        if (!v) return "";
+        if (v >= 1_000_000 && v % 100_000 === 0) return `${Number((v / 1_000_000).toFixed(2))}M`;
+        if (v >= 1_000 && v % 1_000 === 0) return `${Math.round(v / 1_000)}K`;
+        return String(Math.round(v));
+      }
+
+      function getPlans(snap) {
+        if (Array.isArray(snap?.plans) && snap.plans.length) return snap.plans;
+        if (Array.isArray(snap?.windowUsage?.plans) && snap.windowUsage.plans.length) return snap.windowUsage.plans;
+        return DEFAULT_PLANS;
+      }
+
+      function buildDemoSnapshot() {
+        const nowSec = Math.floor(Date.now() / 1000);
+        return {
+          mode: "demo",
+          range: state.range || "7d",
+          serverTime: new Date().toISOString(),
+          plans: DEFAULT_PLANS,
+          summary: {
+            runningCount: 2,
+            idleCount: 3,
+            totalTracked: 5,
+            totalChildren: 4,
+            activeTotals: { contextTokens: 432600, totalTokens: 18420000 },
+            allTotals: {
+              totalTokens: 78450000,
+              inputTokens: 11200000,
+              cacheReadTokens: 64400000,
+              outputTokens: 2850000,
+              cacheHitPct: 85.2
+            }
+          },
+          windowUsage: {
+            activeAccountId: "acc-1",
+            plans: DEFAULT_PLANS,
+            accounts: [
+              {
+                id: "acc-1", name: "CH-01 Ana", plan: "pro", planLabel: "Google AI Pro (1×)", planShortLabel: "Pro 1×", planMultiplier: 1.0, isActive: true,
+                limit5h: 45000000, limit7d: 360000000,
+                last5h: { remainPct: 76.4, effectiveUsed: 10620000, limit: 45000000, nextRollOffEpoch: nowSec + 9420 },
+                last7d: { remainPct: 68.8, effectiveUsed: 112320000, limit: 360000000, turns: 138 }
+              },
+              {
+                id: "acc-2", name: "CH-02 Stüdyo", plan: "ultra-5x", planLabel: "Google AI Ultra (5×)", planShortLabel: "Ultra 5×", planMultiplier: 5.0, isActive: false,
+                limit5h: 225000000, limit7d: 1800000000,
+                last5h: { remainPct: 91.5, effectiveUsed: 19125000, limit: 225000000, nextRollOffEpoch: nowSec + 14800 },
+                last7d: { remainPct: 84.2, effectiveUsed: 284400000, limit: 1800000000, turns: 92 }
+              },
+              {
+                id: "acc-3", name: "CH-03 Küme", plan: "ultra-20x", planLabel: "Google AI Ultra (20×)", planShortLabel: "Ultra 20×", planMultiplier: 20.0, isActive: false,
+                limit5h: 900000000, limit7d: 7200000000,
+                last5h: { remainPct: 97.1, effectiveUsed: 26100000, limit: 900000000, nextRollOffEpoch: 0 },
+                last7d: { remainPct: 93.4, effectiveUsed: 475200000, limit: 7200000000, turns: 61 }
+              },
+              {
+                id: "acc-4", name: "CH-04 Lab", plan: "custom", planLabel: "Özel Limit", planShortLabel: "Özel", planMultiplier: null, isActive: false,
+                limit5h: 20000000, limit7d: 120000000,
+                last5h: { remainPct: 14.2, effectiveUsed: 17160000, limit: 20000000, nextRollOffEpoch: nowSec + 3120 },
+                last7d: { remainPct: 49.0, effectiveUsed: 61200000, limit: 120000000, turns: 44 }
+              }
+            ],
+            learning: {
+              observationCount: 5,
+              limit5h: 45000000,
+              limit7d: 360000000,
+              consistencyPct: 93,
+              weights: { input: 1.0, cache: 0.1, output: 5.0 },
+              statusText: "Otomatik ağırlık (5 gözlem · 3 çift): In 1.0x · Cache 0.10x · Out 5.0x | Pro 1×: 5s ≈ 45M · 7g ≈ 360M • uyum %93",
+              recent: [
+                { id: "obs-1", accountName: "CH-01 Ana", window: "5h", remainPct: 76.4, at: nowSec - 780 },
+                { id: "obs-2", accountName: "CH-01 Ana", window: "7d", remainPct: 68.8, at: nowSec - 780 },
+                { id: "obs-3", accountName: "CH-02 Stüdyo", window: "5h", remainPct: 91.5, at: nowSec - 4900 }
+              ]
+            }
+          },
+          conversations: [
+            {
+              id: "8a91c4e2-51f0-4c9a-9f18-2b19a7c60101",
+              title: "Apple Liquid Glass & Pro Studio Tema Mimarisi",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 8,
+              effectiveUpdateEpoch: nowSec - 4,
+              hasChildren: true, swarmCount: 2, subagentCount: 1, activeChildrenCount: 2,
+              metrics: {
+                model: "gemini-2.5-pro", currentContextTokens: 118400, contextWindowLimit: 1000000, estInstructionsTokens: 21500,
+                totalTokens: 5420000, totalInputTokens: 690000, totalCacheReadTokens: 4480000, totalOutputTokens: 250000,
+                plannerTurns: 26, stepCount: 74, cacheHitPct: 86.7, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: true,
+                lastTools: ["write_file", "run_command"], sparkline: [32000, 51000, 68000, 84000, 102000, 118400]
+              },
+              cumulativeMetrics: {
+                model: "gemini-2.5-pro", currentContextTokens: 284600, contextWindowLimit: 4000000, estInstructionsTokens: 82000,
+                totalTokens: 12940000, totalInputTokens: 1580000, totalCacheReadTokens: 10740000, totalOutputTokens: 620000,
+                plannerTurns: 68, stepCount: 186, cacheHitPct: 87.2, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: true,
+                lastTools: ["write_file", "run_command"], sparkline: [84000, 132000, 179000, 224000, 258000, 284600]
+              },
+              children: [
+                {
+                  id: "3f21b9c0-7a12-4e8d-9012-112233445566", isChild: true, childKind: "swarm", childLabel: "@apple-architect",
+                  title: "Apple HIG Kuralları & Tema 18–19", runState: "RUN_STATE_RUNNING", updateEpoch: nowSec - 6,
+                  metrics: {
+                    model: "gemini-2.5-pro", currentContextTokens: 74200, contextWindowLimit: 1000000, estInstructionsTokens: 21000,
+                    totalTokens: 3180000, totalInputTokens: 380000, totalCacheReadTokens: 2640000, totalOutputTokens: 160000,
+                    plannerTurns: 18, stepCount: 48, cacheHitPct: 87.4, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: true,
+                    lastTools: ["write_file"], sparkline: [26000, 39000, 52000, 63000, 74200]
+                  }
+                },
+                {
+                  id: "5c12e8b0-8a19-4f77-a201-9901f2d4c210", isChild: true, childKind: "swarm", childLabel: "@core-i18n-tips",
+                  title: "TR/EN i18n ve Parametre İpuçları", runState: "RUN_STATE_RUNNING", updateEpoch: nowSec - 14,
+                  metrics: {
+                    model: "gemini-2.5-pro", currentContextTokens: 58400, contextWindowLimit: 1000000, estInstructionsTokens: 19500,
+                    totalTokens: 2640000, totalInputTokens: 310000, totalCacheReadTokens: 2200000, totalOutputTokens: 130000,
+                    plannerTurns: 14, stepCount: 38, cacheHitPct: 87.6, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: false,
+                    lastTools: ["edit_file"], sparkline: [22000, 34000, 46000, 58400]
+                  }
+                },
+                {
+                  id: "7f04a91e-1d2c-44b8-8b20-10493e88b402", isChild: true, childKind: "subagent", childLabel: "ui-auditor",
+                  title: "Taşma & DOM Sözdizimi Denetimi", runState: "RUN_STATE_IDLE", updateEpoch: nowSec - 165,
+                  metrics: {
+                    model: "gemini-2.5-flash", currentContextTokens: 33600, contextWindowLimit: 1000000, estInstructionsTokens: 16200,
+                    totalTokens: 1700000, totalInputTokens: 200000, totalCacheReadTokens: 1420000, totalOutputTokens: 80000,
+                    plannerTurns: 10, stepCount: 26, cacheHitPct: 87.7, lastTools: ["read_file"], sparkline: [18000, 24000, 29000, 33600]
+                  }
+                }
+              ]
+            },
+            {
+              id: "9d22f0a4-7b11-48d3-9a6c-4501bc928311",
+              title: "60fps FLIP Hesap Sürükle-Bırak Motoru",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 24, effectiveUpdateEpoch: nowSec - 24,
+              hasChildren: false, swarmCount: 0, subagentCount: 0, activeChildrenCount: 0,
+              metrics: {
+                model: "claude-sonnet-4-5", currentContextTokens: 148000, contextWindowLimit: 200000, estInstructionsTokens: 19200,
+                totalTokens: 5480000, totalInputTokens: 640000, totalCacheReadTokens: 4590000, totalOutputTokens: 250000,
+                plannerTurns: 28, stepCount: 82, cacheHitPct: 87.8, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: false,
+                lastTools: ["edit_file"], sparkline: [42000, 69000, 94000, 121000, 148000]
+              }
+            },
+            {
+              id: "4e19b7a2-0c38-4b11-8e77-78123a904f55",
+              title: "Plan-Normalize OLS Kota Regresyon Kalibrasyonu",
+              runState: "RUN_STATE_IDLE",
+              updateEpoch: nowSec - 2850, effectiveUpdateEpoch: nowSec - 2850,
+              hasChildren: false, swarmCount: 0, subagentCount: 0, activeChildrenCount: 0,
+              metrics: {
+                model: "gemini-2.5-pro", currentContextTokens: 96400, contextWindowLimit: 1000000, estInstructionsTokens: 18500,
+                totalTokens: 4120000, totalInputTokens: 510000, totalCacheReadTokens: 3420000, totalOutputTokens: 190000,
+                plannerTurns: 21, stepCount: 61, cacheHitPct: 87.0, lastTools: ["run_command"], sparkline: [30000, 48000, 67000, 82000, 96400]
+              }
+            }
+          ]
+        };
+      }
+
+      function buildDemoHistory(m) {
+        const pts = (m && m.sparkline && m.sparkline.length) ? m.sparkline : [24000, 41000, 58000, 74000];
+        const now = Date.now();
+        return pts.map((ctx, idx) => ({
+          step: (idx + 1) * 3,
+          at: new Date(now - (pts.length - idx) * 85000).toISOString(),
+          input: Math.round(ctx * 0.13),
+          cache: Math.round(ctx * 0.85),
+          output: 1650 + idx * 380,
+          context: ctx,
+          tools: idx === pts.length - 1 ? (m?.lastTools || ["read_file"]) : ["read_file", "edit_file"]
+        }));
+      }
+
+      const state = {
+        snapshot: null,
+        isDemo: false,
+        range: "7d",
+        filter: "all",
+        search: "",
+        ctxLimit: "auto",
+        paused: false,
+        eventSource: null,
+        selectedId: null,
+        expandedIds: new Set(["8a91c4e2-51f0-4c9a-9f18-2b19a7c60101"]),
+        inspectorVisible: true,
+        rackVisible: true,
+        historyOpen: false,
+        addAccountOpen: false,
+        addingAccount: false,
+        editingLimitAccId: null,
+        confirmDeleteAccId: null,
+        renamingAccId: null,
+        lastActiveAccId: null,
+        lastTableHtml: ""
+      };
+
+      let pendingDndSnap = null;
+      let dndEndBound = false;
+
+      function isDraggingNow() {
+        return Boolean(window.__agDndDragging) || Boolean(window.AccountDnd && typeof window.AccountDnd.isDragging === "function" && window.AccountDnd.isDragging());
+      }
+
+      function reorderSnapshotAccounts(snap, orderedIds) {
+        const wu = snap && snap.windowUsage;
+        if (!wu || !Array.isArray(wu.accounts) || !Array.isArray(orderedIds)) return;
+        const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+        const next = orderedIds.map((id) => byId.get(id)).filter(Boolean);
+        if (next.length === wu.accounts.length) wu.accounts = next;
+      }
+
+      function applyDemoMutation(url, body) {
+        const wu = state.snapshot?.windowUsage;
+        if (!wu) return;
+        const plans = getPlans(state.snapshot);
+        const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
+        const base5 = wu.learning?.limit5h || 45000000;
+        const base7 = wu.learning?.limit7d || 360000000;
+
+        if (url === "/api/accounts/switch") {
+          wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
+          wu.activeAccountId = body.accountId;
+        } else if (url === "/api/accounts/reorder") {
+          reorderSnapshotAccounts(state.snapshot, body.accountIds);
+        } else if (url === "/api/accounts/add") {
+          if (wu.accounts.length >= 16) return;
+          const p = planMap[body.plan] || planMap.pro;
+          const mult = p.multiplier || 1;
+          const l5 = Math.round(base5 * mult);
+          const l7 = Math.round(base7 * mult);
+          wu.accounts.push({
+            id: "acc-" + Date.now(),
+            name: body.name || `CH-0${wu.accounts.length + 1}`,
+            isActive: false,
+            plan: p.id, planLabel: p.label, planShortLabel: p.shortLabel, planMultiplier: p.multiplier,
+            limit5h: l5, limit7d: l7,
+            last5h: { remainPct: 100, effectiveUsed: 0, limit: l5, nextRollOffEpoch: 0 },
+            last7d: { remainPct: 100, effectiveUsed: 0, limit: l7, turns: 0 }
+          });
+        } else if (url === "/api/accounts/delete") {
+          if (wu.accounts.length <= 1) return;
+          const wasActive = wu.accounts.find((a) => a.id === body.accountId)?.isActive;
+          wu.accounts = wu.accounts.filter((a) => a.id !== body.accountId);
+          if (wasActive && wu.accounts[0]) {
+            wu.accounts[0].isActive = true;
+            wu.activeAccountId = wu.accounts[0].id;
+          }
+        } else if (url === "/api/accounts/update") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.name) acc.name = body.name;
+          if (body.plan && planMap[body.plan]) {
+            const p = planMap[body.plan];
+            acc.plan = p.id; acc.planLabel = p.label; acc.planShortLabel = p.shortLabel; acc.planMultiplier = p.multiplier;
+            if (p.multiplier) {
+              acc.limit5h = Math.round(base5 * p.multiplier);
+              acc.limit7d = Math.round(base7 * p.multiplier);
+            }
+          }
+          if (body.limit5h) acc.limit5h = body.limit5h;
+          if (body.limit7d) acc.limit7d = body.limit7d;
+          acc.last5h.limit = acc.limit5h;
+          acc.last7d.limit = acc.limit7d;
+        } else if (url === "/api/quota/sync") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (body.remainPct5h != null) {
+            acc.last5h.remainPct = body.remainPct5h;
+            acc.last5h.effectiveUsed = Math.round(acc.limit5h * (1 - body.remainPct5h / 100));
+            wu.learning.recent.unshift({ id: "obs-" + Date.now(), accountName: acc.name, window: "5h", remainPct: body.remainPct5h, at: nowSec });
+          }
+          if (body.remainPct7d != null) {
+            acc.last7d.remainPct = body.remainPct7d;
+            acc.last7d.effectiveUsed = Math.round(acc.limit7d * (1 - body.remainPct7d / 100));
+            wu.learning.recent.unshift({ id: "obs-" + (Date.now() + 1), accountName: acc.name, window: "7d", remainPct: body.remainPct7d, at: nowSec });
+          }
+        } else if (url === "/api/quota/reset") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
+          if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+        } else if (url === "/api/accounts/apply-learned") {
+          wu.accounts.forEach((a) => {
+            if (a.plan !== "custom" && a.planMultiplier) {
+              a.limit5h = Math.round(base5 * a.planMultiplier);
+              a.limit7d = Math.round(base7 * a.planMultiplier);
+              a.last5h.limit = a.limit5h;
+              a.last7d.limit = a.limit7d;
+            }
+          });
+        } else if (url === "/api/observations/delete") {
+          wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
+        }
+      }
+
+      async function postJson(url, body) {
+        if (!state.isDemo && window.location.protocol !== "file:") {
+          try {
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body)
+            });
+            if (res.ok) {
+              await fetchOnce();
+              return true;
+            }
+          } catch (_) {}
+        }
+        applyDemoMutation(url, body);
+        render(true);
+        return true;
+      }
+
+      function attachAccountDnd(containerEl) {
+        if (!window.AccountDnd || !containerEl) return;
+        if (!dndEndBound) {
+          dndEndBound = true;
+          const onEnded = (info) => {
+            if (!pendingDndSnap) return;
+            const s = pendingDndSnap;
+            pendingDndSnap = null;
+            if (info && info.changed && Array.isArray(info.orderedIds)) {
+              reorderSnapshotAccounts(s, info.orderedIds);
+            }
+            state.snapshot = s;
+            render(true);
+          };
+          if (typeof window.AccountDnd.onDragEnd === "function") {
+            window.AccountDnd.onDragEnd(onEnded);
+          }
+          window.addEventListener("ag:dndend", (ev) => onEnded(ev && ev.detail));
+        }
+        window.AccountDnd.attach(containerEl, {
+          itemSelector: "[data-account-id]",
+          idAttr: "data-account-id",
+          onReorder: async (orderedIds) => {
+            reorderSnapshotAccounts(state.snapshot, orderedIds);
+            if (state.isDemo || window.location.protocol === "file:") {
+              return postJson("/api/accounts/reorder", { accountIds: orderedIds });
+            }
+            const res = await fetch("/api/accounts/reorder", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ accountIds: orderedIds })
+            });
+            return res.ok;
+          }
+        });
+      }
+
+      function buildLedSegments(pct, isActive) {
+        const litCount = Math.round((Math.max(0, Math.min(100, pct)) / 100) * 16);
+        const cls = pct <= 15 ? "crit" : pct <= 35 ? "warn" : (isActive ? "blue" : "ok");
+        let html = "";
+        for (let i = 0; i < 16; i++) {
+          html += `<span class="led-seg${i < litCount ? ` lit ${cls}` : ""}"></span>`;
+        }
+        return html;
+      }
+
+      function renderSparkline(values, isActive) {
+        if (!values || values.length < 2) {
+          return `<span class="mono" style="color:var(--label-ter)">—</span>`;
+        }
+        const w = 48, h = 18, pad = 2;
+        const max = Math.max(...values, 1);
+        const min = Math.min(...values, 0);
+        const span = Math.max(max - min, 1);
+        const pts = values.map((v, i) => {
+          const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((v - min) / span) * (h - pad * 2);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(" ");
+        const stroke = isActive ? "#32D74B" : "#0A84FF";
+        return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:inline-block;vertical-align:middle">
+          <polyline fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+        </svg>`;
+      }
+
+      function renderAccounts(snap, force = false) {
+        const wu = snap.windowUsage;
+        if (!wu || !wu.accounts) return;
+
+        $("accCountBadge").textContent = `${wu.accounts.length} / 16`;
+        $("toggleAddAccBtn").disabled = wu.accounts.length >= 16;
+
+        const plans = getPlans(snap);
+        const newPlanSel = $("newAccPlan");
+        if (!newPlanSel.options.length) {
+          newPlanSel.innerHTML = plans.map((p) => `<option value="${esc(p.id)}">${esc(p.label || p.shortLabel)}</option>`).join("");
+        }
+
+        const grid = $("accountsGrid");
+        const activeEl = document.activeElement;
+        const interacting = !force && (
+          Boolean(state.confirmDeleteAccId) ||
+          Boolean(state.renamingAccId) ||
+          isDraggingNow() ||
+          (activeEl && grid.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT"))
+        );
+
+        if (!interacting) {
+          const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
+          const canDelete = wu.accounts.length > 1;
+          const isEn = getLang() === "en";
+
+          grid.innerHTML = wu.accounts.map((acc) => {
+            const w5 = acc.last5h || {};
+            const w7 = acc.last7d || {};
+            const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
+            const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
+            const cls5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "ok";
+            const cls7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "ok";
+
+            const planId = planById[acc.plan] ? acc.plan : "pro";
+            const isCustom = planId === "custom";
+            const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
+            const isConfirmDel = canDelete && state.confirmDeleteAccId === acc.id;
+            const isRenaming = state.renamingAccId === acc.id;
+
+            const planOpts = plans.map((p) =>
+              `<option value="${esc(p.id)}" ${p.id === planId ? "selected" : ""}>${esc(p.shortLabel || p.label)}</option>`
+            ).join("");
+
+            const topHtml = isRenaming
+              ? `<div style="display:flex;gap:4px;width:100%">
+                   <input class="pro-input" style="height:20px;flex:1;min-width:0;padding:0 5px" data-rename-inp="${esc(acc.id)}" type="text" value="${esc(acc.name)}" maxlength="40" />
+                   <button class="micro-btn" data-act="save-rename" data-acc="${esc(acc.id)}" type="button">OK</button>
+                 </div>`
+              : `<div class="ch-ident">
+                   <span class="rec-led ${acc.isActive ? "ok" : ""}"></span>
+                   <span class="ch-name" data-act="start-rename" data-acc="${esc(acc.id)}" title="${esc(t("Adı düzenlemek için tıklayın"))}">${esc(acc.name)}</span>
+                 </div>
+                 <div class="ch-btns">
+                   ${acc.isActive
+                     ? `<span class="micro-btn active-led">${esc(t("Aktif"))}</span>`
+                     : `<button class="micro-btn" data-act="switch" data-acc="${esc(acc.id)}" type="button">${esc(t("Aktif Yap"))}</button>`}
+                   ${canDelete
+                     ? `<button class="micro-btn del" data-act="ask-del" data-acc="${esc(acc.id)}" type="button" title="${esc(t("Hesabı kaldır"))}">×</button>`
+                     : ""}
+                 </div>`;
+
+            const confirmHtml = isConfirmDel
+              ? `<div class="ch-inline-well warn">
+                   <span>${esc(t("Silinsin mi?"))}</span>
+                   <span style="display:inline-flex;gap:3px">
+                     <button class="micro-btn del" data-act="confirm-del" data-acc="${esc(acc.id)}" type="button">${esc(t("Sil"))}</button>
+                     <button class="micro-btn" data-act="cancel-del" data-acc="${esc(acc.id)}" type="button">${esc(t("İptal"))}</button>
+                   </span>
+                 </div>`
+              : "";
+
+            const limitHtml = isEditingLimits
+              ? `<div class="ch-inline-well mono" data-limit-editor="${esc(acc.id)}">
+                   <span>5s <input class="pro-input mono" style="width:52px;height:19px" data-lim5 type="text" value="${esc(fmtLimitInput(w5.limit || acc.limit5h))}" placeholder="45M" /></span>
+                   <span>7g <input class="pro-input mono" style="width:52px;height:19px" data-lim7 type="text" value="${esc(fmtLimitInput(w7.limit || acc.limit7d))}" placeholder="360M" /></span>
+                   <button class="micro-btn" data-act="save-limits" data-acc="${esc(acc.id)}" type="button">${esc(t("Kaydet"))}</button>
+                 </div>`
+              : "";
+
+            return `<article class="channel-strip ${acc.isActive ? "active" : ""}" data-account-id="${esc(acc.id)}" role="listitem">
+              <div class="ch-row-top">${topHtml}</div>
+              ${confirmHtml}
+              <div class="ch-plan-row">
+                <select class="pro-select" data-plan-sel="${esc(acc.id)}" data-param="plan_tier" aria-label="${esc(acc.name)}">${planOpts}</select>
+                ${isCustom
+                  ? `<button class="micro-btn" data-act="toggle-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" type="button">${esc(isEditingLimits ? t("Kapat") : t("Limitler"))}</button>`
+                  : `<span class="ch-cap-lbl mono">${fmtNum(w5.limit || acc.limit5h)}/${isEn ? "5h" : "5s"}</span>`}
+              </div>
+              ${limitHtml}
+              <div class="led-meter-row mono">
+                <span class="led-win" data-param="quota_5h_window">${isEn ? "5h" : "5s"}</span>
+                <div class="led-strip">${buildLedSegments(p5, acc.isActive)}</div>
+                <span class="led-pct ${cls5}">${p5.toFixed(0)}%</span>
+              </div>
+              <div class="led-meter-row mono">
+                <span class="led-win" data-param="quota_7d_window">${isEn ? "7d" : "7g"}</span>
+                <div class="led-strip">${buildLedSegments(p7, false)}</div>
+                <span class="led-pct ${cls7}">${p7.toFixed(0)}%</span>
+              </div>
+              <div class="ch-foot mono">
+                <span>${fmtCountdown(w5.nextRollOffEpoch)}</span>
+                <span>${fmtExact(w7.turns || 0)} ${isEn ? "t" : "tur"}</span>
+              </div>
+            </article>`;
+          }).join("");
+
+          grid.querySelectorAll("[data-plan-sel]").forEach((sel) => {
+            sel.addEventListener("change", async () => {
+              const accId = sel.dataset.planSel;
+              const plan = sel.value;
+              sel.blur();
+              if (plan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
+              await postJson("/api/accounts/update", { accountId: accId, plan });
+            });
+          });
+
+          grid.querySelectorAll("[data-rename-inp]").forEach((inp) => {
+            inp.focus();
+            inp.select();
+            inp.addEventListener("keydown", async (ev) => {
+              if (ev.key === "Enter") {
+                const name = inp.value.trim();
+                const accId = inp.dataset.renameInp;
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderAccounts(state.snapshot, true);
+              } else if (ev.key === "Escape") {
+                state.renamingAccId = null;
+                renderAccounts(state.snapshot, true);
+              }
+            });
+          });
+
+          grid.querySelectorAll("[data-act]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const act = btn.dataset.act;
+              const accId = btn.dataset.acc;
+              if (act === "switch") {
+                await postJson("/api/accounts/switch", { accountId: accId });
+              } else if (act === "start-rename") {
+                state.renamingAccId = accId;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "save-rename") {
+                const inp = grid.querySelector(`[data-rename-inp="${CSS.escape(accId)}"]`);
+                const name = inp ? inp.value.trim() : "";
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderAccounts(state.snapshot, true);
+              } else if (act === "ask-del") {
+                state.confirmDeleteAccId = state.confirmDeleteAccId === accId ? null : accId;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "cancel-del") {
+                state.confirmDeleteAccId = null;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "confirm-del") {
+                state.confirmDeleteAccId = null;
+                if (state.editingLimitAccId === accId) state.editingLimitAccId = null;
+                await postJson("/api/accounts/delete", { accountId: accId });
+              } else if (act === "toggle-limits") {
+                state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "save-limits") {
+                const box = grid.querySelector(`[data-limit-editor="${CSS.escape(accId)}"]`);
+                const l5 = parseTokenLimit(box?.querySelector("[data-lim5]")?.value);
+                const l7 = parseTokenLimit(box?.querySelector("[data-lim7]")?.value);
+                if (!l5 && !l7) return;
+                const payload = { accountId: accId, plan: "custom" };
+                if (l5) payload.limit5h = l5;
+                if (l7) payload.limit7d = l7;
+                state.editingLimitAccId = null;
+                await postJson("/api/accounts/update", payload);
+              }
+            });
+          });
+        }
+
+        attachAccountDnd(grid);
+        renderCalibration(wu);
+      }
+
+      function renderCalibration(wu) {
+        const accounts = wu.accounts || [];
+        const sel = $("syncAccSelect");
+        const prevVal = sel.value;
+        const activeChanged = wu.activeAccountId && wu.activeAccountId !== state.lastActiveAccId;
+        state.lastActiveAccId = wu.activeAccountId || state.lastActiveAccId;
+
+        if (document.activeElement !== sel) {
+          sel.innerHTML = accounts.map((a) =>
+            `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.planShortLabel || "Pro 1×")})${a.isActive ? ` · ${t("Aktif")}` : ""}</option>`
+          ).join("");
+          if (activeChanged && accounts.some((a) => a.id === wu.activeAccountId)) {
+            sel.value = wu.activeAccountId;
+          } else if (prevVal && accounts.some((a) => a.id === prevVal)) {
+            sel.value = prevVal;
+          } else if (wu.activeAccountId) {
+            sel.value = wu.activeAccountId;
+          }
+        }
+
+        const learn = wu.learning || {};
+        const fallbackOls = `Pro 1× (${learn.observationCount || 0}): 5s ~ ${fmtNum(learn.limit5h || 0)} · 7g ~ ${fmtNum(learn.limit7d || 0)}`;
+        $("modelStatusText").textContent = learn.statusText ? t(learn.statusText) : fallbackOls;
+
+        const recents = learn.recent || [];
+        $("historyToggleBtn").textContent = `${t("Geçmiş")} (${recents.length})`;
+        const obsEl = $("obsList");
+        obsEl.classList.toggle("open", state.historyOpen);
+        obsEl.innerHTML = recents.length
+          ? recents.slice(0, 14).map((o) => {
+              const tm = o.at ? new Date(o.at * 1000).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
+              const winLbl = o.window === "5h" ? (getLang() === "en" ? "5h" : "5s") : (getLang() === "en" ? "7d" : "7g");
+              return `<div class="obs-pop-row mono">
+                <span>${esc(o.accountName)} · ${winLbl} <strong style="color:var(--label)">${o.remainPct}%</strong> (${tm})</span>
+                <button class="micro-btn del" data-del-obs="${esc(o.id)}" type="button">×</button>
+              </div>`;
+            }).join("")
+          : `<div style="font-size:10.5px;color:var(--label-ter);padding:4px">${esc(t("Henüz gözlem kaydı yok."))}</div>`;
+
+        obsEl.querySelectorAll("[data-del-obs]").forEach((b) => {
+          b.addEventListener("click", () => postJson("/api/observations/delete", { id: b.dataset.delObs }));
+        });
+      }
+
+      function resolveCtxLimit(m, mult = 1, isCum = false) {
+        const safeMult = Math.max(1, Number(mult) || 1);
+        if (state.ctxLimit === "auto") {
+          if (isCum && m && m.contextWindowLimit) return Number(m.contextWindowLimit);
+          return Number(m?.contextWindowLimit || 512000) * safeMult;
+        }
+        return Number(state.ctxLimit) * safeMult;
+      }
+
+      function updateLcdClock() {
+        const el = $("lcdClock");
+        if (el) el.textContent = new Date().toLocaleTimeString(getLocale(), { hour12: false });
+      }
+
+      function render(forceAccounts = false) {
+        const snap = state.snapshot;
+        if (!snap) return;
+
+        const dot = $("connDot");
+        const modeText = $("modeText");
+        if (state.paused) {
+          dot.className = "rec-led warn";
+          setTextKeepTips(modeText, t("DURAKLATILDI"));
+        } else if (state.isDemo || snap.mode === "demo") {
+          dot.className = "rec-led warn";
+          setTextKeepTips(modeText, t("ÖRNEK VERİ"));
+        } else if (snap.mode === "hybrid") {
+          dot.className = "rec-led ok";
+          setTextKeepTips(modeText, t("API + DİSK"));
+        } else {
+          dot.className = "rec-led warn";
+          setTextKeepTips(modeText, t("DİSK MODU"));
+        }
+
+        const s = snap.summary;
+        const isEn = getLang() === "en";
+        const rMap = isEn ? { "24h": "24H TOTAL", "7d": "7D TOTAL", "all": "ALL TOKENS" } : { "24h": "24S TOPLAM", "7d": "7G TOPLAM", "all": "TÜM TOKEN" };
+        setTextKeepTips($("kpiAllLabel"), rMap[snap.range || state.range] || (isEn ? "7D TOTAL" : "7G TOPLAM"));
+        $("kpiRunning").textContent = `${s.runningCount}/${s.totalTracked}`;
+        $("kpiActiveCtx").textContent = fmtNum(s.activeTotals.contextTokens);
+        $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
+        $("kpiCacheHit").textContent = `${s.allTotals.cacheHitPct}%`;
+        $("traceBreakdown").textContent = `In ${fmtNum(s.allTotals.inputTokens)} · Ca ${fmtNum(s.allTotals.cacheReadTokens)} · Out ${fmtNum(s.allTotals.outputTokens)}`;
+
+        renderAccounts(snap, forceAccounts);
+
+        const q = state.search.trim().toLowerCase();
+        const filtered = (snap.conversations || []).filter((c) => {
+          const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          if (state.filter === "running" && c.runState !== "RUN_STATE_RUNNING" && c.runState !== "RUN_STATE_CANCELLING" && (c.activeChildrenCount || 0) === 0) {
+            return false;
+          }
+          if (state.filter === "highctx" && (!effM || effM.currentContextTokens < 100000)) {
+            return false;
+          }
+          if (q) {
+            const kidHay = (c.children || []).flatMap((ch) => [ch.title, ch.childLabel, ch.id, ch.metrics?.model || "", ...(ch.metrics?.lastTools || [])]);
+            const hay = [c.title, c.id, c.metrics?.model || "", ...(c.metrics?.lastTools || []), ...kidHay].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const tbody = $("convBody");
+        if (!filtered.length) {
+          const emptyHtml = `<tr><td colspan="8" class="empty-msg">${esc(t("Seçili filtreye uygun oturum bulunamadı."))}</td></tr>`;
+          if (state.lastTableHtml !== emptyHtml) {
+            state.lastTableHtml = emptyHtml;
+            tbody.innerHTML = emptyHtml;
+          }
+          return;
+        }
+
+        const buildStatus = (runState, m, activeKids, isKilled) => {
+          if (runState === "RUN_STATE_RUNNING") {
+            const phase = m ? (m.lastStepType === "PLANNER_RESPONSE" && m.lastPlannerHadTools ? t("Araç çalışıyor…") : t("Düşünüyor…")) : t("Aktif");
+            return `<span class="st-cell run"><span class="rec-led ok"></span>${esc(t("Çalışıyor"))}</span><span class="st-phase mono">${esc(phase)}</span>`;
+          }
+          if (runState === "RUN_STATE_CANCELLING") {
+            return `<span class="st-cell warn"><span class="rec-led warn"></span>${esc(t("İptal"))}</span>`;
+          }
+          if (activeKids > 0) {
+            return `<span class="st-cell run"><span class="rec-led ok"></span>${esc(t("ALT AJAN"))} (${activeKids})</span>`;
+          }
+          if (isKilled) {
+            return `<span class="st-cell idle"><span class="rec-led"></span>${esc(t("Kapatıldı"))}</span>`;
+          }
+          return `<span class="st-cell idle"><span class="rec-led"></span>${esc(t("Boşta"))}</span>`;
+        };
+
+        const buildMetrics = (m, isCum, mult, isActive) => {
+          const ctx = m ? m.currentContextTokens : 0;
+          const cap = resolveCtxLimit(m, mult, isCum);
+          const pct = cap > 0 ? Math.min(100, Math.round((ctx / cap) * 100)) : 0;
+          const fillCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
+          const sigma = isCum ? `<span class="sigma-chip" data-param="col_sigma_rollup" title="${esc(t("Ana sohbet + alt ajanlar toplamı"))}">Σ</span>` : "";
+          const modelStr = m?.model ? esc(m.model) : "—";
+          const toolStr = (m?.lastTools && m.lastTools.length) ? esc(m.lastTools.slice(0, 2).join(", ")) : "";
+          const cacheClr = m ? (m.cacheHitPct >= 60 ? "var(--green)" : m.cacheHitPct >= 25 ? "var(--orange)" : "var(--label-sec)") : "var(--label-ter)";
+
+          return {
+            modelTd: `<div class="mono" style="font-size:10.5px;color:var(--label)">${modelStr}</div>` +
+                     (toolStr ? `<div class="proc-sub mono">${toolStr}</div>` : ""),
+            ctxTd: `<div style="display:flex;justify-content:space-between;font-size:10.5px" class="mono"><span>${fmtNum(ctx)}${sigma}</span><span style="color:var(--label-ter)">${pct}%</span></div>` +
+                   `<div class="pro-track"><div class="pro-fill ${fillCls}" style="width:${pct}%"></div></div>`,
+            tokTd: m
+              ? `<div class="mono" style="font-size:11px;font-weight:600;color:var(--label)">${fmtNum(m.totalTokens)}${sigma} <span style="font-weight:400;color:var(--label-ter)">(${m.plannerTurns}t)</span></div>` +
+                `<div class="proc-sub mono">I:${fmtNum(m.totalInputTokens)} C:${fmtNum(m.totalCacheReadTokens)} O:${fmtNum(m.totalOutputTokens)}</div>`
+              : `<span style="color:var(--label-ter)">—</span>`,
+            cacheTd: m ? `<span class="mono" style="font-weight:600;color:${cacheClr}">${m.cacheHitPct}%</span>` : "—",
+            sparkTd: renderSparkline(m?.sparkline, isActive)
+          };
+        };
+
+        const rowsHtml = filtered.map((c) => {
+          const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
+          const isExp = hasKids && state.expandedIds.has(c.id);
+          const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          const isRowActive = c.runState === "RUN_STATE_RUNNING" || (c.activeChildrenCount || 0) > 0;
+          const isSel = !hasKids && state.selectedId === c.id;
+          const mult = hasKids ? (1 + c.children.length) : 1;
+          const cells = buildMetrics(m, hasKids, mult, isRowActive);
+          const effEpoch = c.effectiveUpdateEpoch || c.updateEpoch;
+
+          const discBtn = hasKids
+            ? `<button class="disc-tri" data-disc="${esc(c.id)}" type="button" aria-label="${esc(t("Alt ajanları aç/kapat"))}">
+                 <svg width="8" height="8" viewBox="0 0 8 8"><path fill="currentColor" d="${isExp ? "M1 2.2L4 6L7 2.2Z" : "M2.2 1L6 4L2.2 7Z"}"/></svg>
+               </button>`
+            : "";
+
+          const treeTd = hasKids
+            ? `<div style="display:flex;gap:3px;overflow:hidden">
+                 ${c.swarmCount > 0 ? `<span class="tag-chip swarm">${c.swarmCount} SWM</span>` : ""}
+                 ${c.subagentCount > 0 ? `<span class="tag-chip sub">${c.subagentCount} ${isEn ? "SUB" : "ALT"}</span>` : ""}
+               </div>`
+            : `<span class="proc-sub mono">${esc(t("Tekil"))}</span>`;
+
+          const mainRow = `<tr class="${isSel ? "selected" : ""}" data-row-id="${esc(c.id)}" data-has-kids="${hasKids ? "1" : "0"}">
+            <td>${buildStatus(c.runState, m, hasKids ? (c.activeChildrenCount || 0) : 0, false)}</td>
+            <td>
+              <div class="proc-line">${discBtn}<span class="proc-title" title="${esc(c.title)}">${esc(c.title)}</span></div>
+              <div class="proc-sub mono">${esc(c.id.slice(0, 8))} · ${fmtRelative(effEpoch)}${m ? ` · ${m.stepCount}s` : ""}</div>
+            </td>
+            <td>${treeTd}</td>
+            <td>${cells.modelTd}</td>
+            <td>${cells.ctxTd}</td>
+            <td>${cells.tokTd}</td>
+            <td class="r">${cells.cacheTd}</td>
+            <td class="r spark-cell">${cells.sparkTd}</td>
+          </tr>`;
+
+          if (!isExp) return mainRow;
+
+          const ownSel = state.selectedId === c.id;
+          const ownCells = buildMetrics(c.metrics, false, 1, c.runState === "RUN_STATE_RUNNING");
+          const selfRow = `<tr class="child-row ${ownSel ? "selected" : ""}" data-inspect-id="${esc(c.id)}">
+            <td>${buildStatus(c.runState, c.metrics, 0, false)}</td>
+            <td style="padding-left:22px">
+              <div class="proc-line">
+                <span class="mono" style="color:var(--label-ter)">├─</span>
+                <span class="tag-chip self">${esc(t("ANA"))}</span>
+                <span class="proc-title">${esc(t("Ana Sohbet (Kendi)"))}</span>
+              </div>
+              <div class="proc-sub mono">${esc(c.id.slice(0, 8))} · ${fmtRelative(c.updateEpoch)}</div>
+            </td>
+            <td><span class="proc-sub">${esc(t("Koordinatör"))}</span></td>
+            <td>${ownCells.modelTd}</td>
+            <td>${ownCells.ctxTd}</td>
+            <td>${ownCells.tokTd}</td>
+            <td class="r">${ownCells.cacheTd}</td>
+            <td class="r spark-cell">${ownCells.sparkTd}</td>
+          </tr>`;
+
+          const kidRows = c.children.map((ch, idx) => {
+            const branch = idx === c.children.length - 1 ? "└─" : "├─";
+            const isSwarm = ch.childKind === "swarm";
+            const kSel = state.selectedId === ch.id;
+            const kCells = buildMetrics(ch.metrics, false, 1, ch.runState === "RUN_STATE_RUNNING");
+            const kTitle = ch.childLabel || ch.title || ch.id.slice(0, 8);
+            return `<tr class="child-row ${kSel ? "selected" : ""}" data-inspect-id="${esc(ch.id)}">
+              <td>${buildStatus(ch.runState, ch.metrics, 0, Boolean(ch.isKilled))}</td>
+              <td style="padding-left:22px">
+                <div class="proc-line">
+                  <span class="mono" style="color:var(--label-ter)">${branch}</span>
+                  <span class="tag-chip ${isSwarm ? "swarm" : "sub"}">${isSwarm ? "SWARM" : esc(t("ALT AJAN"))}</span>
+                  <span class="proc-title" title="${esc(kTitle)}">${esc(kTitle)}</span>
+                </div>
+                <div class="proc-sub mono">${esc(ch.id.slice(0, 8))} · ${fmtRelative(ch.updateEpoch)}</div>
+              </td>
+              <td><span class="proc-sub">${isSwarm ? esc(t("Swarm işçisi")) : esc(t("Alt ajan"))}</span></td>
+              <td>${kCells.modelTd}</td>
+              <td>${kCells.ctxTd}</td>
+              <td>${kCells.tokTd}</td>
+              <td class="r">${kCells.cacheTd}</td>
+              <td class="r spark-cell">${kCells.sparkTd}</td>
+            </tr>`;
+          }).join("");
+
+          return mainRow + selfRow + kidRows;
+        }).join("");
+
+        if (state.lastTableHtml !== rowsHtml) {
+          state.lastTableHtml = rowsHtml;
+          tbody.innerHTML = rowsHtml;
+        }
+      }
+
+      function findConv(convId) {
+        for (const c of (state.snapshot?.conversations || [])) {
+          if (c.id === convId) return { conv: c, parent: null };
+          for (const ch of (c.children || [])) {
+            if (ch.id === convId) return { conv: ch, parent: c };
+          }
+        }
+        return { conv: null, parent: null };
+      }
+
+      function renderInstrumentsWaveform(history) {
+        if (!history || !history.length) {
+          $("inspChartRange").textContent = "—";
+          return `<div class="empty-msg" style="padding:18px 8px !important">${esc(t("Tur kaydı yok"))}</div>`;
+        }
+        const w = 320, h = 112, padX = 8, padY = 10;
+        const vals = history.map((x) => x.context || 0);
+        const max = Math.max(...vals, 1);
+        $("inspChartRange").textContent = `MAX ${fmtNum(max)} (${history.length}t)`;
+        const pts = vals.map((v, i) => {
+          const x = vals.length === 1 ? w / 2 : padX + (i / (vals.length - 1)) * (w - padX * 2);
+          const y = h - padY - (v / max) * (h - padY * 2);
+          return [x, y];
+        });
+        const poly = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+        const area = `${pts[0][0].toFixed(1)},${(h - padY).toFixed(1)} ${poly} ${pts[pts.length - 1][0].toFixed(1)},${(h - padY).toFixed(1)}`;
+        const dots = pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="#0A84FF" />`).join("");
+        return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
+          <line x1="${padX}" y1="${(h * 0.25).toFixed(1)}" x2="${w - padX}" y2="${(h * 0.25).toFixed(1)}" stroke="rgba(255,255,255,0.05)" />
+          <line x1="${padX}" y1="${(h * 0.50).toFixed(1)}" x2="${w - padX}" y2="${(h * 0.50).toFixed(1)}" stroke="rgba(255,255,255,0.07)" stroke-dasharray="2,3" />
+          <line x1="${padX}" y1="${(h * 0.75).toFixed(1)}" x2="${w - padX}" y2="${(h * 0.75).toFixed(1)}" stroke="rgba(255,255,255,0.05)" />
+          <polygon points="${area}" fill="rgba(10,132,255,0.16)" />
+          <polyline fill="none" stroke="#0A84FF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+          ${dots}
+        </svg>`;
+      }
+
+      async function inspectConversation(convId) {
+        state.selectedId = convId;
+        if (!state.inspectorVisible) {
+          state.inspectorVisible = true;
+          $("instrumentsSplit").classList.remove("inspector-hidden");
+          $("toggleInspBtn").classList.add("active-toggle");
+        }
+        render();
+
+        const { conv, parent } = findConv(convId);
+        if (conv && conv.isChild) {
+          const kind = conv.childKind === "swarm" ? "SWARM" : t("ALT AJAN");
+          setTextKeepTips($("inspKicker"), `${kind} · ${t("ZAMAN ÇİZELGESİ")}`);
+          $("inspTitle").textContent = conv.childLabel || conv.title || convId.slice(0, 8);
+          $("inspMeta").textContent = `${convId.slice(0, 8)}` + (parent ? ` · ${parent.title.slice(0, 34)}` : "");
+        } else {
+          setTextKeepTips($("inspKicker"), t("ZAMAN ÇİZELGESİ DENETÇİSİ"));
+          $("inspTitle").textContent = conv?.title || convId;
+          $("inspMeta").textContent = convId;
+        }
+
+        let metrics = conv?.metrics || null;
+        let history = [];
+
+        if (!state.isDemo && window.location.protocol !== "file:") {
+          try {
+            const res = await fetch(`/api/conversation/${encodeURIComponent(convId)}`);
+            if (res.ok) {
+              const data = await res.json();
+              metrics = data.metrics || metrics;
+              history = data.history || [];
+            }
+          } catch (_) {}
+        }
+        if (!history.length && metrics) history = buildDemoHistory(metrics);
+
+        if (!metrics) {
+          $("inspHistory").innerHTML = `<tr><td colspan="7" class="empty-msg">${esc(t("Yerel transcript.jsonl kaydı yok."))}</td></tr>`;
+          return;
+        }
+
+        $("inspModelTag").textContent = metrics.model || "—";
+        $("inspKpis").innerHTML = `
+          <div class="insp-cell"><div class="insp-cell-k">${esc(t("Bağlam"))}</div><div class="insp-cell-v mono" style="color:var(--blue)">${fmtNum(metrics.currentContextTokens)}</div></div>
+          <div class="insp-cell"><div class="insp-cell-k">${esc(t("Toplam"))}</div><div class="insp-cell-v mono">${fmtNum(metrics.totalTokens)}</div></div>
+          <div class="insp-cell"><div class="insp-cell-k">Cache %</div><div class="insp-cell-v mono" style="color:var(--green)">${metrics.cacheHitPct}%</div></div>
+          <div class="insp-cell"><div class="insp-cell-k">Input</div><div class="insp-cell-v mono">${fmtNum(metrics.totalInputTokens)}</div></div>
+          <div class="insp-cell"><div class="insp-cell-k">Cache</div><div class="insp-cell-v mono">${fmtNum(metrics.totalCacheReadTokens)}</div></div>
+          <div class="insp-cell"><div class="insp-cell-k">Output</div><div class="insp-cell-v mono">${fmtNum(metrics.totalOutputTokens)}</div></div>
+        `;
+
+        const ctxVal = Number(metrics.currentContextTokens || 0);
+        const ctxCap = state.ctxLimit === "auto" ? Number(metrics.contextWindowLimit || 512000) : Number(state.ctxLimit);
+        const estInstr = Math.min(ctxVal, Number(metrics.estInstructionsTokens || 0));
+        const estConv = Math.max(0, ctxVal - estInstr);
+        const estFree = Math.max(0, ctxCap - ctxVal);
+        const usedPct = ctxCap > 0 ? Math.min(100, Math.round((ctxVal / ctxCap) * 100)) : 0;
+        const instrPct = ctxCap > 0 ? Math.min(100, (estInstr / ctxCap) * 100) : 0;
+        const convPct = ctxCap > 0 ? Math.min(Math.max(0, 100 - instrPct), (estConv / ctxCap) * 100) : 0;
+
+        $("inspCtxCap").textContent = `${usedPct}% (${fmtNum(ctxVal)}/${fmtNum(ctxCap)})`;
+        $("segInstr").style.width = `${instrPct.toFixed(2)}%`;
+        const segConv = $("segConv");
+        segConv.style.width = `${convPct.toFixed(2)}%`;
+        segConv.className = "alloc-conv" + (usedPct >= 80 ? " crit" : usedPct >= 55 ? " warn" : "");
+        $("inspCtxLegend").innerHTML = `
+          <span data-param="drawer_base_instructions">${esc(t("Talimat"))}: <strong style="color:var(--blue)">${fmtNum(estInstr)}</strong></span>
+          <span data-param="drawer_conv_tokens">${esc(t("Sohbet"))}: <strong style="color:var(--green)">${fmtNum(estConv)}</strong></span>
+          <span data-param="drawer_free_context">${esc(t("Boş"))}: ${fmtNum(estFree)}</span>
+        `;
+
+        $("inspChart").innerHTML = renderInstrumentsWaveform(history);
+
+        const rev = [...history].reverse().slice(0, 35);
+        $("inspTurnCount").textContent = `${history.length}t`;
+        $("inspHistory").innerHTML = rev.length
+          ? rev.map((h) => {
+              const tm = h.at ? new Date(h.at).toLocaleTimeString(getLocale(), { hour12: false }) : "—";
+              return `<tr>
+                <td>${h.step}</td>
+                <td>${tm}</td>
+                <td class="r">${fmtNum(h.input)}</td>
+                <td class="r">${fmtNum(h.cache)}</td>
+                <td class="r">${fmtNum(h.output)}</td>
+                <td class="r" style="color:var(--label);font-weight:600">${fmtNum(h.context)}</td>
+                <td title="${esc((h.tools || []).join(", "))}">${esc((h.tools || []).join(", ") || "—")}</td>
+              </tr>`;
+            }).join("")
+          : `<tr><td colspan="7" class="empty-msg">${esc(t("Tur kaydı yok"))}</td></tr>`;
+      }
+
+      async function fetchOnce(targetRange = state.range) {
+        if (window.location.protocol === "file:") {
+          state.isDemo = true;
+          state.snapshot = buildDemoSnapshot();
+          render(true);
+          if (!state.selectedId && state.snapshot.conversations[0]) {
+            inspectConversation(state.snapshot.conversations[0].id);
+          }
+          return;
+        }
+        try {
+          const res = await fetch(`/api/snapshot?range=${encodeURIComponent(targetRange)}`, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (targetRange !== state.range) return;
+          state.isDemo = false;
+          state.snapshot = data;
+          render();
+          if (state.selectedId) inspectConversation(state.selectedId);
+          else if (data.conversations && data.conversations[0]) inspectConversation(data.conversations[0].id);
+        } catch (_) {
+          if (!state.snapshot) {
+            state.isDemo = true;
+            state.snapshot = buildDemoSnapshot();
+            render(true);
+            if (state.snapshot.conversations[0]) inspectConversation(state.snapshot.conversations[0].id);
+          }
+        }
+      }
+
+      function connectSSE() {
+        if (window.location.protocol === "file:") {
+          state.isDemo = true;
+          state.snapshot = buildDemoSnapshot();
+          render(true);
+          if (state.snapshot.conversations[0]) inspectConversation(state.snapshot.conversations[0].id);
+          return;
+        }
+        if (state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        }
+        if (state.paused) return;
+        try {
+          const es = new EventSource(`/api/events?range=${encodeURIComponent(state.range)}`);
+          state.eventSource = es;
+          es.addEventListener("snapshot", (ev) => {
+            try {
+              const parsed = JSON.parse(ev.data);
+              if (parsed.range && parsed.range !== state.range) return;
+              const firstLoad = !state.snapshot;
+              state.isDemo = false;
+              if (isDraggingNow()) {
+                pendingDndSnap = parsed;
+                return;
+              }
+              state.snapshot = parsed;
+              render();
+              if (firstLoad && parsed.conversations && parsed.conversations[0]) {
+                inspectConversation(parsed.conversations[0].id);
+              }
+            } catch (_) {}
+          });
+          es.onerror = () => {
+            $("connDot").className = "rec-led err";
+          };
+        } catch (_) {}
+      }
+
+      // Event Wiring
+      $("convBody").addEventListener("click", (e) => {
+        const disc = e.target.closest("[data-disc]");
+        if (disc) {
+          e.stopPropagation();
+          const id = disc.dataset.disc;
+          if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+          else state.expandedIds.add(id);
+          render();
+          return;
+        }
+        const tr = e.target.closest("tr");
+        if (!tr) return;
+        if (tr.dataset.inspectId) {
+          inspectConversation(tr.dataset.inspectId);
+        } else if (tr.dataset.rowId) {
+          const id = tr.dataset.rowId;
+          if (tr.dataset.hasKids === "1") {
+            if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+            else state.expandedIds.add(id);
+            render();
+          } else {
+            inspectConversation(id);
+          }
+        }
+      });
+
+      document.querySelectorAll(".pro-seg-btn[data-range]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const r = btn.dataset.range;
+          if (!r || r === state.range) return;
+          document.querySelectorAll(".pro-seg-btn[data-range]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.range = r;
+          if (state.isDemo) {
+            state.snapshot.range = r;
+            render();
+            return;
+          }
+          if (state.eventSource) {
+            state.eventSource.close();
+            state.eventSource = null;
+          }
+          await fetchOnce(r);
+          if (!state.paused) connectSSE();
+        });
+      });
+
+      document.querySelectorAll(".pro-seg-btn[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".pro-seg-btn[data-filter]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.filter = btn.dataset.filter;
+          render();
+        });
+      });
+
+      $("searchInput").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        render();
+      });
+
+      $("ctxLimitSelect").addEventListener("change", (e) => {
+        state.ctxLimit = e.target.value === "auto" ? "auto" : Number(e.target.value);
+        render();
+        if (state.selectedId) inspectConversation(state.selectedId);
+      });
+
+      function togglePause() {
+        state.paused = !state.paused;
+        $("pauseBtnText").textContent = state.paused ? t("Devam Et") : t("Duraklat");
+        if (state.paused && state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        } else if (!state.paused) {
+          connectSSE();
+        }
+        render();
+      }
+
+      function toggleRack() {
+        state.rackVisible = !state.rackVisible;
+        $("meterRackWrap").classList.toggle("collapsed", !state.rackVisible);
+        $("toggleRackBtn").classList.toggle("active-toggle", state.rackVisible);
+      }
+
+      function toggleInspector() {
+        state.inspectorVisible = !state.inspectorVisible;
+        $("instrumentsSplit").classList.toggle("inspector-hidden", !state.inspectorVisible);
+        $("toggleInspBtn").classList.toggle("active-toggle", state.inspectorVisible);
+      }
+
+      $("pauseBtn").addEventListener("click", togglePause);
+      $("refreshBtn").addEventListener("click", () => fetchOnce());
+      $("toggleRackBtn").addEventListener("click", toggleRack);
+      $("toggleInspBtn").addEventListener("click", toggleInspector);
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (state.historyOpen) {
+            state.historyOpen = false;
+            $("obsList").classList.remove("open");
+          } else if (document.activeElement === $("searchInput")) {
+            $("searchInput").blur();
+          }
+          return;
+        }
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+        if (e.key === "/") {
+          e.preventDefault();
+          $("searchInput").focus();
+        } else if (e.key === "r" || e.key === "R") {
+          e.preventDefault();
+          fetchOnce();
+        } else if (e.key === "p" || e.key === "P") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "i" || e.key === "I") {
+          e.preventDefault();
+          toggleInspector();
+        } else if (e.key === "k" || e.key === "K") {
+          e.preventDefault();
+          toggleRack();
+        }
+      });
+
+      function setAddAccountOpen(open) {
+        state.addAccountOpen = open;
+        $("addAccountBar").classList.toggle("open", open);
+        if (open) {
+          $("newAccName").value = "";
+          $("newAccName").focus();
+        }
+      }
+
+      async function submitAddAccount() {
+        if (state.addingAccount) return;
+        state.addingAccount = true;
+        $("confirmAddAccBtn").disabled = true;
+        try {
+          const name = $("newAccName").value.trim();
+          const plan = $("newAccPlan").value || "pro";
+          const ok = await postJson("/api/accounts/add", { name, plan });
+          if (ok) setAddAccountOpen(false);
+        } finally {
+          state.addingAccount = false;
+          $("confirmAddAccBtn").disabled = false;
+        }
+      }
+
+      $("toggleAddAccBtn").addEventListener("click", () => setAddAccountOpen(!state.addAccountOpen));
+      $("confirmAddAccBtn").addEventListener("click", submitAddAccount);
+      $("cancelAddAccBtn").addEventListener("click", () => setAddAccountOpen(false));
+      $("newAccName").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitAddAccount();
+        if (e.key === "Escape") setAddAccountOpen(false);
+      });
+
+      async function submitQuotaSync() {
+        const accountId = $("syncAccSelect").value;
+        if (!accountId) return;
+        const p5Raw = $("syncPct5h").value.trim();
+        const p7Raw = $("syncPct7d").value.trim();
+        const body = { accountId };
+        let any = false;
+        if (p5Raw !== "") {
+          const v5 = Number(p5Raw);
+          if (isNaN(v5) || v5 < 0 || v5 > 100) return;
+          body.remainPct5h = v5;
+          any = true;
+        }
+        if (p7Raw !== "") {
+          const v7 = Number(p7Raw);
+          if (isNaN(v7) || v7 < 0 || v7 > 100) return;
+          body.remainPct7d = v7;
+          any = true;
+        }
+        if (!any) { $("syncPct5h").focus(); return; }
+        const ok = await postJson("/api/quota/sync", body);
+        if (ok) {
+          $("syncPct5h").value = "";
+          $("syncPct7d").value = "";
+        }
+      }
+
+      $("syncQuotaBtn").addEventListener("click", submitQuotaSync);
+      $("syncPct5h").addEventListener("keydown", (e) => { if (e.key === "Enter") submitQuotaSync(); });
+      $("syncPct7d").addEventListener("keydown", (e) => { if (e.key === "Enter") submitQuotaSync(); });
+
+      $("reset5hBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "5h" });
+      });
+      $("reset7dBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "7d" });
+      });
+      $("applyLearnedBtn").addEventListener("click", () => postJson("/api/accounts/apply-learned", {}));
+      $("historyToggleBtn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.historyOpen = !state.historyOpen;
+        $("obsList").classList.toggle("open", state.historyOpen);
+      });
+      document.addEventListener("click", (e) => {
+        if (state.historyOpen && !$("obsList").contains(e.target) && e.target !== $("historyToggleBtn")) {
+          state.historyOpen = false;
+          $("obsList").classList.remove("open");
+        }
+      });
+
+      window.addEventListener("ag:langchange", () => {
+        state.lastTableHtml = "";
+        syncStaticLocale();
+        render(true);
+        if (state.selectedId) inspectConversation(state.selectedId);
+      });
+
+      updateLcdClock();
+      setInterval(updateLcdClock, 1000);
+      setInterval(() => {
+        if (state.snapshot && !state.paused && !isDraggingNow()) render();
+      }, 5000);
+
+      window.addEventListener("DOMContentLoaded", () => {
+        syncStaticLocale();
+        attachAccountDnd($("accountsGrid"));
+        connectSSE();
+        setTimeout(() => {
+          if (!state.snapshot) fetchOnce();
+        }, 700);
+      });
+    })();
+  </script>
+  <script src="/themes/account-dnd.js" defer onerror="var s=document.createElement('script');s.src='./account-dnd.js';document.body.appendChild(s);"></script>
+  <script src="/themes/theme-switcher.js" data-theme-id="19-apple-pro-studio" onerror="var s=document.createElement('script');s.src='./theme-switcher.js';s.setAttribute('data-theme-id','19-apple-pro-studio');document.body.appendChild(s);"></script>
+</body>
+</html>

@@ -684,7 +684,7 @@
     }
 
     .pct-input {
-      width: 92px;
+      width: 104px;
     }
 
     .ols-telemetry-line {
@@ -1279,11 +1279,11 @@
         </div>
 
         <div class="deck-clocks">
-          <div class="met-readout" title="Görev Geçen Süre (Mission Elapsed Time)">
+          <div class="met-readout" data-param="theme_met_scada_tufte" title="Görev Geçen Süre (Mission Elapsed Time)">
             <span class="met-lbl">MET</span>
             <span id="metClock">T+ 00:00:00</span>
           </div>
-          <span id="modeStamp" class="status-beacon"><span class="vec-pip"></span> BAĞLANIYOR</span>
+          <span id="modeStamp" class="status-beacon" data-param="data_source_mode"><span class="vec-pip"></span> BAĞLANIYOR</span>
           <span id="streamStamp" class="status-beacon"><span class="vec-pip go"></span> TELEMETRİ GO</span>
           <button id="pauseBtn" class="fido-btn dim" type="button">Duraklat</button>
           <button id="refreshBtn" class="fido-btn" type="button">Yenile</button>
@@ -1295,7 +1295,7 @@
         <div class="dsky-registers" aria-label="Uçuş Güvertesi Telemetri Kayıtçıları">
           <div class="dsky-box">
             <div class="dsky-head">
-              <span><span class="dsky-code">REG 01</span> // AKTİF OTURUM</span>
+              <span data-param="kpi_active_sessions"><span class="dsky-code">REG 01</span> // AKTİF OTURUM</span>
               <span id="liveSquare" class="vec-pip go"></span>
             </div>
             <div id="kpiRunning" class="dsky-val">0</div>
@@ -1304,7 +1304,7 @@
 
           <div class="dsky-box">
             <div class="dsky-head">
-              <span><span class="dsky-code">REG 02</span> // ANLIK BAĞLAM YÜKÜ</span>
+              <span data-param="kpi_active_context"><span class="dsky-code">REG 02</span> // ANLIK BAĞLAM YÜKÜ</span>
             </div>
             <div id="kpiActiveCtx" class="dsky-val">0</div>
             <div id="kpiActiveTok" class="dsky-sub">Kümülatif: 0 token</div>
@@ -1312,7 +1312,7 @@
 
           <div class="dsky-box">
             <div class="dsky-head">
-              <span><span class="dsky-code">REG 03</span> // <span id="kpiAllLabel">KÜMÜLATİF (7G)</span></span>
+              <span data-param="kpi_cumulative_tokens"><span class="dsky-code">REG 03</span> // <span id="kpiAllLabel">KÜMÜLATİF (7G)</span></span>
             </div>
             <div id="kpiAllTotal" class="dsky-val">0</div>
             <div id="kpiAllBreakdown" class="dsky-sub">In: 0 &middot; Ca: 0 &middot; Out: 0</div>
@@ -1320,7 +1320,7 @@
 
           <div class="dsky-box">
             <div class="dsky-head">
-              <span><span class="dsky-code">REG 04</span> // ÖNBELLEK VERİMİ</span>
+              <span data-param="kpi_cache_hit"><span class="dsky-code">REG 04</span> // ÖNBELLEK VERİMİ</span>
             </div>
             <div id="kpiCacheHit" class="dsky-val">0%</div>
             <div id="kpiLastSync" class="dsky-sub">Son eşitleme: &mdash;</div>
@@ -1365,24 +1365,24 @@
       <div class="fido-cal-bus">
         <div class="bus-row">
           <div class="bus-controls">
-            <span class="bus-kicker">Kota Kalibrasyonu:</span>
+            <span class="bus-kicker" data-param="calib_remain_pct">Kota Kalibrasyonu:</span>
             <select id="syncAccSelect" class="fido-select" title="Kalibre edilecek hesabı seç"></select>
             <input id="syncPct5h" class="fido-input pct-input" type="number" min="0" max="100" step="0.5" placeholder="5s Kalan %" />
             <input id="syncPct7d" class="fido-input pct-input" type="number" min="0" max="100" step="0.5" placeholder="7g Kalan %" />
             <button id="syncQuotaBtn" class="fido-btn" type="button">Güncelle</button>
           </div>
           <div class="bus-controls">
-            <button id="reset5hBtn" class="fido-btn dim" type="button">5s Yenilendi (%100)</button>
-            <button id="reset7dBtn" class="fido-btn dim" type="button">7g Yenilendi (%100)</button>
+            <button id="reset5hBtn" class="fido-btn dim" type="button" data-param="calib_reset_window">5s Yenilendi (%100)</button>
+            <button id="reset7dBtn" class="fido-btn dim" type="button" data-param="calib_reset_window">7g Yenilendi (%100)</button>
           </div>
         </div>
 
         <div class="ols-telemetry-line">
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-            <span class="pro-ref-badge">AI PRO (1&times;) REFERANS BAZI</span>
-            <span id="modelStatusText">Otomatik ağırlık regresyonu hazırlanıyor…</span>
+            <span class="pro-ref-badge" data-param="ols_pro_base">AI PRO (1&times;) REFERANS BAZI</span>
+            <span id="modelStatusText" data-param="ols_weights">Otomatik ağırlık regresyonu hazırlanıyor…</span>
           </div>
-          <button id="historyToggleBtn" class="fido-btn dim" type="button">Gözlem Geçmişi (0)</button>
+          <button id="historyToggleBtn" class="fido-btn dim" type="button" data-param="obs_history">Gözlem Geçmişi (0)</button>
         </div>
 
         <div id="obsList" class="obs-bus-drawer"></div>
@@ -1415,7 +1415,7 @@
 
         <div class="filter-right">
           <input id="searchInput" class="fido-input search-box" type="search" placeholder="Çağrı kodu, başlık, model, araç…" />
-          <select id="ctxLimitSelect" class="fido-select" title="Bağlam referans tavanı">
+          <select id="ctxLimitSelect" class="fido-select" title="Bağlam referans tavanı" data-param="context_cap_ref">
             <option value="auto" selected>Ref. Tavan: Oto (Model)</option>
             <option value="200000">Ref. Tavan: 200K</option>
             <option value="512000">Ref. Tavan: 512K</option>
@@ -1438,14 +1438,14 @@
           </colgroup>
           <thead>
             <tr>
-              <th>Telemetri</th>
-              <th>Görev / Son Sinyal</th>
-              <th>Alt Birimler</th>
-              <th>Model &amp; Araç</th>
-              <th>Anlık Bağlam</th>
-              <th>Kümülatif Token</th>
-              <th>Cache</th>
-              <th>Vektör</th>
+              <th data-param="col_status">Telemetri</th>
+              <th data-param="col_conversation">Görev / Son Sinyal</th>
+              <th data-param="col_subagents">Alt Birimler</th>
+              <th data-param="col_model_tool">Model &amp; Araç</th>
+              <th data-param="col_context">Anlık Bağlam</th>
+              <th data-param="col_cumulative">Kümülatif Token</th>
+              <th data-param="col_cache_pct">Cache</th>
+              <th data-param="col_sparkline">Vektör</th>
             </tr>
           </thead>
           <tbody id="convBody">
@@ -1493,11 +1493,11 @@
                   <tr>
                     <th>#</th>
                     <th>Saat</th>
-                    <th>Input</th>
-                    <th>Cache</th>
-                    <th>Output</th>
-                    <th>Bağlam</th>
-                    <th>Araçlar</th>
+                    <th data-param="drawer_turn_breakdown">Input</th>
+                    <th data-param="drawer_turn_breakdown">Cache</th>
+                    <th data-param="drawer_turn_breakdown">Output</th>
+                    <th data-param="col_context">Bağlam</th>
+                    <th data-param="drawer_turn_breakdown">Araçlar</th>
                   </tr>
                 </thead>
                 <tbody id="drawerHistory"></tbody>
@@ -1510,6 +1510,9 @@
   </div>
 
   <script>
+    const agLocale = () => (window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR";
+    const agT = (s) => (window.AG_I18N && typeof window.AG_I18N.t === "function") ? window.AG_I18N.t(s) : s;
+
     const DEFAULT_PLANS = [
       { id: "pro", label: "Google AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0, description: "Standart Pro plan (1× referans baz)" },
       { id: "ultra-5x", label: "Google AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0, description: "Ultra 5× planı (20 TB — Pro'nun 5 katı)" },
@@ -2383,8 +2386,8 @@
           }).join("");
 
           const planRightHtml = isCustom
-            ? `<button class="fido-btn dim" style="padding:2px 6px;font-size:9.5px" data-act="edit-limits" data-acc="${esc(acc.id)}" type="button">${isEditingLimits ? "Kapat" : "Limit"}</button>`
-            : `<span class="ch-mult-tag">${fmtMult(mult)} BAZ</span>`;
+            ? `<button class="fido-btn dim" style="padding:2px 6px;font-size:9.5px" data-act="edit-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" type="button">${isEditingLimits ? "Kapat" : "Limit"}</button>`
+            : `<span class="ch-mult-tag" data-param="plan_tier">${fmtMult(mult)} BAZ</span>`;
 
           const customEditorHtml = isEditingLimits
             ? `<div class="ch-strip-alert" data-limit-editor="${esc(acc.id)}">
@@ -2418,7 +2421,7 @@
 
               <div class="ch-controls">
                 ${acc.isActive
-                  ? `<span class="channel-latch is-on" title="Kanal mandalı kilitli">[AKTİF // KİLİTLİ]</span>`
+                  ? `<span class="channel-latch is-on" data-param="account_active" title="Kanal mandalı kilitli">[AKTİF // KİLİTLİ]</span>`
                   : `<button class="channel-latch" data-act="switch" data-acc="${esc(acc.id)}" type="button">Aktif Yap</button>`}
                 ${canDelete
                   ? `<button class="icon-latch-btn abort" data-act="ask-delete" data-acc="${esc(acc.id)}" type="button" title="Kanalı kaldır" aria-label="Kanalı kaldır">
@@ -2432,7 +2435,7 @@
             ${deleteConfirmHtml}
 
             <div class="ch-plan-bar">
-              <select class="ch-plan-select" data-plan-select="${esc(acc.id)}" aria-label="${esc(acc.name)} planı">
+              <select class="ch-plan-select" data-plan-select="${esc(acc.id)}" data-param="plan_tier" aria-label="${esc(acc.name)} planı">
                 ${planOptionsHtml}
               </select>
               ${planRightHtml}
@@ -2443,11 +2446,11 @@
               ${renderDualReticleSvg(p5, p7)}
               <div class="reticle-readouts">
                 <div class="ret-col">
-                  <div class="ret-col-head"><span>5 SAATLİK</span><span class="${cls5}">${p5.toFixed(1)}%</span></div>
+                  <div class="ret-col-head"><span data-param="quota_5h_window">5 SAATLİK</span><span class="${cls5}">${p5.toFixed(1)}%</span></div>
                   <div class="ret-col-sub"><span>${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)}</span><span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span></div>
                 </div>
                 <div class="ret-col">
-                  <div class="ret-col-head"><span>HAFTALIK</span><span class="${cls7}">${p7.toFixed(1)}%</span></div>
+                  <div class="ret-col-head"><span data-param="quota_7d_window">HAFTALIK</span><span class="${cls7}">${p7.toFixed(1)}%</span></div>
                   <div class="ret-col-sub"><span>${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)}</span><span>${fmtExact(w7.turns || 0)}t</span></div>
                 </div>
               </div>
@@ -2611,7 +2614,7 @@
         obsEl.innerHTML = `<span style="font-size:10.5px;color:var(--vector-dim)">Henüz kayıtlı gözlem bulunmuyor.</span>`;
       } else {
         obsEl.innerHTML = recents.slice(0, 15).map((o) => {
-          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+          const t = o.at ? new Date(o.at * 1000).toLocaleTimeString(agLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
           return `<span class="obs-vector-tag">
             <span>${esc(o.accountName)}</span>
             <span style="color:var(--gold)">${o.window === "5h" ? "5S" : "7G"}</span>
@@ -2654,7 +2657,7 @@
       $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
       $("kpiAllBreakdown").textContent = `In: ${fmtNum(s.allTotals.inputTokens)} · Ca: ${fmtNum(s.allTotals.cacheReadTokens)} · Out: ${fmtNum(s.allTotals.outputTokens)}`;
       $("kpiCacheHit").textContent = `${s.allTotals.cacheHitPct}%`;
-      $("kpiLastSync").textContent = `Eşitleme: ${new Date(snap.serverTime).toLocaleTimeString("tr-TR")}`;
+      $("kpiLastSync").textContent = `Eşitleme: ${new Date(snap.serverTime).toLocaleTimeString(agLocale())}`;
       $("liveSquare").className = s.runningCount > 0 ? "vec-pip go" : "vec-pip";
 
       $("deckVectorPlot").innerHTML = renderDeckTrajectory(snap.conversations || []);
@@ -2722,7 +2725,7 @@
         const effectiveLimit = resolveCtxLimit(m, mult, isCum);
         const pct = effectiveLimit > 0 ? Math.min(100, Math.round((ctx / effectiveLimit) * 100)) : 0;
         const barCls = pct >= 80 ? "abort" : pct >= 55 ? "warn" : "";
-        const cumBadge = isCum ? `<span class="sigma-chip" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">&Sigma;</span>` : "";
+        const cumBadge = isCum ? `<span class="sigma-chip" data-param="col_sigma_rollup" title="${esc(breakdownTip || "Ana sohbet + alt ajanlar toplamı")}">&Sigma;</span>` : "";
         const ctxCapHtml = mult > 1
           ? `<div class="ctx-cap-sub">/ ${fmtNum(effectiveLimit)} (${mult} ajan)</div>`
           : (state.ctxLimit === "auto" ? `<div class="ctx-cap-sub">/ ${fmtNum(effectiveLimit)}</div>` : "");
@@ -2947,9 +2950,9 @@
             <div class="ctx-vec-b ${convCls}" style="width:${convPct.toFixed(2)}%"></div>
           </div>
           <div class="ctx-vec-legend">
-            <div>Talimatlar &amp; Araçlar: <strong style="color:var(--vector)">${fmtNum(estInstr)}</strong></div>
-            <div>Sohbet Geçmişi: <strong style="color:var(--vector)">${fmtNum(estConv)}</strong></div>
-            <div>Boş Kapasite: <strong style="color:var(--vector)">${fmtNum(estFree)}</strong></div>
+            <div data-param="drawer_base_instructions">Talimatlar &amp; Araçlar: <strong style="color:var(--vector)">${fmtNum(estInstr)}</strong></div>
+            <div data-param="drawer_conv_tokens">Sohbet Geçmişi: <strong style="color:var(--vector)">${fmtNum(estConv)}</strong></div>
+            <div data-param="drawer_free_context">Boş Kapasite: <strong style="color:var(--vector)">${fmtNum(estFree)}</strong></div>
           </div>
         `;
       } else {
@@ -2961,7 +2964,7 @@
       const rows = [...(data.history || [])].reverse().slice(0, 40);
       $("drawerHistory").innerHTML = rows.length
         ? rows.map((h) => {
-            const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+            const t = h.at ? new Date(h.at).toLocaleTimeString(agLocale()) : "—";
             return `<tr>
               <td>${h.step}</td>
               <td>${t}</td>
@@ -3292,6 +3295,14 @@
     setInterval(() => {
       if (state.snapshot && !state.paused && !state.loadingRange) render();
     }, 5000);
+
+    window.addEventListener("ag:langchange", () => {
+      if (state.snapshot) {
+        state.lastTableHtml = "";
+        render();
+        if (state.selectedId) openDrawer(state.selectedId);
+      }
+    });
 
     document.addEventListener("DOMContentLoaded", () => {
       window.AccountDnd?.onDragEnd?.(() => queueMicrotask(flushPendingSnapshot));

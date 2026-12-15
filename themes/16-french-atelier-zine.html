@@ -268,6 +268,12 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .spec-caption.wrap-caption {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      line-height: 1.3;
+    }
 
     /* Apothecary Formulation Label Deck */
     .apothecary-section {
@@ -721,14 +727,14 @@
       border-collapse: collapse;
     }
 
-    col.fc-state { width: 114px; }
-    col.fc-title { width: 26%; }
-    col.fc-tree  { width: 124px; }
+    col.fc-state { width: 112px; }
+    col.fc-title { width: 25%; }
+    col.fc-tree  { width: 128px; }
     col.fc-model { width: 16%; }
-    col.fc-ctx   { width: 126px; }
-    col.fc-tok   { width: 166px; }
+    col.fc-ctx   { width: 124px; }
+    col.fc-tok   { width: 164px; }
     col.fc-cache { width: 64px; }
-    col.fc-spark { width: 76px; }
+    col.fc-spark { width: 84px; }
 
     table.folio-table thead th {
       background: var(--linen-pressed);
@@ -779,6 +785,22 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    table.folio-table tbody td.cell-tree {
+      white-space: normal;
+    }
+    table.folio-table tbody td svg {
+      max-width: 100%;
+      height: auto;
+    }
+    .tree-cell-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px;
+    }
+    .tree-cell-wrap .atelier-stamp {
+      margin-right: 0;
     }
     table.folio-table tbody td:last-child { border-right: none; }
 
@@ -1119,7 +1141,7 @@
         <div class="masthead-right">
           <div class="status-cartouche">
             <span id="connDot" class="pin-dot live"></span>
-            <span id="modeLabel">Bağlanıyor…</span>
+            <span id="modeLabel" data-param="data_source_mode">Bağlanıyor…</span>
             <span>·</span>
             <span id="clockLabel" class="mono">--:--:--</span>
           </div>
@@ -1139,7 +1161,7 @@
       <div class="specimen-strip">
         <div class="specimen-cell">
           <div class="spec-roman">
-            <span><span class="idx">I.</span>Aktif Oturumlar</span>
+            <span data-param="kpi_active_sessions"><span class="idx">I.</span>Aktif Oturumlar</span>
             <span class="lat">Sessions Actives</span>
           </div>
           <div id="kpiRunning" class="spec-figure">0</div>
@@ -1148,7 +1170,7 @@
 
         <div class="specimen-cell">
           <div class="spec-roman">
-            <span><span class="idx">II.</span>Anlık Bağlam Hacmi</span>
+            <span data-param="kpi_active_context"><span class="idx">II.</span>Anlık Bağlam Hacmi</span>
             <span class="lat">Volume Contextuel</span>
           </div>
           <div id="kpiActiveCtx" class="spec-figure">0</div>
@@ -1157,7 +1179,7 @@
 
         <div class="specimen-cell">
           <div class="spec-roman">
-            <span><span class="idx">III.</span><span id="kpiRangeTitle">7 Günlük Sarfiyat</span></span>
+            <span data-param="kpi_cumulative_tokens"><span class="idx">III.</span><span id="kpiRangeTitle">7 Günlük Sarfiyat</span></span>
             <span class="lat">Consommation</span>
           </div>
           <div id="kpiTotalTok" class="spec-figure">0</div>
@@ -1166,11 +1188,11 @@
 
         <div class="specimen-cell">
           <div class="spec-roman">
-            <span><span class="idx">IV.</span>Önbellek &amp; Pro 1× Bazı</span>
+            <span data-param="kpi_cache_hit"><span class="idx">IV.</span>Önbellek &amp; Pro 1× Bazı</span>
             <span class="lat">Étalon OLS</span>
           </div>
           <div id="kpiCacheHit" class="spec-figure">0%</div>
-          <div id="kpiLearnSub" class="spec-caption">AI Pro (1×) referans modeli hazırlanıyor…</div>
+          <div id="kpiLearnSub" class="spec-caption wrap-caption" data-param="ols_weights">AI Pro (1×) referans modeli hazırlanıyor…</div>
         </div>
       </div>
 
@@ -1184,8 +1206,8 @@
           </div>
 
           <div class="apothecary-controls">
-            <button id="applyLearnedBtn" class="pine-btn brass" type="button" title="Keşfedilen AI Pro (1×) temel limitlerini özel olmayan tüm hesaplara uygula">Öğrenilen Bazı Uygula</button>
-            <button id="toggleCalBtn" class="pine-btn" type="button">Kalibrasyon &amp; Gözlem Reçetesi</button>
+            <button id="applyLearnedBtn" class="pine-btn brass" type="button" data-param="ols_apply_learned" title="Keşfedilen AI Pro (1×) temel limitlerini özel olmayan tüm hesaplara uygula">Öğrenilen Bazı Uygula</button>
+            <button id="toggleCalBtn" class="pine-btn" type="button" data-param="calib_remain_pct">Kalibrasyon &amp; Gözlem Reçetesi</button>
             <button id="toggleAddAccBtn" class="pine-btn" type="button">+ Yeni Profil Etiketi</button>
           </div>
         </div>
@@ -1203,8 +1225,8 @@
         <div id="calDrawer" class="calibration-apothecary">
           <div>
             <div class="cal-col-title">
-              <span>Yüzde Gözlemi &amp; Pencere Sıfırlama</span>
-              <span class="mono" style="font-size:10.5px;font-style:normal;color:var(--brass-light)">Plan-Normalize OLS</span>
+              <span data-param="calib_remain_pct">Yüzde Gözlemi &amp; Pencere Sıfırlama</span>
+              <span class="mono" data-param="ols_pro_base" style="font-size:10.5px;font-style:normal;color:var(--brass-light)">Plan-Normalize OLS</span>
             </div>
             <div class="cal-form-row">
               <select id="syncAccSelect" class="pine-select" style="min-width:175px" aria-label="Kalibre edilecek hesap"></select>
@@ -1213,14 +1235,14 @@
               <button id="syncQuotaBtn" class="pine-btn brass" type="button">Gözlemi Kaydet</button>
             </div>
             <div class="cal-form-row" style="margin-bottom:0">
-              <button id="reset5hBtn" class="pine-btn" type="button">5 Saatlik Pencere Yenilendi (%100)</button>
-              <button id="reset7dBtn" class="pine-btn" type="button">7 Günlük Pencere Yenilendi (%100)</button>
+              <button id="reset5hBtn" class="pine-btn" type="button" data-param="calib_reset_window">5 Saatlik Pencere Yenilendi (%100)</button>
+              <button id="reset7dBtn" class="pine-btn" type="button" data-param="calib_reset_window">7 Günlük Pencere Yenilendi (%100)</button>
             </div>
           </div>
 
           <div>
             <div class="cal-col-title">
-              <span>Son Kaydedilen Gözlemler (<span id="obsCountText">0</span>)</span>
+              <span data-param="obs_history">Son Kaydedilen Gözlemler (<span id="obsCountText">0</span>)</span>
               <span id="learnDetailText" class="mono" style="font-size:10px;font-style:normal;color:var(--pistachio-dim)"></span>
             </div>
             <div id="obsList" class="obs-list-dark"></div>
@@ -1257,7 +1279,7 @@
 
           <input id="searchInput" class="atelier-input atelier-search" type="search" placeholder="Başlık, kimlik, model, araç ara…" aria-label="Sohbet ara" />
 
-          <select id="ctxLimitSelect" class="atelier-select mono" title="Bağlam referans tavanı" aria-label="Bağlam tavanı">
+          <select id="ctxLimitSelect" class="atelier-select mono" data-param="context_cap_ref" title="Bağlam referans tavanı" aria-label="Bağlam tavanı">
             <option value="auto" selected>Tavan: Otomatik</option>
             <option value="200000">Tavan: 200K</option>
             <option value="512000">Tavan: 512K</option>
@@ -1281,14 +1303,14 @@
           </colgroup>
           <thead>
             <tr>
-              <th>Durum</th>
-              <th>Oturum &amp; Konu Başlığı</th>
-              <th>Alt Ajanlar</th>
-              <th>Model &amp; Son Araç</th>
-              <th>Anlık Bağlam</th>
-              <th>Kümülatif Token</th>
-              <th class="num">Önbellek</th>
-              <th>Eğilim</th>
+              <th data-param="col_status">Durum</th>
+              <th data-param="col_conversation">Oturum &amp; Konu Başlığı</th>
+              <th data-param="col_subagents">Alt Ajanlar</th>
+              <th data-param="col_model_tool">Model &amp; Son Araç</th>
+              <th data-param="col_context">Anlık Bağlam</th>
+              <th data-param="col_cumulative">Kümülatif Token</th>
+              <th class="num" data-param="col_cache_pct">Önbellek</th>
+              <th data-param="col_sparkline">Eğilim</th>
             </tr>
           </thead>
           <tbody id="convBody">
@@ -1360,11 +1382,11 @@
                 <tr>
                   <th>Tur</th>
                   <th>Saat</th>
-                  <th>Girdi</th>
-                  <th>Önbellek</th>
-                  <th>Çıktı</th>
-                  <th>Bağlam</th>
-                  <th>Çalışan Araçlar</th>
+                  <th data-param="drawer_turn_breakdown">Girdi</th>
+                  <th data-param="drawer_turn_breakdown">Önbellek</th>
+                  <th data-param="drawer_turn_breakdown">Çıktı</th>
+                  <th data-param="col_context">Bağlam</th>
+                  <th data-param="drawer_turn_breakdown">Çalışan Araçlar</th>
                 </tr>
               </thead>
               <tbody id="inspHistory">
@@ -1379,6 +1401,9 @@
 
   <script>
     (function () {
+      const agLocale = () => (window.AG_I18N && window.AG_I18N.getLang() === "en") ? "en-GB" : "tr-TR";
+      const agT = (s) => (window.AG_I18N && typeof window.AG_I18N.t === "function") ? window.AG_I18N.t(s) : s;
+
       const DEFAULT_PLANS = [
         { id: "pro", label: "AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0 },
         { id: "ultra-5x", label: "AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0 },
@@ -2063,7 +2088,7 @@
                 '</div>' +
                 '<div class="bl-actions">' +
                   (acc.isActive
-                    ? '<span class="bl-seal">AKTİF FORMÜL</span>'
+                    ? '<span class="bl-seal" data-param="account_active">AKTİF FORMÜL</span>'
                     : '<button class="bl-mini-btn" data-act="switch" data-acc="' + esc(acc.id) + '" type="button">Aktif Yap</button>') +
                   (canDelete
                     ? '<button class="bl-mini-btn del" data-act="ask-del" data-acc="' + esc(acc.id) + '" type="button" title="Profili kaldır">Sil</button>'
@@ -2096,20 +2121,20 @@
               '<div class="bl-head">' + headBlock + '</div>' +
               confirmHtml +
               '<div class="bl-spec-row">' +
-                '<select class="bl-plan-select" data-plan-sel="' + esc(acc.id) + '" aria-label="Abonelik planı">' + planOpts + '</select>' +
+                '<select class="bl-plan-select" data-plan-sel="' + esc(acc.id) + '" data-param="plan_tier" aria-label="Abonelik planı">' + planOpts + '</select>' +
                 (isCustom
-                  ? '<button class="bl-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" type="button">' + (isEditingLimits ? "Kapat" : "Dozaj Limitleri") + '</button>'
-                  : '<span class="bl-dosage">5s: ' + fmtNum(w5.limit || acc.limit5h) + ' · 7g: ' + fmtNum(w7.limit || acc.limit7d) + '</span>') +
+                  ? '<button class="bl-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" data-param="account_manual_limits" type="button">' + (isEditingLimits ? "Kapat" : "Dozaj Limitleri") + '</button>'
+                  : '<span class="bl-dosage" data-param="plan_tier">5s: ' + fmtNum(w5.limit || acc.limit5h) + ' · 7g: ' + fmtNum(w7.limit || acc.limit7d) + '</span>') +
               '</div>' +
               customHtml +
               '<div class="burette-group">' +
                 '<div class="burette-line">' +
-                  '<span class="burette-lbl">5 Saat</span>' +
+                  '<span class="burette-lbl" data-param="quota_5h_window">5 Saat</span>' +
                   '<div class="burette-tube"><div class="burette-fill ' + cls5 + '" style="width:' + p5.toFixed(1) + '%"></div></div>' +
                   '<span class="burette-pct">' + p5.toFixed(0) + '%</span>' +
                 '</div>' +
                 '<div class="burette-line">' +
-                  '<span class="burette-lbl">7 Gün</span>' +
+                  '<span class="burette-lbl" data-param="quota_7d_window">7 Gün</span>' +
                   '<div class="burette-tube"><div class="burette-fill ' + cls7 + '" style="width:' + p7.toFixed(1) + '%"></div></div>' +
                   '<span class="burette-pct">' + p7.toFixed(0) + '%</span>' +
                 '</div>' +
@@ -2220,7 +2245,7 @@
         const obsEl = $("obsList");
         obsEl.innerHTML = recents.length
           ? recents.slice(0, 14).map((o) => {
-              const t = o.at ? new Date(o.at * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+              const t = o.at ? new Date(o.at * 1000).toLocaleTimeString(agLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
               return '<div class="obs-row-dark mono">' +
                 '<span>' + esc(o.accountName) + ' · ' + (o.window === "5h" ? "5s" : "7g") + ' <strong>%' + o.remainPct + '</strong> (' + t + ')</span>' +
                 '<button class="bl-mini-btn del" data-del-obs="' + esc(o.id) + '" type="button">Sil</button>' +
@@ -2261,7 +2286,7 @@
           dot.className = "pin-dot warn";
           modeLbl.textContent = "Disk Modu";
         }
-        $("clockLabel").textContent = new Date(snap.serverTime || Date.now()).toLocaleTimeString("tr-TR");
+        $("clockLabel").textContent = new Date(snap.serverTime || Date.now()).toLocaleTimeString(agLocale());
 
         const s = snap.summary;
         const rangeLabels = { "24h": "24 Saatlik Sarfiyat", "7d": "7 Günlük Sarfiyat", "all": "Tüm Zamanlar Sarfiyatı" };
@@ -2333,7 +2358,7 @@
           const cap = resolveCtxLimit(m, mult, isCum);
           const pct = cap > 0 ? Math.min(100, Math.round((ctx / cap) * 100)) : 0;
           const cls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
-          const sigma = isCum ? " Σ" : "";
+          const sigma = isCum ? ' <span data-param="col_sigma_rollup" title="Ana sohbet + alt ajanlar toplamı">Σ</span>' : "";
           const modelStr = (m && m.model) ? esc(m.model) : "—";
           const toolStr = (m && m.lastTools && m.lastTools.length) ? esc(m.lastTools.slice(0, 2).join(", ")) : "";
 
@@ -2367,8 +2392,10 @@
             : '';
 
           const treeTd = hasKids
-            ? (c.swarmCount > 0 ? '<span class="atelier-stamp swarm">' + c.swarmCount + ' Swarm</span>' : '') +
-              (c.subagentCount > 0 ? '<span class="atelier-stamp sub">' + c.subagentCount + ' Alt Ajan</span>' : '')
+            ? '<div class="tree-cell-wrap">' +
+                (c.swarmCount > 0 ? '<span class="atelier-stamp swarm">' + c.swarmCount + ' Swarm</span>' : '') +
+                (c.subagentCount > 0 ? '<span class="atelier-stamp sub">' + c.subagentCount + ' Alt Ajan</span>' : '') +
+              '</div>'
             : '<span class="italic" style="color:var(--ink-muted);font-size:11.5px">Müstakil</span>';
 
           const parentRow = '<tr class="' + (hasKids ? "has-children-row " : "") + (isSel ? "selected" : "") + '" data-row-id="' + esc(c.id) + '" data-has-kids="' + (hasKids ? "1" : "0") + '">' +
@@ -2377,7 +2404,7 @@
               '<div class="title-flex">' + foldBtn + '<span class="conv-subject" title="' + esc(c.title) + '">' + esc(c.title) + '</span></div>' +
               '<div class="conv-subline">' + esc(c.id.slice(0, 8)) + ' · ' + fmtRelative(effEpoch) + (m ? (' · ' + m.stepCount + ' adım') : '') + '</div>' +
             '</td>' +
-            '<td>' + treeTd + '</td>' +
+            '<td class="cell-tree">' + treeTd + '</td>' +
             '<td>' + cells.modelTd + '</td>' +
             '<td>' + cells.ctxTd + '</td>' +
             '<td>' + cells.tokTd + '</td>' +
@@ -2534,16 +2561,16 @@
         segConv.style.width = convPct.toFixed(2) + "%";
         segConv.className = "sec-conv" + (usedPct >= 80 ? " crit" : usedPct >= 55 ? " warn" : "");
         $("inspCtxLegend").innerHTML =
-          '<span>Talimat: ' + fmtNum(estInstr) + '</span>' +
-          '<span>Sohbet: ' + fmtNum(estConv) + '</span>' +
-          '<span>Boş: ' + fmtNum(estFree) + '</span>';
+          '<span data-param="drawer_base_instructions">Talimat: ' + fmtNum(estInstr) + '</span>' +
+          '<span data-param="drawer_conv_tokens">Sohbet: ' + fmtNum(estConv) + '</span>' +
+          '<span data-param="drawer_free_context">Boş: ' + fmtNum(estFree) + '</span>';
 
         $("inspChart").innerHTML = renderElevationChart(history);
 
         const rev = [...history].reverse().slice(0, 45);
         $("inspHistory").innerHTML = rev.length
           ? rev.map((h) => {
-              const t = h.at ? new Date(h.at).toLocaleTimeString("tr-TR") : "—";
+              const t = h.at ? new Date(h.at).toLocaleTimeString(agLocale()) : "—";
               return '<tr>' +
                 '<td>#' + h.step + '</td>' +
                 '<td>' + t + '</td>' +
@@ -2693,7 +2720,14 @@
           state.eventSource.close();
           state.eventSource = null;
         } else if (!state.paused) {
-          connectSSE();
+          window.addEventListener("ag:langchange", () => {
+        if (state.snapshot) {
+          render(true);
+          if (state.selectedId) inspectConversation(state.selectedId);
+        }
+      });
+
+      connectSSE();
         }
         render(false);
       });
@@ -2786,6 +2820,13 @@
       setInterval(() => {
         if (state.snapshot && !state.paused) render(false);
       }, 5000);
+
+      window.addEventListener("ag:langchange", () => {
+        if (state.snapshot) {
+          render(true);
+          if (state.selectedId) inspectConversation(state.selectedId);
+        }
+      });
 
       connectSSE();
       setTimeout(() => {

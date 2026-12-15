@@ -1,0 +1,3165 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Monitor — Apple Liquid Glass (Tahoe)</title>
+  <meta name="theme-color" content="#EDF1F7" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23F4F7FC' stroke='%23CBD5E1' stroke-width='1.5'/%3E%3Cpath d='M9 22.5L16 8.5L23 22.5M12 18H20' fill='none' stroke='%231D1D1F' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='23.5' cy='8.5' r='2.6' fill='%23007AFF'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      /* Daylight Optical Canvas */
+      --canvas-top: #E3ECF7;
+      --canvas-mid: #EEF3FA;
+      --canvas-bot: #F5F7FB;
+
+      /* Liquid Glass Material Layers */
+      --glass-shell: rgba(255, 255, 255, 0.66);
+      --glass-card: rgba(255, 255, 255, 0.78);
+      --glass-card-hover: rgba(255, 255, 255, 0.90);
+      --glass-content: rgba(255, 255, 255, 0.88);
+      --glass-well: rgba(15, 23, 42, 0.038);
+      --glass-well-strong: rgba(15, 23, 42, 0.065);
+      --glass-sheet: rgba(252, 253, 255, 0.86);
+
+      /* Optical Hairlines & Specular Rim Highlights */
+      --hairline: rgba(15, 23, 42, 0.075);
+      --hairline-strong: rgba(15, 23, 42, 0.13);
+      --separator: rgba(60, 60, 67, 0.12);
+      --rim-specular: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 1px 0 0 rgba(255, 255, 255, 0.64);
+      --rim-subtle: inset 0 1px 0 rgba(255, 255, 255, 0.86);
+      --shadow-shell: 0 1px 2px rgba(15, 23, 42, 0.045), 0 12px 30px -14px rgba(15, 23, 42, 0.13);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -10px rgba(15, 23, 42, 0.10);
+      --shadow-pill: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0.5px 1px rgba(15, 23, 42, 0.05);
+
+      /* Apple HIG Light Semantic Colors */
+      --label: #1D1D1F;
+      --label-sec: rgba(29, 29, 31, 0.66);
+      --label-ter: rgba(29, 29, 31, 0.46);
+      --blue: #007AFF;
+      --blue-hover: #0066D6;
+      --blue-tint: rgba(0, 122, 255, 0.09);
+      --blue-border: rgba(0, 122, 255, 0.36);
+      --green: #1F9D45;
+      --green-bright: #28CD41;
+      --green-tint: rgba(40, 205, 65, 0.12);
+      --orange: #C86A00;
+      --orange-bright: #FF9500;
+      --orange-tint: rgba(255, 149, 0, 0.13);
+      --red: #D92D20;
+      --red-bright: #FF3B30;
+      --red-tint: rgba(255, 59, 48, 0.12);
+
+      /* Concentric Corner Radii: R_outer = R_inner + padding */
+      --r-shell: 22px;   /* Outer shell: 22px, padding: 8px */
+      --r-card: 14px;    /* Inner card:  14px, padding: 5px */
+      --r-ctrl: 9px;     /* Inner ctrl:   9px */
+      --r-pill: 999px;
+
+      /* Typography — Apple SF Pro (macOS) + Inter / Segoe UI Variable fallback (Windows) */
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, monospace;
+
+      /* Apple Spring Motion Approximations */
+      --spring-snappy: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      --spring-smooth: 280ms cubic-bezier(0.25, 0.9, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      min-height: 100%;
+      background-color: var(--canvas-mid);
+      overflow-x: hidden;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.42;
+      letter-spacing: -0.005em;
+      color: var(--label);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+      background:
+        radial-gradient(ellipse 880px 380px at 12% -6%, rgba(198, 220, 250, 0.42), transparent 70%),
+        radial-gradient(ellipse 760px 340px at 88% 2%, rgba(235, 229, 219, 0.36), transparent 72%),
+        linear-gradient(175deg, var(--canvas-top) 0%, var(--canvas-mid) 42%, var(--canvas-bot) 100%);
+      background-attachment: fixed;
+    }
+
+    .mono, .num {
+      font-family: var(--font-ui);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    .code-mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    .tnum {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Main Centered Stage */
+    .tahoe-stage {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    /* Optical Liquid Glass Outer Shell */
+    .glass-shell {
+      background: var(--glass-shell);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-shell);
+      box-shadow: var(--rim-specular), var(--shadow-shell);
+      min-width: 0;
+    }
+
+    /* Top Floating Navigation Capsule */
+    .topbar-capsule {
+      position: sticky;
+      top: 10px;
+      z-index: 40;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.74);
+    }
+
+    .tb-left, .tb-center, .tb-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tb-left { flex: 0 1 auto; }
+    .tb-center { flex: 0 0 auto; }
+    .tb-right { flex: 0 0 auto; }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--r-ctrl);
+      background: linear-gradient(180deg, #FFFFFF 0%, #EEF3FA 100%);
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      box-shadow: inset 0 1px 0 #FFFFFF, 0 1px 2px rgba(15, 23, 42, 0.07);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: var(--label);
+    }
+
+    .brand-copy {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--label);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--label-sec);
+      letter-spacing: 0.005em;
+      white-space: nowrap;
+    }
+
+    .status-capsule {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--r-pill);
+      background: rgba(255, 255, 255, 0.66);
+      border: 1px solid var(--hairline);
+      box-shadow: var(--rim-subtle);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--label-sec);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .s-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--label-ter);
+      flex-shrink: 0;
+    }
+    .s-dot.ok {
+      background: var(--green-bright);
+      box-shadow: 0 0 0 2.5px rgba(40, 205, 65, 0.20);
+    }
+    .s-dot.warn {
+      background: var(--orange-bright);
+      box-shadow: 0 0 0 2.5px rgba(255, 149, 0, 0.20);
+    }
+    .s-dot.err {
+      background: var(--red-bright);
+      box-shadow: 0 0 0 2.5px rgba(255, 59, 48, 0.20);
+    }
+
+    .tb-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--separator);
+      flex-shrink: 0;
+    }
+
+    /* Apple Pill Segmented Control */
+    .apple-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 2.5px;
+      gap: 2px;
+      border-radius: var(--r-pill);
+      background: var(--glass-well);
+      border: 1px solid rgba(15, 23, 42, 0.055);
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+      flex-shrink: 0;
+    }
+
+    .seg-item {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--label-sec);
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      font-weight: 500;
+      height: 24px;
+      padding: 0 11px;
+      border-radius: var(--r-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--spring-snappy), color var(--spring-snappy), box-shadow var(--spring-snappy);
+    }
+
+    .seg-item:hover {
+      color: var(--label);
+    }
+
+    .seg-item.active {
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--label);
+      font-weight: 600;
+      border-color: rgba(15, 23, 42, 0.06);
+      box-shadow: var(--shadow-pill);
+    }
+
+    /* Theme Switcher + Lang Host Slot (Spacious, Non-Wrapping) */
+    .switcher-slot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Optical Buttons & Controls */
+    .glass-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 11px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline-strong);
+      background: rgba(255, 255, 255, 0.80);
+      box-shadow: var(--rim-subtle), 0 1px 2px rgba(15, 23, 42, 0.04);
+      color: var(--label);
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--spring-snappy), border-color var(--spring-snappy), transform var(--spring-snappy);
+    }
+
+    .glass-btn:hover {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.18);
+    }
+
+    .glass-btn:active {
+      transform: scale(0.975);
+    }
+
+    .glass-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .glass-btn.rect {
+      border-radius: var(--r-ctrl);
+      height: 27px;
+      padding: 0 10px;
+    }
+
+    .glass-btn.primary {
+      background: var(--blue);
+      border-color: rgba(0, 96, 204, 0.35);
+      color: #FFFFFF;
+      font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px -2px rgba(0, 122, 255, 0.42);
+    }
+
+    .glass-btn.primary:hover {
+      background: var(--blue-hover);
+    }
+
+    .glass-btn.danger {
+      background: var(--red-tint);
+      border-color: rgba(217, 45, 32, 0.28);
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    .glass-btn.danger:hover {
+      background: var(--red);
+      color: #FFFFFF;
+    }
+
+    .glass-btn.subtle {
+      background: var(--glass-well);
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--label-sec);
+    }
+
+    .glass-btn.subtle:hover {
+      background: var(--glass-well-strong);
+      color: var(--label);
+    }
+
+    .glass-input, .glass-select {
+      height: 28px;
+      border-radius: var(--r-ctrl);
+      border: 1px solid var(--hairline-strong);
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.03);
+      color: var(--label);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      padding: 0 9px;
+      outline: none;
+      transition: border-color var(--spring-snappy), box-shadow var(--spring-snappy), background var(--spring-snappy);
+    }
+
+    .glass-input:focus, .glass-select:focus {
+      background: #FFFFFF;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.16);
+    }
+
+    .glass-select {
+      cursor: pointer;
+      padding-right: 22px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' viewBox='0 0 9 6'%3E%3Cpath d='M1.2 1.4L4.5 4.6L7.8 1.4' fill='none' stroke='%23515154' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+    }
+
+    /* Tier 1: Control Center Bento Deck */
+    .control-bento {
+      display: grid;
+      grid-template-columns: minmax(0, 1.58fr) minmax(0, 1.02fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .kpi-tray {
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .kpi-tile {
+      background: var(--glass-card);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-card);
+      box-shadow: var(--rim-subtle), var(--shadow-card);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+      transition: background var(--spring-snappy), border-color var(--spring-snappy);
+    }
+
+    .kpi-tile:hover {
+      background: var(--glass-card-hover);
+      border-color: var(--hairline-strong);
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.015em;
+      color: var(--label-sec);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-glyph {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: var(--glass-well);
+      color: var(--label-sec);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .kpi-glyph.blue { background: var(--blue-tint); color: var(--blue); }
+    .kpi-glyph.green { background: var(--green-tint); color: var(--green); }
+
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--label);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-sub {
+      font-size: 10.5px;
+      color: var(--label-sec);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-sub.mono {
+      font-size: 9.8px;
+      letter-spacing: -0.03em;
+    }
+
+    /* Right Calibration & OLS Control Center Module */
+    .cal-tray {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cal-card {
+      flex: 1;
+      background: var(--glass-card);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-card);
+      box-shadow: var(--rim-subtle), var(--shadow-card);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cal-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--label);
+      letter-spacing: -0.005em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cal-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) 68px 68px auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .cal-num-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .cal-num-wrap input {
+      width: 100%;
+      padding-right: 18px;
+      padding-left: 7px;
+      font-family: var(--font-ui);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      font-size: 11.5px;
+    }
+
+    .cal-num-unit {
+      position: absolute;
+      right: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--label-ter);
+      pointer-events: none;
+    }
+
+    .cal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--separator);
+    }
+
+    .ols-line {
+      font-size: 10.2px;
+      line-height: 1.34;
+      color: var(--label-sec);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .cal-mini-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .obs-panel {
+      display: none;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--separator);
+      max-height: 116px;
+      overflow-y: auto;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .obs-panel.open {
+      display: flex;
+    }
+
+    .obs-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: var(--r-ctrl);
+      background: var(--glass-well);
+      font-size: 11px;
+      color: var(--label-sec);
+    }
+
+    .obs-del-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--label-ter);
+      cursor: pointer;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+    }
+
+    .obs-del-btn:hover {
+      background: var(--red-tint);
+      color: var(--red);
+    }
+
+    /* Tier 2: Draggable Account Quota Glass Deck */
+    .accounts-shell {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 3px 6px 1px;
+      flex-wrap: wrap;
+    }
+
+    .sec-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .sec-title {
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--label);
+    }
+
+    .sec-count {
+      font-family: var(--font-ui);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: var(--r-pill);
+      background: var(--glass-well);
+      color: var(--label-sec);
+    }
+
+    .sec-hint {
+      font-size: 11px;
+      color: var(--label-ter);
+    }
+
+    .add-acc-bar {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 8px 10px;
+      border-radius: var(--r-card);
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid var(--hairline);
+      box-shadow: var(--rim-subtle);
+    }
+
+    .add-acc-bar.open {
+      display: flex;
+    }
+
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .acc-card {
+      background: var(--glass-card);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-card);
+      box-shadow: var(--rim-subtle), var(--shadow-card);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      transition: background var(--spring-snappy), border-color var(--spring-snappy), box-shadow var(--spring-snappy);
+    }
+
+    .acc-card:hover {
+      background: var(--glass-card-hover);
+      border-color: var(--hairline-strong);
+    }
+
+    .acc-card.active {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(242, 248, 255, 0.88) 100%);
+      border-color: var(--blue-border);
+      box-shadow: var(--rim-specular), 0 0 0 1px rgba(0, 122, 255, 0.14), var(--shadow-card);
+    }
+
+    .acc-card.ag-dnd-dragging {
+      transition: none !important;
+      background: rgba(255, 255, 255, 0.96) !important;
+      box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.22) !important;
+    }
+
+    .acc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .acc-ident {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .acc-name {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--label);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .acc-name:hover {
+      color: var(--blue);
+    }
+
+    .acc-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .icon-micro {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--label-ter);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background var(--spring-snappy), color var(--spring-snappy);
+    }
+
+    .icon-micro:hover {
+      background: var(--glass-well);
+      color: var(--label);
+    }
+
+    .icon-micro.del:hover {
+      background: var(--red-tint);
+      color: var(--red);
+    }
+
+    .active-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: var(--r-pill);
+      background: var(--blue-tint);
+      border: 1px solid rgba(0, 122, 255, 0.22);
+      color: var(--blue);
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .acc-plan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .acc-plan-row .glass-select {
+      height: 24px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 0 20px 0 8px;
+      border-radius: 7px;
+      background-color: var(--glass-well);
+      border-color: rgba(15, 23, 42, 0.08);
+    }
+
+    .plan-cap-lbl {
+      font-size: 10.5px;
+      color: var(--label-sec);
+      white-space: nowrap;
+    }
+
+    .acc-inline-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 6px 8px;
+      border-radius: var(--r-ctrl);
+      background: var(--glass-well);
+      border: 1px solid var(--hairline);
+      font-size: 11px;
+    }
+
+    .acc-inline-panel.warn {
+      background: var(--red-tint);
+      border-color: rgba(217, 45, 32, 0.22);
+      color: var(--red);
+    }
+
+    .acc-inline-panel input {
+      height: 23px;
+      width: 64px;
+      padding: 0 6px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+
+    .quota-meters {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .q-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .q-meter-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .q-win-lbl {
+      font-weight: 600;
+      color: var(--label-sec);
+      font-size: 10.5px;
+    }
+
+    .q-pct {
+      font-weight: 600;
+      color: var(--label);
+    }
+    .q-pct.ok { color: var(--green); }
+    .q-pct.warn { color: var(--orange); }
+    .q-pct.crit { color: var(--red); }
+
+    .optical-track {
+      height: 6px;
+      border-radius: var(--r-pill);
+      background: rgba(15, 23, 42, 0.075);
+      box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+
+    .optical-fill {
+      height: 100%;
+      border-radius: var(--r-pill);
+      background: var(--blue);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: width var(--spring-smooth);
+    }
+    .optical-fill.ok { background: var(--green-bright); }
+    .optical-fill.warn { background: var(--orange-bright); }
+    .optical-fill.crit { background: var(--red-bright); }
+
+    .q-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--label-ter);
+    }
+
+    /* Tier 3: High-Legibility Content Surface (Apple HIG: Content Layer Stays Crisp) */
+    .table-shell {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .table-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 6px;
+      flex-wrap: wrap;
+    }
+
+    .tbl-filters {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .tbl-right-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .search-capsule {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .search-capsule svg {
+      position: absolute;
+      left: 9px;
+      color: var(--label-ter);
+      pointer-events: none;
+    }
+
+    .search-capsule input {
+      width: 215px;
+      height: 28px;
+      padding: 0 26px 0 27px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline-strong);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--label);
+      font-size: 12px;
+      outline: none;
+      transition: width var(--spring-snappy), border-color var(--spring-snappy), background var(--spring-snappy);
+    }
+
+    .search-capsule input:focus {
+      background: #FFFFFF;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.14);
+    }
+
+    .kbd-hint {
+      position: absolute;
+      right: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--label-ter);
+      background: var(--glass-well);
+      padding: 0 4px;
+      border-radius: 4px;
+      line-height: 16px;
+      pointer-events: none;
+    }
+
+    .table-card {
+      background: var(--glass-content);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-card);
+      box-shadow: var(--rim-subtle), var(--shadow-card);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    table.tahoe-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+
+    table.tahoe-table col.c-status { width: 108px; }
+    table.tahoe-table col.c-title  { width: 25%; }
+    table.tahoe-table col.c-agents { width: 114px; }
+    table.tahoe-table col.c-model  { width: 17%; }
+    table.tahoe-table col.c-ctx    { width: 132px; }
+    table.tahoe-table col.c-tok    { width: 186px; }
+    table.tahoe-table col.c-cache  { width: 84px; }
+    table.tahoe-table col.c-spark  { width: 80px; }
+
+    table.tahoe-table thead th {
+      padding: 9px 10px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.015em;
+      color: var(--label-sec);
+      background: rgba(247, 249, 252, 0.94);
+      border-bottom: 1px solid var(--separator);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+    }
+
+    table.tahoe-table thead th.r,
+    table.tahoe-table tbody td.r {
+      text-align: right;
+    }
+
+    table.tahoe-table tbody tr {
+      border-bottom: 1px solid rgba(60, 60, 67, 0.075);
+      cursor: pointer;
+      transition: background var(--spring-snappy);
+    }
+
+    table.tahoe-table tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    table.tahoe-table tbody tr:hover {
+      background: rgba(0, 122, 255, 0.045);
+    }
+
+    table.tahoe-table tbody tr.is-selected {
+      background: rgba(0, 122, 255, 0.095);
+    }
+
+    table.tahoe-table tbody tr.child-row {
+      background: rgba(244, 247, 252, 0.72);
+    }
+
+    table.tahoe-table tbody tr.child-row:hover {
+      background: rgba(0, 122, 255, 0.06);
+    }
+
+    table.tahoe-table tbody td {
+      padding: 9px 10px;
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .st-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--label);
+    }
+    .st-inline.idle { color: var(--label-sec); font-weight: 500; }
+    .st-inline.running { color: var(--green); }
+    .st-inline.warn { color: var(--orange); }
+
+    .st-sub {
+      display: block;
+      font-size: 10.5px;
+      color: var(--label-ter);
+      padding-left: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .session-main {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .disc-btn {
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--label-sec);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background var(--spring-snappy), color var(--spring-snappy);
+    }
+
+    .disc-btn:hover {
+      background: var(--blue-tint);
+      border-color: rgba(0, 122, 255, 0.25);
+      color: var(--blue);
+    }
+
+    .session-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--label);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .session-meta {
+      font-size: 10.5px;
+      color: var(--label-ter);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .role-tag {
+      display: inline-flex;
+      align-items: center;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      border: 1px solid var(--hairline);
+      background: var(--glass-well);
+      color: var(--label-sec);
+      flex-shrink: 0;
+    }
+    .role-tag.self { background: var(--green-tint); border-color: rgba(40, 205, 65, 0.26); color: var(--green); }
+    .role-tag.swarm { background: var(--orange-tint); border-color: rgba(255, 149, 0, 0.28); color: var(--orange); }
+    .role-tag.sub { background: var(--blue-tint); border-color: rgba(0, 122, 255, 0.24); color: var(--blue); }
+
+    .sigma-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      margin-left: 3px;
+      border-radius: 5px;
+      background: var(--blue-tint);
+      color: var(--blue);
+      font-family: var(--font-ui);
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      font-size: 10px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+
+    .ctx-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 11.5px;
+      margin-bottom: 4px;
+    }
+
+    .tok-main {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--label);
+    }
+
+    .tok-sub {
+      font-size: 9.8px;
+      letter-spacing: -0.02em;
+      color: var(--label-ter);
+      margin-top: 1px;
+    }
+
+    table.tahoe-table tbody td.spark-cell {
+      padding: 6px 8px;
+      text-overflow: clip;
+    }
+
+    .empty-row {
+      text-align: center;
+      padding: 28px 14px !important;
+      color: var(--label-sec);
+      font-size: 12.5px;
+    }
+
+    /* Floating macOS Tahoe Liquid Glass Sheet (Turn Inspector) */
+    .sheet-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(15, 23, 42, 0.18);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--spring-smooth);
+      display: flex;
+      justify-content: flex-end;
+      padding: 12px;
+    }
+
+    .sheet-scrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      width: min(640px, calc(100vw - 24px));
+      height: 100%;
+      background: var(--glass-sheet);
+      backdrop-filter: blur(30px) saturate(190%);
+      -webkit-backdrop-filter: blur(30px) saturate(190%);
+      border: 1px solid rgba(15, 23, 42, 0.11);
+      border-radius: var(--r-shell);
+      box-shadow: var(--rim-specular), 0 24px 60px -16px rgba(15, 23, 42, 0.24);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(26px) scale(0.985);
+      transition: transform var(--spring-smooth);
+    }
+
+    .sheet-scrim.open .sheet-panel {
+      transform: translateX(0) scale(1);
+    }
+
+    .sheet-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--separator);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.55);
+    }
+
+    .sheet-kicker {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 2px;
+    }
+
+    .sheet-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--label);
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .sheet-meta {
+      font-size: 11px;
+      color: var(--label-sec);
+      margin-top: 3px;
+    }
+
+    .sheet-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sheet-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .sheet-kpi {
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-card);
+      box-shadow: var(--rim-subtle);
+      padding: 9px 11px;
+    }
+
+    .sheet-kpi-k {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--label-sec);
+    }
+
+    .sheet-kpi-v {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--label);
+      margin-top: 2px;
+    }
+
+    .sheet-block {
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-card);
+      box-shadow: var(--rim-subtle);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sheet-block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--label);
+    }
+
+    .ctx-stack {
+      height: 10px;
+      border-radius: var(--r-pill);
+      background: rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .ctx-seg-instr {
+      background: var(--blue);
+      height: 100%;
+    }
+
+    .ctx-seg-conv {
+      background: var(--green-bright);
+      height: 100%;
+    }
+    .ctx-seg-conv.warn { background: var(--orange-bright); }
+    .ctx-seg-conv.crit { background: var(--red-bright); }
+
+    .ctx-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--label-sec);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    table.turn-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    table.turn-table th {
+      text-align: left;
+      padding: 6px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--label-sec);
+      border-bottom: 1px solid var(--separator);
+    }
+
+    table.turn-table td {
+      padding: 6px 6px;
+      border-bottom: 1px solid rgba(60, 60, 67, 0.07);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    table.turn-table th.r, table.turn-table td.r { text-align: right; }
+
+    /* Responsive Guards (1280x800 Zero Horizontal Scroll Guaranteed) */
+    @media (max-width: 1320px) {
+      .brand-sub { display: none; }
+      .search-capsule input { width: 175px; }
+      table.tahoe-table col.c-tok { width: 168px; }
+      table.tahoe-table col.c-ctx { width: 118px; }
+      table.tahoe-table col.c-agents { width: 108px; }
+    }
+
+    @media (max-width: 1140px) {
+      .control-bento { grid-template-columns: 1fr; }
+      .accounts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 760px) {
+      .kpi-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .accounts-grid { grid-template-columns: 1fr; }
+      .topbar-capsule { flex-wrap: wrap; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="tahoe-stage">
+    <!-- Floating Liquid Glass Navigation Capsule -->
+    <header class="glass-shell topbar-capsule">
+      <div class="tb-left">
+        <div class="brand-lockup">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+              <path d="M4.5 15.5L10 4.5L15.5 15.5M6.8 11.8H13.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="15.2" cy="4.8" r="2.1" fill="#007AFF"/>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <span class="brand-title">Antigravity Monitor</span>
+            <span class="brand-sub" data-i18n="apple.liquid_subtitle">Canlı Bağlam &amp; Kota İzleyici</span>
+          </div>
+        </div>
+
+        <div class="tb-sep"></div>
+
+        <div id="modeBadge" class="status-capsule" data-param="data_source_mode">
+          <span id="connDot" class="s-dot"></span>
+          <span id="modeText">Bağlanıyor…</span>
+        </div>
+      </div>
+
+      <div class="tb-center">
+        <div class="apple-seg" role="group" aria-label="Zaman aralığı" data-param="time_range">
+          <button class="seg-item" data-range="24h" data-i18n="range.24h" type="button">24s</button>
+          <button class="seg-item active" data-range="7d" data-i18n="range.7d" type="button">7g</button>
+          <button class="seg-item" data-range="all" data-i18n="range.all" type="button">Tümü</button>
+        </div>
+      </div>
+
+      <div class="tb-right">
+        <div class="switcher-slot header-badges">
+          <a id="backToDrafts" href="/drafts" style="display:none">Taslaklar</a>
+        </div>
+        <button id="pauseBtn" class="glass-btn" type="button" title="Akışı duraklat veya sürdür (P)">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <rect x="2.2" y="2" width="2.6" height="8" rx="1" fill="currentColor"/>
+            <rect x="7.2" y="2" width="2.6" height="8" rx="1" fill="currentColor"/>
+          </svg>
+          <span id="pauseBtnText">Duraklat</span>
+        </button>
+        <button id="refreshBtn" class="glass-btn" type="button" title="Şimdi yenile (R)">
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M11.8 7a4.8 4.8 0 1 1-1.3-3.3M11.8 2.5v2.6H9.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span data-i18n="action.refresh">Yenile</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Tier 1: Control Center Bento Deck -->
+    <section class="control-bento" aria-label="Özet ve Kalibrasyon">
+      <!-- 4 Optical KPI Tiles inside One Concentric 22px Glass Tray -->
+      <div class="glass-shell kpi-tray">
+        <div class="kpi-tile">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="kpi.active_sessions" data-param="kpi_active_sessions">Aktif Sohbetler</span>
+            <span class="kpi-glyph green" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="3" fill="currentColor"/>
+                <circle cx="7" cy="7" r="5.6" stroke="currentColor" stroke-width="1.2" opacity="0.45"/>
+              </svg>
+            </span>
+          </div>
+          <div id="kpiRunning" class="kpi-value tnum">0</div>
+          <div id="kpiRunningSub" class="kpi-sub tnum">—</div>
+        </div>
+
+        <div class="kpi-tile">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="kpi.active_context" data-param="kpi_active_context">Aktif Bağlam</span>
+            <span class="kpi-glyph blue" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+                <rect x="2" y="3" width="10" height="8" rx="2" stroke="currentColor" stroke-width="1.35"/>
+                <path d="M4.5 7h5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </div>
+          <div id="kpiActiveCtx" class="kpi-value tnum">0</div>
+          <div id="kpiActiveTok" class="kpi-sub tnum">—</div>
+        </div>
+
+        <div class="kpi-tile">
+          <div class="kpi-top">
+            <span id="kpiAllLabel" class="kpi-label" data-param="kpi_cumulative_tokens">Kümülatif Token (7g)</span>
+            <span class="kpi-glyph" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+                <path d="M2.5 10.5L5.5 6.8L8.3 8.8L11.5 3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </div>
+          <div id="kpiAllTotal" class="kpi-value tnum">0</div>
+          <div id="kpiAllBreakdown" class="kpi-sub mono">—</div>
+        </div>
+
+        <div class="kpi-tile">
+          <div class="kpi-top">
+            <span class="kpi-label" data-i18n="kpi.cache_hit" data-param="kpi_cache_hit">Önbellek İsabeti</span>
+            <span class="kpi-glyph" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+                <path d="M7 2.2a4.8 4.8 0 1 1-4.5 3.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M7 4.4V7l1.8 1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </div>
+          <div id="kpiCacheHit" class="kpi-value tnum">0%</div>
+          <div id="kpiLastSync" class="kpi-sub mono">—</div>
+        </div>
+      </div>
+
+      <!-- Quota Calibration & OLS Learning Control Center Module -->
+      <div class="glass-shell cal-tray">
+        <div class="cal-card">
+          <div class="cal-head">
+            <span class="cal-title" data-i18n="cal.title" data-param="calib_remain_pct">Kota Kalibrasyonu &amp; Öğrenme</span>
+            <div class="cal-mini-actions">
+              <button id="reset5hBtn" class="glass-btn subtle rect" style="height:22px;padding:0 7px;font-size:10.5px" data-i18n="cal.reset_5h" data-param="calib_reset_window" type="button">5s Sıfırla</button>
+              <button id="reset7dBtn" class="glass-btn subtle rect" style="height:22px;padding:0 7px;font-size:10.5px" data-i18n="cal.reset_7d" type="button">7g Sıfırla</button>
+            </div>
+          </div>
+
+          <div class="cal-row">
+            <select id="syncAccSelect" class="glass-select" aria-label="Kalibrasyon hesabı"></select>
+            <div class="cal-num-wrap">
+              <input id="syncPct5h" class="glass-input" type="number" min="0" max="100" step="0.1" placeholder="5s" aria-label="5 saatlik kalan yüzde" />
+              <span class="cal-num-unit">%</span>
+            </div>
+            <div class="cal-num-wrap">
+              <input id="syncPct7d" class="glass-input" type="number" min="0" max="100" step="0.1" placeholder="7g" aria-label="7 günlük kalan yüzde" />
+              <span class="cal-num-unit">%</span>
+            </div>
+            <button id="syncQuotaBtn" class="glass-btn primary rect" data-i18n="cal.sync" type="button">Eşitle</button>
+          </div>
+
+          <div class="cal-foot">
+            <span id="modelStatusText" class="ols-line mono" data-param="ols_pro_base">Pro 1× OLS modeli hazırlanıyor…</span>
+            <div class="cal-mini-actions">
+              <button id="applyLearnedBtn" class="glass-btn subtle rect" style="height:22px;padding:0 7px;font-size:10.5px" data-i18n="cal.apply_learned" data-param="ols_apply_learned" type="button" title="Öğrenilen Pro 1× temel limitlerini özel olmayan tüm hesaplara uygula">Uygula</button>
+              <button id="historyToggleBtn" class="glass-btn subtle rect" style="height:22px;padding:0 7px;font-size:10.5px" data-param="obs_history" type="button">Geçmiş (0)</button>
+            </div>
+          </div>
+
+          <div id="obsList" class="obs-panel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tier 2: Horizontal Draggable Account Glass Deck (1-16 Dynamic Accounts) -->
+    <section class="glass-shell accounts-shell" aria-label="Hesap Kotaları">
+      <div class="section-bar">
+        <div class="sec-title-group">
+          <h2 class="sec-title" data-i18n="accounts.title">Hesap Kotaları</h2>
+          <span id="accCountBadge" class="sec-count">0 / 16</span>
+          <span class="sec-hint" data-i18n="accounts.dnd_hint" data-param="account_dnd">Sürükleyip sıralayın · İsme tıklayıp düzenleyin</span>
+        </div>
+        <button id="toggleAddAccBtn" class="glass-btn" data-i18n="accounts.add" type="button">+ Hesap Ekle</button>
+      </div>
+
+      <div id="addAccountBar" class="add-acc-bar">
+        <input id="newAccName" class="glass-input" type="text" maxlength="40" placeholder="Hesap adı (ör. İş / Araştırma)" style="width:210px" />
+        <select id="newAccPlan" class="glass-select" aria-label="Abonelik planı"></select>
+        <button id="confirmAddAccBtn" class="glass-btn primary rect" data-i18n="action.add" type="button">Ekle</button>
+        <button id="cancelAddAccBtn" class="glass-btn rect" data-i18n="action.cancel" type="button">İptal</button>
+      </div>
+
+      <div id="accountsGrid" class="accounts-grid" role="list" aria-label="Hesap Kartları"></div>
+    </section>
+
+    <!-- Tier 3: High-Legibility Content Layer (System Settings Telemetry Table) -->
+    <section class="glass-shell table-shell" aria-label="Oturum Telemetrisi">
+      <div class="table-toolbar">
+        <div class="tbl-filters">
+          <h2 class="sec-title" data-i18n="table.title">Sohbet &amp; Alt Ajan Telemetrisi</h2>
+          <div class="apple-seg" role="group" aria-label="Oturum filtresi">
+            <button class="seg-item active" data-filter="all" data-i18n="filter.all" type="button">Tümü</button>
+            <button class="seg-item" data-filter="running" data-i18n="filter.running" type="button">Çalışanlar</button>
+            <button class="seg-item" data-filter="highctx" data-i18n="filter.highctx" type="button">Bağlam &gt;100K</button>
+          </div>
+        </div>
+
+        <div class="tbl-right-tools">
+          <div class="search-capsule">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M10.9 10.9L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <input id="searchInput" type="search" placeholder="Sohbet, ID, model veya araç ara…" aria-label="Sohbet ara" />
+            <span class="kbd-hint">/</span>
+          </div>
+
+          <select id="ctxLimitSelect" class="glass-select" data-param="context_cap_ref" aria-label="Bağlam tavanı" style="border-radius:999px;padding-left:11px;padding-right:24px">
+            <option value="auto" data-i18n="ctx.auto">Tavan: Otomatik</option>
+            <option value="256000">Tavan: 256K</option>
+            <option value="512000">Tavan: 512K</option>
+            <option value="1000000">Tavan: 1M</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <table class="tahoe-table" aria-label="Oturum ve alt ajan tablosu">
+          <colgroup>
+            <col class="c-status" />
+            <col class="c-title" />
+            <col class="c-agents" />
+            <col class="c-model" />
+            <col class="c-ctx" />
+            <col class="c-tok" />
+            <col class="c-cache" />
+            <col class="c-spark" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th data-i18n="col.status" data-param="col_status">Durum</th>
+              <th data-i18n="col.session" data-param="col_conversation">Oturum Başlığı</th>
+              <th data-i18n="col.agents" data-param="col_subagents">Alt Ajanlar</th>
+              <th data-i18n="col.model" data-param="col_model_tool">Model &amp; Araç</th>
+              <th data-i18n="col.context" data-param="col_context">Bağlam</th>
+              <th data-i18n="col.tokens" data-param="col_cumulative">Kümülatif Token</th>
+              <th class="r" data-i18n="col.cache" data-param="col_cache_pct">Cache %</th>
+              <th class="r" data-i18n="col.trend" data-param="col_sparkline">Eğilim</th>
+            </tr>
+          </thead>
+          <tbody id="convBody">
+            <tr><td colspan="8" class="empty-row" data-i18n="status.loading">Telemetri verileri yükleniyor…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Liquid Glass Turn Inspector Sheet -->
+  <div id="sheetScrim" class="sheet-scrim" aria-hidden="true">
+    <aside class="sheet-panel" role="dialog" aria-label="Sohbet Tur Denetçisi" onclick="event.stopPropagation()">
+      <div class="sheet-head">
+        <div style="min-width:0">
+          <div id="sheetKicker" class="sheet-kicker" data-param="drawer_turn_breakdown">Tur Denetçisi</div>
+          <h3 id="sheetTitle" class="sheet-title">Sohbet Detayı</h3>
+          <div id="sheetMeta" class="sheet-meta mono"></div>
+        </div>
+        <button id="sheetCloseBtn" class="glass-btn" type="button" data-i18n="action.close">Kapat</button>
+      </div>
+
+      <div class="sheet-body">
+        <div id="sheetKpis" class="sheet-kpis"></div>
+
+        <div class="sheet-block">
+          <div class="sheet-block-head">
+            <span data-i18n="inspector.ctx_alloc" data-param="col_context">Bağlam Penceresi Dağılımı</span>
+            <span id="sheetCtxCap" class="mono" style="font-size:11px;color:var(--label-sec)">—</span>
+          </div>
+          <div class="ctx-stack">
+            <div id="segInstr" class="ctx-seg-instr" style="width:0%"></div>
+            <div id="segConv" class="ctx-seg-conv" style="width:0%"></div>
+          </div>
+          <div id="sheetCtxLegend" class="ctx-legend mono"></div>
+        </div>
+
+        <div class="sheet-block">
+          <div class="sheet-block-head">
+            <span data-i18n="inspector.trajectory">Tur Bazlı Bağlam Büyümesi</span>
+            <span id="sheetChartRange" class="mono" style="font-size:11px;color:var(--label-sec)"></span>
+          </div>
+          <div id="sheetChart"></div>
+        </div>
+
+        <div class="sheet-block">
+          <div class="sheet-block-head">
+            <span data-i18n="inspector.turns" data-param="drawer_turn_breakdown">Model Turları &amp; Araç Çağrıları</span>
+            <span id="sheetModelTag" class="mono" style="font-size:11px;color:var(--label-sec)">—</span>
+          </div>
+          <table class="turn-table">
+            <thead>
+              <tr>
+                <th id="thTurn" style="width:40px">Tur</th>
+                <th id="thTime" style="width:66px">Saat</th>
+                <th class="r" style="width:70px">Input</th>
+                <th class="r" style="width:74px">Cache</th>
+                <th class="r" style="width:64px">Output</th>
+                <th id="thCtx" class="r" style="width:74px">Bağlam</th>
+                <th id="thTools">Araçlar</th>
+              </tr>
+            </thead>
+            <tbody id="sheetHistory"></tbody>
+          </table>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DEFAULT_PLANS = [
+        { id: "pro", label: "Google AI Pro (1×)", shortLabel: "Pro 1×", multiplier: 1.0 },
+        { id: "ultra-5x", label: "Google AI Ultra (5×)", shortLabel: "Ultra 5×", multiplier: 5.0 },
+        { id: "ultra-20x", label: "Google AI Ultra (20×)", shortLabel: "Ultra 20×", multiplier: 20.0 },
+        { id: "custom", label: "Özel Limit", shortLabel: "Özel", multiplier: null }
+      ];
+
+      const $ = (id) => document.getElementById(id);
+
+      const EN_FALLBACK = {
+        "Bağlanıyor…": "Connecting…",
+        "Duraklat": "Pause",
+        "Devam Et": "Resume",
+        "Duraklatıldı": "Paused",
+        "Örnek Veri": "Demo Data",
+        "API + Disk": "API + Disk",
+        "Disk Modu": "Disk Mode",
+        "Kümülatif Token": "Cumulative Tokens",
+        "Toplam": "Total",
+        "Son senkron": "Last sync",
+        "Çalışıyor": "Running",
+        "Araç çalışıyor…": "Tool running…",
+        "Düşünüyor…": "Thinking…",
+        "İptal": "Cancel",
+        "Kapatıldı": "Closed",
+        "Boşta": "Idle",
+        "Aktif": "Active",
+        "Aktif Yap": "Set Active",
+        "ANA": "MAIN",
+        "Ana Sohbet (Kendi)": "Main Chat (Self)",
+        "ALT AJAN": "SUBAGENT",
+        "Koordinatör": "Coordinator",
+        "Tekil": "Standalone",
+        "Swarm işçisi": "Swarm worker",
+        "Alt ajan": "Subagent",
+        "Tur Denetçisi": "Turn Inspector",
+        "Ana": "Main",
+        "Bağlam": "Context",
+        "Talimat": "Instructions",
+        "Sohbet": "Chat",
+        "Boş": "Free",
+        "Tavan": "Peak",
+        "Tamam": "OK",
+        "Kaydet": "Save",
+        "Sil": "Delete",
+        "Kapat": "Close",
+        "Limitler": "Limits",
+        "Geçmiş": "History",
+        "gözlem": "obs",
+        "bilinmiyor": "unknown",
+        "Adı düzenlemek için tıklayın": "Click to rename",
+        "Adı düzenle": "Rename",
+        "Hesabı kaldır": "Remove account",
+        "Hesap kaldırılsın mı?": "Remove this account?",
+        "Alt ajanları aç/kapat": "Expand/collapse subagents",
+        "Ana sohbet + alt ajanlar toplamı": "Parent chat + subagents cumulative total",
+        "Henüz gözlem kaydı yok.": "No observations recorded yet.",
+        "Model turu kaydı yok": "No model turn records",
+        "Tur kaydı yok": "No turn records",
+        "Yerel transcript.jsonl kaydı bulunamadı.": "No local transcript.jsonl record found.",
+        "Seçili filtre veya arama kriterine uygun sohbet bulunamadı.": "No sessions match the selected filter or search query."
+      };
+
+      function getLang() {
+        if (window.AG_I18N && typeof window.AG_I18N.getLang === "function") {
+          return window.AG_I18N.getLang();
+        }
+        try {
+          return window.localStorage.getItem("ag_lang") || document.documentElement.lang || "tr";
+        } catch (_) {
+          return document.documentElement.lang || "tr";
+        }
+      }
+
+      function t(str) {
+        if (window.AG_I18N && typeof window.AG_I18N.t === "function") {
+          const out = window.AG_I18N.t(str);
+          if (out && out !== str) return out;
+        }
+        if (getLang() === "en" && Object.prototype.hasOwnProperty.call(EN_FALLBACK, str)) {
+          return EN_FALLBACK[str];
+        }
+        return str;
+      }
+
+      function setTextKeepTips(el, text) {
+        if (!el) return;
+        let firstText = null;
+        for (let i = 0; i < el.childNodes.length; i++) {
+          const n = el.childNodes[i];
+          if (n.nodeType === 3) {
+            if (!firstText) {
+              firstText = n;
+              if (n.nodeValue !== text) n.nodeValue = text;
+            } else {
+              n.nodeValue = "";
+            }
+          }
+        }
+        if (!firstText) {
+          el.insertBefore(document.createTextNode(text), el.firstChild);
+        }
+      }
+
+      function syncStaticLocale() {
+        const isEn = getLang() === "en";
+        $("pauseBtn").title = isEn ? "Pause or resume stream (P)" : "Akışı duraklat veya sürdür (P)";
+        $("refreshBtn").title = isEn ? "Refresh now (R)" : "Şimdi yenile (R)";
+        $("syncPct5h").placeholder = isEn ? "5h" : "5s";
+        $("syncPct5h").setAttribute("aria-label", isEn ? "5-hour remaining percentage" : "5 saatlik kalan yüzde");
+        $("syncPct7d").placeholder = isEn ? "7d" : "7g";
+        $("syncPct7d").setAttribute("aria-label", isEn ? "7-day remaining percentage" : "7 günlük kalan yüzde");
+        $("applyLearnedBtn").title = isEn
+          ? "Apply learned Pro 1× base limits to all non-custom accounts"
+          : "Öğrenilen Pro 1× temel limitlerini özel olmayan tüm hesaplara uygula";
+        $("newAccName").placeholder = isEn ? "Account name (e.g. Work / Research)" : "Hesap adı (ör. İş / Araştırma)";
+        $("searchInput").placeholder = isEn ? "Search chat, ID, model or tool…" : "Sohbet, ID, model veya araç ara…";
+        $("searchInput").setAttribute("aria-label", isEn ? "Search sessions" : "Sohbet ara");
+        const opts = $("ctxLimitSelect").options;
+        if (opts.length >= 4) {
+          opts[0].textContent = isEn ? "Cap: Auto" : "Tavan: Otomatik";
+          opts[1].textContent = isEn ? "Cap: 256K" : "Tavan: 256K";
+          opts[2].textContent = isEn ? "Cap: 512K" : "Tavan: 512K";
+          opts[3].textContent = isEn ? "Cap: 1M" : "Tavan: 1M";
+        }
+        $("thTurn").textContent = isEn ? "Turn" : "Tur";
+        $("thTime").textContent = isEn ? "Time" : "Saat";
+        $("thCtx").textContent = isEn ? "Context" : "Bağlam";
+        $("thTools").textContent = isEn ? "Tools" : "Araçlar";
+        $("pauseBtnText").textContent = state.paused ? t("Devam Et") : t("Duraklat");
+      }
+
+      function getLocale() {
+        return getLang() === "en" ? "en-US" : "tr-TR";
+      }
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtNum(n) {
+        if (n == null || isNaN(n)) return "0";
+        const v = Number(n);
+        if (v >= 1_000_000_000) return (v / 1_000_000_000).toFixed(2) + "B";
+        if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + "M";
+        if (v >= 1_000) return (v / 1_000).toFixed(1) + "K";
+        return String(Math.round(v));
+      }
+
+      function fmtExact(n) {
+        return Number(n || 0).toLocaleString(getLocale());
+      }
+
+      function fmtRelative(epochSec) {
+        if (!epochSec) return t("bilinmiyor");
+        const diff = Math.max(0, Math.floor(Date.now() / 1000 - epochSec));
+        const isEn = getLang() === "en";
+        if (diff < 5) return isEn ? "just now" : "az önce";
+        if (diff < 60) return isEn ? `${diff}s ago` : `${diff} sn önce`;
+        if (diff < 3600) return isEn ? `${Math.floor(diff / 60)}m ago` : `${Math.floor(diff / 60)} dk önce`;
+        if (diff < 86400) return isEn ? `${Math.floor(diff / 3600)}h ago` : `${Math.floor(diff / 3600)} sa önce`;
+        return isEn ? `${Math.floor(diff / 86400)}d ago` : `${Math.floor(diff / 86400)} gün önce`;
+      }
+
+      function fmtCountdown(targetEpoch) {
+        if (!targetEpoch) return getLang() === "en" ? "ready" : "hazır";
+        const diff = Math.max(0, Math.floor(targetEpoch - Date.now() / 1000));
+        if (diff <= 0) return getLang() === "en" ? "resetting" : "sıfırlanıyor";
+        const h = Math.floor(diff / 3600);
+        const m = Math.floor((diff % 3600) / 60);
+        if (getLang() === "en") return h > 0 ? `${h}h ${m}m` : `${m}m`;
+        return h > 0 ? `${h}s ${m}dk` : `${m}dk`;
+      }
+
+      function parseTokenLimit(raw) {
+        const cleaned = String(raw || "").trim().replace(/[\s_]/g, "");
+        if (!cleaned) return null;
+        const m = cleaned.match(/^(\d+(?:[.,]\d+)*)([kmb])?$/i);
+        if (!m) return null;
+        let numStr = m[1];
+        const suffix = (m[2] || "").toLowerCase();
+        if (!suffix && /^\d{1,3}(\.\d{3})+$/.test(numStr)) {
+          numStr = numStr.replace(/\./g, "");
+        } else {
+          numStr = numStr.replace(",", ".");
+        }
+        const base = parseFloat(numStr);
+        if (isNaN(base) || base <= 0) return null;
+        const mult = suffix === "b" ? 1_000_000_000 : suffix === "m" ? 1_000_000 : suffix === "k" ? 1_000 : 1;
+        return Math.round(base * mult);
+      }
+
+      function fmtLimitInput(n) {
+        const v = Number(n || 0);
+        if (!v) return "";
+        if (v >= 1_000_000 && v % 100_000 === 0) return `${Number((v / 1_000_000).toFixed(2))}M`;
+        if (v >= 1_000 && v % 1_000 === 0) return `${Math.round(v / 1_000)}K`;
+        return String(Math.round(v));
+      }
+
+      function getPlans(snap) {
+        if (Array.isArray(snap?.plans) && snap.plans.length) return snap.plans;
+        if (Array.isArray(snap?.windowUsage?.plans) && snap.windowUsage.plans.length) return snap.windowUsage.plans;
+        return DEFAULT_PLANS;
+      }
+
+      function buildDemoSnapshot() {
+        const nowSec = Math.floor(Date.now() / 1000);
+        return {
+          mode: "demo",
+          range: state.range || "7d",
+          serverTime: new Date().toISOString(),
+          plans: DEFAULT_PLANS,
+          summary: {
+            runningCount: 2,
+            idleCount: 3,
+            totalTracked: 5,
+            totalChildren: 5,
+            activeTotals: { contextTokens: 432600, totalTokens: 18420000 },
+            allTotals: {
+              totalTokens: 78450000,
+              inputTokens: 11200000,
+              cacheReadTokens: 64400000,
+              outputTokens: 2850000,
+              cacheHitPct: 85.2
+            }
+          },
+          windowUsage: {
+            activeAccountId: "acc-1",
+            plans: DEFAULT_PLANS,
+            accounts: [
+              {
+                id: "acc-1", name: "Ana Hesap", plan: "pro", planLabel: "Google AI Pro (1×)", planShortLabel: "Pro 1×", planMultiplier: 1.0, isActive: true,
+                limit5h: 45000000, limit7d: 360000000,
+                last5h: { remainPct: 76.4, effectiveUsed: 10620000, limit: 45000000, nextRollOffEpoch: nowSec + 9420 },
+                last7d: { remainPct: 68.8, effectiveUsed: 112320000, limit: 360000000, turns: 138 }
+              },
+              {
+                id: "acc-2", name: "Stüdyo Ultra", plan: "ultra-5x", planLabel: "Google AI Ultra (5×)", planShortLabel: "Ultra 5×", planMultiplier: 5.0, isActive: false,
+                limit5h: 225000000, limit7d: 1800000000,
+                last5h: { remainPct: 91.5, effectiveUsed: 19125000, limit: 225000000, nextRollOffEpoch: nowSec + 14800 },
+                last7d: { remainPct: 84.2, effectiveUsed: 284400000, limit: 1800000000, turns: 92 }
+              },
+              {
+                id: "acc-3", name: "Küme 20×", plan: "ultra-20x", planLabel: "Google AI Ultra (20×)", planShortLabel: "Ultra 20×", planMultiplier: 20.0, isActive: false,
+                limit5h: 900000000, limit7d: 7200000000,
+                last5h: { remainPct: 97.1, effectiveUsed: 26100000, limit: 900000000, nextRollOffEpoch: 0 },
+                last7d: { remainPct: 93.4, effectiveUsed: 475200000, limit: 7200000000, turns: 61 }
+              },
+              {
+                id: "acc-4", name: "Test Profili", plan: "custom", planLabel: "Özel Limit", planShortLabel: "Özel", planMultiplier: null, isActive: false,
+                limit5h: 20000000, limit7d: 120000000,
+                last5h: { remainPct: 14.2, effectiveUsed: 17160000, limit: 20000000, nextRollOffEpoch: nowSec + 3120 },
+                last7d: { remainPct: 49.0, effectiveUsed: 61200000, limit: 120000000, turns: 44 }
+              }
+            ],
+            learning: {
+              observationCount: 5,
+              limit5h: 45000000,
+              limit7d: 360000000,
+              consistencyPct: 93,
+              weights: { input: 1.0, cache: 0.1, output: 5.0 },
+              statusText: "Otomatik ağırlık (5 gözlem · 3 çift): In 1.0x · Cache 0.10x · Out 5.0x | Pro 1×: 5s ≈ 45M · 7g ≈ 360M • uyum %93",
+              recent: [
+                { id: "obs-1", accountName: "Ana Hesap", window: "5h", remainPct: 76.4, at: nowSec - 780 },
+                { id: "obs-2", accountName: "Ana Hesap", window: "7d", remainPct: 68.8, at: nowSec - 780 },
+                { id: "obs-3", accountName: "Stüdyo Ultra", window: "5h", remainPct: 91.5, at: nowSec - 4900 }
+              ]
+            }
+          },
+          conversations: [
+            {
+              id: "8a91c4e2-51f0-4c9a-9f18-2b19a7c60101",
+              title: "Apple Liquid Glass & Pro Studio Tema Mimarisi",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 8,
+              effectiveUpdateEpoch: nowSec - 4,
+              hasChildren: true,
+              swarmCount: 3,
+              subagentCount: 1,
+              activeChildrenCount: 2,
+              metrics: {
+                model: "gemini-2.5-pro", currentContextTokens: 118400, contextWindowLimit: 1000000, estInstructionsTokens: 21500,
+                totalTokens: 5420000, totalInputTokens: 690000, totalCacheReadTokens: 4480000, totalOutputTokens: 250000,
+                plannerTurns: 26, stepCount: 74, cacheHitPct: 86.7, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: true,
+                lastTools: ["write_file", "run_command"], sparkline: [32000, 51000, 68000, 84000, 102000, 118400]
+              },
+              cumulativeMetrics: {
+                model: "gemini-2.5-pro", currentContextTokens: 284600, contextWindowLimit: 5000000, estInstructionsTokens: 82000,
+                totalTokens: 12940000, totalInputTokens: 1580000, totalCacheReadTokens: 10740000, totalOutputTokens: 620000,
+                plannerTurns: 68, stepCount: 186, cacheHitPct: 87.2, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: true,
+                lastTools: ["write_file", "run_command"], sparkline: [84000, 132000, 179000, 224000, 258000, 284600]
+              },
+              children: [
+                {
+                  id: "3f21b9c0-7a12-4e8d-9012-112233445566", isChild: true, childKind: "swarm", childLabel: "@apple-architect",
+                  title: "Apple HIG Kuralları ve Tema 18–19 Tasarımı", runState: "RUN_STATE_RUNNING", updateEpoch: nowSec - 6,
+                  metrics: {
+                    model: "gemini-2.5-pro", currentContextTokens: 74200, contextWindowLimit: 1000000, estInstructionsTokens: 21000,
+                    totalTokens: 3180000, totalInputTokens: 380000, totalCacheReadTokens: 2640000, totalOutputTokens: 160000,
+                    plannerTurns: 18, stepCount: 48, cacheHitPct: 87.4, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: true,
+                    lastTools: ["write_file"], sparkline: [26000, 39000, 52000, 63000, 74200]
+                  }
+                },
+                {
+                  id: "5c12e8b0-8a19-4f77-a201-9901f2d4c210", isChild: true, childKind: "swarm", childLabel: "@core-i18n-tips",
+                  title: "İki Dilli TR/EN ve İpucu Altyapısı", runState: "RUN_STATE_RUNNING", updateEpoch: nowSec - 14,
+                  metrics: {
+                    model: "gemini-2.5-pro", currentContextTokens: 58400, contextWindowLimit: 1000000, estInstructionsTokens: 19500,
+                    totalTokens: 2640000, totalInputTokens: 310000, totalCacheReadTokens: 2200000, totalOutputTokens: 130000,
+                    plannerTurns: 14, stepCount: 38, cacheHitPct: 87.6, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: false,
+                    lastTools: ["edit_file"], sparkline: [22000, 34000, 46000, 58400]
+                  }
+                },
+                {
+                  id: "7f04a91e-1d2c-44b8-8b20-10493e88b402", isChild: true, childKind: "subagent", childLabel: "ui-auditor",
+                  title: "1440×900 Taşma & Sözdizimi Denetimi", runState: "RUN_STATE_IDLE", updateEpoch: nowSec - 165,
+                  metrics: {
+                    model: "gemini-2.5-flash", currentContextTokens: 33600, contextWindowLimit: 1000000, estInstructionsTokens: 16200,
+                    totalTokens: 1700000, totalInputTokens: 200000, totalCacheReadTokens: 1420000, totalOutputTokens: 80000,
+                    plannerTurns: 10, stepCount: 26, cacheHitPct: 87.7, lastTools: ["read_file"], sparkline: [18000, 24000, 29000, 33600]
+                  }
+                }
+              ]
+            },
+            {
+              id: "9d22f0a4-7b11-48d3-9a6c-4501bc928311",
+              title: "60fps FLIP Hesap Sürükle-Bırak Motoru",
+              runState: "RUN_STATE_RUNNING",
+              updateEpoch: nowSec - 24,
+              effectiveUpdateEpoch: nowSec - 24,
+              hasChildren: false, swarmCount: 0, subagentCount: 0, activeChildrenCount: 0,
+              metrics: {
+                model: "claude-sonnet-4-5", currentContextTokens: 148000, contextWindowLimit: 200000, estInstructionsTokens: 19200,
+                totalTokens: 5480000, totalInputTokens: 640000, totalCacheReadTokens: 4590000, totalOutputTokens: 250000,
+                plannerTurns: 28, stepCount: 82, cacheHitPct: 87.8, lastStepType: "PLANNER_RESPONSE", lastPlannerHadTools: false,
+                lastTools: ["edit_file"], sparkline: [42000, 69000, 94000, 121000, 148000]
+              }
+            },
+            {
+              id: "4e19b7a2-0c38-4b11-8e77-78123a904f55",
+              title: "Plan-Normalize OLS Kota Regresyon Kalibrasyonu",
+              runState: "RUN_STATE_IDLE",
+              updateEpoch: nowSec - 2850,
+              effectiveUpdateEpoch: nowSec - 2850,
+              hasChildren: false, swarmCount: 0, subagentCount: 0, activeChildrenCount: 0,
+              metrics: {
+                model: "gemini-2.5-pro", currentContextTokens: 96400, contextWindowLimit: 1000000, estInstructionsTokens: 18500,
+                totalTokens: 4120000, totalInputTokens: 510000, totalCacheReadTokens: 3420000, totalOutputTokens: 190000,
+                plannerTurns: 21, stepCount: 61, cacheHitPct: 87.0, lastTools: ["run_command"], sparkline: [30000, 48000, 67000, 82000, 96400]
+              }
+            }
+          ]
+        };
+      }
+
+      function buildDemoHistory(m) {
+        const pts = (m && m.sparkline && m.sparkline.length) ? m.sparkline : [24000, 41000, 58000, 74000];
+        const now = Date.now();
+        return pts.map((ctx, idx) => ({
+          step: (idx + 1) * 3,
+          at: new Date(now - (pts.length - idx) * 85000).toISOString(),
+          input: Math.round(ctx * 0.13),
+          cache: Math.round(ctx * 0.85),
+          output: 1650 + idx * 380,
+          context: ctx,
+          tools: idx === pts.length - 1 ? (m?.lastTools || ["read_file"]) : ["read_file", "edit_file"]
+        }));
+      }
+
+      const state = {
+        snapshot: null,
+        isDemo: false,
+        range: "7d",
+        filter: "all",
+        search: "",
+        ctxLimit: "auto",
+        paused: false,
+        eventSource: null,
+        selectedId: null,
+        expandedIds: new Set(),
+        historyOpen: false,
+        addAccountOpen: false,
+        addingAccount: false,
+        editingLimitAccId: null,
+        confirmDeleteAccId: null,
+        renamingAccId: null,
+        lastActiveAccId: null,
+        lastTableHtml: ""
+      };
+
+      let pendingDndSnap = null;
+      let dndEndBound = false;
+
+      function isDraggingNow() {
+        return Boolean(window.__agDndDragging) || Boolean(window.AccountDnd && typeof window.AccountDnd.isDragging === "function" && window.AccountDnd.isDragging());
+      }
+
+      function reorderSnapshotAccounts(snap, orderedIds) {
+        const wu = snap && snap.windowUsage;
+        if (!wu || !Array.isArray(wu.accounts) || !Array.isArray(orderedIds)) return;
+        const byId = new Map(wu.accounts.map((a) => [a.id, a]));
+        const next = orderedIds.map((id) => byId.get(id)).filter(Boolean);
+        if (next.length === wu.accounts.length) wu.accounts = next;
+      }
+
+      function applyDemoMutation(url, body) {
+        const wu = state.snapshot?.windowUsage;
+        if (!wu) return;
+        const plans = getPlans(state.snapshot);
+        const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
+        const base5 = wu.learning?.limit5h || 45000000;
+        const base7 = wu.learning?.limit7d || 360000000;
+
+        if (url === "/api/accounts/switch") {
+          wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });
+          wu.activeAccountId = body.accountId;
+        } else if (url === "/api/accounts/reorder") {
+          reorderSnapshotAccounts(state.snapshot, body.accountIds);
+        } else if (url === "/api/accounts/add") {
+          if (wu.accounts.length >= 16) return;
+          const p = planMap[body.plan] || planMap.pro;
+          const mult = p.multiplier || 1;
+          const l5 = Math.round(base5 * mult);
+          const l7 = Math.round(base7 * mult);
+          wu.accounts.push({
+            id: "acc-" + Date.now(),
+            name: body.name || `Hesap ${wu.accounts.length + 1}`,
+            isActive: false,
+            plan: p.id, planLabel: p.label, planShortLabel: p.shortLabel, planMultiplier: p.multiplier,
+            limit5h: l5, limit7d: l7,
+            last5h: { remainPct: 100, effectiveUsed: 0, limit: l5, nextRollOffEpoch: 0 },
+            last7d: { remainPct: 100, effectiveUsed: 0, limit: l7, turns: 0 }
+          });
+        } else if (url === "/api/accounts/delete") {
+          if (wu.accounts.length <= 1) return;
+          const wasActive = wu.accounts.find((a) => a.id === body.accountId)?.isActive;
+          wu.accounts = wu.accounts.filter((a) => a.id !== body.accountId);
+          if (wasActive && wu.accounts[0]) {
+            wu.accounts[0].isActive = true;
+            wu.activeAccountId = wu.accounts[0].id;
+          }
+        } else if (url === "/api/accounts/update") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.name) acc.name = body.name;
+          if (body.plan && planMap[body.plan]) {
+            const p = planMap[body.plan];
+            acc.plan = p.id; acc.planLabel = p.label; acc.planShortLabel = p.shortLabel; acc.planMultiplier = p.multiplier;
+            if (p.multiplier) {
+              acc.limit5h = Math.round(base5 * p.multiplier);
+              acc.limit7d = Math.round(base7 * p.multiplier);
+            }
+          }
+          if (body.limit5h) acc.limit5h = body.limit5h;
+          if (body.limit7d) acc.limit7d = body.limit7d;
+          acc.last5h.limit = acc.limit5h;
+          acc.last7d.limit = acc.limit7d;
+        } else if (url === "/api/quota/sync") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (body.remainPct5h != null) {
+            acc.last5h.remainPct = body.remainPct5h;
+            acc.last5h.effectiveUsed = Math.round(acc.limit5h * (1 - body.remainPct5h / 100));
+            wu.learning.recent.unshift({ id: "obs-" + Date.now(), accountName: acc.name, window: "5h", remainPct: body.remainPct5h, at: nowSec });
+          }
+          if (body.remainPct7d != null) {
+            acc.last7d.remainPct = body.remainPct7d;
+            acc.last7d.effectiveUsed = Math.round(acc.limit7d * (1 - body.remainPct7d / 100));
+            wu.learning.recent.unshift({ id: "obs-" + (Date.now() + 1), accountName: acc.name, window: "7d", remainPct: body.remainPct7d, at: nowSec });
+          }
+        } else if (url === "/api/quota/reset") {
+          const acc = wu.accounts.find((a) => a.id === body.accountId);
+          if (!acc) return;
+          if (body.window === "5h") { acc.last5h.remainPct = 100; acc.last5h.effectiveUsed = 0; }
+          if (body.window === "7d") { acc.last7d.remainPct = 100; acc.last7d.effectiveUsed = 0; }
+        } else if (url === "/api/accounts/apply-learned") {
+          wu.accounts.forEach((a) => {
+            if (a.plan !== "custom" && a.planMultiplier) {
+              a.limit5h = Math.round(base5 * a.planMultiplier);
+              a.limit7d = Math.round(base7 * a.planMultiplier);
+              a.last5h.limit = a.limit5h;
+              a.last7d.limit = a.limit7d;
+            }
+          });
+        } else if (url === "/api/observations/delete") {
+          wu.learning.recent = (wu.learning.recent || []).filter((o) => o.id !== body.id);
+        }
+      }
+
+      async function postJson(url, body) {
+        if (!state.isDemo && window.location.protocol !== "file:") {
+          try {
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body)
+            });
+            if (res.ok) {
+              await fetchOnce();
+              return true;
+            }
+          } catch (_) {}
+        }
+        applyDemoMutation(url, body);
+        render(true);
+        return true;
+      }
+
+      function attachAccountDnd(containerEl) {
+        if (!window.AccountDnd || !containerEl) return;
+        if (!dndEndBound) {
+          dndEndBound = true;
+          const onEnded = (info) => {
+            if (!pendingDndSnap) return;
+            const s = pendingDndSnap;
+            pendingDndSnap = null;
+            if (info && info.changed && Array.isArray(info.orderedIds)) {
+              reorderSnapshotAccounts(s, info.orderedIds);
+            }
+            state.snapshot = s;
+            render(true);
+          };
+          if (typeof window.AccountDnd.onDragEnd === "function") {
+            window.AccountDnd.onDragEnd(onEnded);
+          }
+          window.addEventListener("ag:dndend", (ev) => onEnded(ev && ev.detail));
+        }
+        window.AccountDnd.attach(containerEl, {
+          itemSelector: "[data-account-id]",
+          idAttr: "data-account-id",
+          onReorder: async (orderedIds) => {
+            reorderSnapshotAccounts(state.snapshot, orderedIds);
+            if (state.isDemo || window.location.protocol === "file:") {
+              return postJson("/api/accounts/reorder", { accountIds: orderedIds });
+            }
+            const res = await fetch("/api/accounts/reorder", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ accountIds: orderedIds })
+            });
+            return res.ok;
+          }
+        });
+      }
+
+      function renderSparkline(values, isActive) {
+        if (!values || values.length < 2) {
+          return `<span class="mono" style="color:var(--label-ter)">—</span>`;
+        }
+        const w = 60, h = 22, pad = 2.5;
+        const max = Math.max(...values, 1);
+        const min = Math.min(...values, 0);
+        const span = Math.max(max - min, 1);
+        const pts = values.map((v, i) => {
+          const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((v - min) / span) * (h - pad * 2);
+          return [x, y];
+        });
+        const poly = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+        const last = pts[pts.length - 1];
+        const stroke = isActive ? "#007AFF" : "#6E7687";
+        return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:inline-block;vertical-align:middle">
+          <polyline fill="none" stroke="${stroke}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+          <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.2" fill="${stroke}" />
+        </svg>`;
+      }
+
+      function renderAccounts(snap, force = false) {
+        const wu = snap.windowUsage;
+        if (!wu || !wu.accounts) return;
+
+        $("accCountBadge").textContent = `${wu.accounts.length} / 16`;
+        $("toggleAddAccBtn").disabled = wu.accounts.length >= 16;
+
+        const plans = getPlans(snap);
+        const newPlanSel = $("newAccPlan");
+        if (!newPlanSel.options.length) {
+          newPlanSel.innerHTML = plans.map((p) => `<option value="${esc(p.id)}">${esc(p.label || p.shortLabel)}</option>`).join("");
+        }
+
+        const grid = $("accountsGrid");
+        const activeEl = document.activeElement;
+        const interacting = !force && (
+          Boolean(state.confirmDeleteAccId) ||
+          Boolean(state.renamingAccId) ||
+          isDraggingNow() ||
+          (activeEl && grid.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "SELECT"))
+        );
+
+        if (!interacting) {
+          const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
+          const canDelete = wu.accounts.length > 1;
+          const isEn = getLang() === "en";
+
+          grid.innerHTML = wu.accounts.map((acc) => {
+            const w5 = acc.last5h || {};
+            const w7 = acc.last7d || {};
+            const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
+            const p7 = Math.max(0, Math.min(100, Number(w7.remainPct ?? 100)));
+            const cls5 = p5 <= 15 ? "crit" : p5 <= 35 ? "warn" : "ok";
+            const cls7 = p7 <= 15 ? "crit" : p7 <= 35 ? "warn" : "ok";
+
+            const planId = planById[acc.plan] ? acc.plan : "pro";
+            const isCustom = planId === "custom";
+            const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
+            const isConfirmDel = canDelete && state.confirmDeleteAccId === acc.id;
+            const isRenaming = state.renamingAccId === acc.id;
+
+            const planOpts = plans.map((p) =>
+              `<option value="${esc(p.id)}" ${p.id === planId ? "selected" : ""}>${esc(p.shortLabel || p.label)}</option>`
+            ).join("");
+
+            const headHtml = isRenaming
+              ? `<div style="display:flex;gap:5px;width:100%">
+                   <input class="glass-input" style="height:24px;flex:1;min-width:0;padding:0 7px" data-rename-inp="${esc(acc.id)}" type="text" value="${esc(acc.name)}" maxlength="40" />
+                   <button class="glass-btn primary rect" style="height:24px;padding:0 8px;font-size:11px" data-act="save-rename" data-acc="${esc(acc.id)}" type="button">${esc(t("Tamam"))}</button>
+                 </div>`
+              : `<div class="acc-ident">
+                   <span class="s-dot ${acc.isActive ? "ok" : ""}"></span>
+                   <span class="acc-name" data-act="start-rename" data-acc="${esc(acc.id)}" title="${esc(t("Adı düzenlemek için tıklayın"))}">${esc(acc.name)}</span>
+                   <button class="icon-micro" data-act="start-rename" data-acc="${esc(acc.id)}" type="button" title="${esc(t("Adı düzenle"))}">
+                     <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2 10h2.2l5.3-5.3-2.2-2.2L2 7.8V10z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
+                   </button>
+                 </div>
+                 <div class="acc-actions">
+                   ${acc.isActive
+                     ? `<span class="active-tag">${esc(t("Aktif"))}</span>`
+                     : `<button class="glass-btn rect" style="height:22px;padding:0 8px;font-size:10.5px" data-act="switch" data-acc="${esc(acc.id)}" type="button">${esc(t("Aktif Yap"))}</button>`}
+                   ${canDelete
+                     ? `<button class="icon-micro del" data-act="ask-del" data-acc="${esc(acc.id)}" type="button" title="${esc(t("Hesabı kaldır"))}">
+                          <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                        </button>`
+                     : ""}
+                 </div>`;
+
+            const confirmHtml = isConfirmDel
+              ? `<div class="acc-inline-panel warn">
+                   <span>${esc(t("Hesap kaldırılsın mı?"))}</span>
+                   <div style="display:inline-flex;gap:4px">
+                     <button class="glass-btn danger rect" style="height:21px;padding:0 8px;font-size:10.5px" data-act="confirm-del" data-acc="${esc(acc.id)}" type="button">${esc(t("Sil"))}</button>
+                     <button class="glass-btn rect" style="height:21px;padding:0 8px;font-size:10.5px" data-act="cancel-del" data-acc="${esc(acc.id)}" type="button">${esc(t("İptal"))}</button>
+                   </div>
+                 </div>`
+              : "";
+
+            const limitEditorHtml = isEditingLimits
+              ? `<div class="acc-inline-panel" data-limit-editor="${esc(acc.id)}">
+                   <label class="mono" style="font-size:10.5px">5s <input class="glass-input mono" data-lim5 type="text" value="${esc(fmtLimitInput(w5.limit || acc.limit5h))}" placeholder="45M" /></label>
+                   <label class="mono" style="font-size:10.5px">7g <input class="glass-input mono" data-lim7 type="text" value="${esc(fmtLimitInput(w7.limit || acc.limit7d))}" placeholder="360M" /></label>
+                   <button class="glass-btn primary rect" style="height:23px;padding:0 8px;font-size:10.5px" data-act="save-limits" data-acc="${esc(acc.id)}" type="button">${esc(t("Kaydet"))}</button>
+                 </div>`
+              : "";
+
+            return `<article class="acc-card ${acc.isActive ? "active" : ""}" data-account-id="${esc(acc.id)}" role="listitem">
+              <div class="acc-head">${headHtml}</div>
+              ${confirmHtml}
+              <div class="acc-plan-row">
+                <select class="glass-select" data-plan-sel="${esc(acc.id)}" data-param="plan_tier" aria-label="${esc(acc.name)}">${planOpts}</select>
+                ${isCustom
+                  ? `<button class="glass-btn subtle rect" style="height:22px;padding:0 8px;font-size:10.5px" data-act="toggle-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" type="button">${esc(isEditingLimits ? t("Kapat") : t("Limitler"))}</button>`
+                  : `<span class="plan-cap-lbl mono">${fmtNum(w5.limit || acc.limit5h)} / ${isEn ? "5h" : "5s"}</span>`}
+              </div>
+              ${limitEditorHtml}
+              <div class="quota-meters">
+                <div class="q-meter">
+                  <div class="q-meter-top">
+                    <span class="q-win-lbl" data-param="quota_5h_window">${isEn ? "5-Hour Window" : "5 Saatlik"}</span>
+                    <span class="q-pct mono ${cls5}">${p5.toFixed(1)}%</span>
+                  </div>
+                  <div class="optical-track"><div class="optical-fill ${cls5}" style="width:${p5.toFixed(1)}%"></div></div>
+                  <div class="q-foot mono">
+                    <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                    <span>${fmtCountdown(w5.nextRollOffEpoch)}</span>
+                  </div>
+                </div>
+                <div class="q-meter">
+                  <div class="q-meter-top">
+                    <span class="q-win-lbl" data-param="quota_7d_window">${isEn ? "7-Day Window" : "7 Günlük"}</span>
+                    <span class="q-pct mono ${cls7}">${p7.toFixed(1)}%</span>
+                  </div>
+                  <div class="optical-track"><div class="optical-fill ${cls7}" style="width:${p7.toFixed(1)}%"></div></div>
+                  <div class="q-foot mono">
+                    <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                    <span>${fmtExact(w7.turns || 0)} ${isEn ? "turns" : "tur"}</span>
+                  </div>
+                </div>
+              </div>
+            </article>`;
+          }).join("");
+
+          grid.querySelectorAll("[data-plan-sel]").forEach((sel) => {
+            sel.addEventListener("change", async () => {
+              const accId = sel.dataset.planSel;
+              const plan = sel.value;
+              sel.blur();
+              if (plan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
+              await postJson("/api/accounts/update", { accountId: accId, plan });
+            });
+          });
+
+          grid.querySelectorAll("[data-rename-inp]").forEach((inp) => {
+            inp.focus();
+            inp.select();
+            inp.addEventListener("keydown", async (ev) => {
+              if (ev.key === "Enter") {
+                const name = inp.value.trim();
+                const accId = inp.dataset.renameInp;
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderAccounts(state.snapshot, true);
+              } else if (ev.key === "Escape") {
+                state.renamingAccId = null;
+                renderAccounts(state.snapshot, true);
+              }
+            });
+          });
+
+          grid.querySelectorAll("[data-act]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const act = btn.dataset.act;
+              const accId = btn.dataset.acc;
+              if (act === "switch") {
+                await postJson("/api/accounts/switch", { accountId: accId });
+              } else if (act === "start-rename") {
+                state.renamingAccId = accId;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "save-rename") {
+                const inp = grid.querySelector(`[data-rename-inp="${CSS.escape(accId)}"]`);
+                const name = inp ? inp.value.trim() : "";
+                state.renamingAccId = null;
+                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                else renderAccounts(state.snapshot, true);
+              } else if (act === "ask-del") {
+                state.confirmDeleteAccId = state.confirmDeleteAccId === accId ? null : accId;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "cancel-del") {
+                state.confirmDeleteAccId = null;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "confirm-del") {
+                state.confirmDeleteAccId = null;
+                if (state.editingLimitAccId === accId) state.editingLimitAccId = null;
+                await postJson("/api/accounts/delete", { accountId: accId });
+              } else if (act === "toggle-limits") {
+                state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+                renderAccounts(state.snapshot, true);
+              } else if (act === "save-limits") {
+                const box = grid.querySelector(`[data-limit-editor="${CSS.escape(accId)}"]`);
+                const l5 = parseTokenLimit(box?.querySelector("[data-lim5]")?.value);
+                const l7 = parseTokenLimit(box?.querySelector("[data-lim7]")?.value);
+                if (!l5 && !l7) return;
+                const payload = { accountId: accId, plan: "custom" };
+                if (l5) payload.limit5h = l5;
+                if (l7) payload.limit7d = l7;
+                state.editingLimitAccId = null;
+                await postJson("/api/accounts/update", payload);
+              }
+            });
+          });
+        }
+
+        attachAccountDnd(grid);
+        renderCalibration(wu);
+      }
+
+      function renderCalibration(wu) {
+        const accounts = wu.accounts || [];
+        const sel = $("syncAccSelect");
+        const prevVal = sel.value;
+        const activeChanged = wu.activeAccountId && wu.activeAccountId !== state.lastActiveAccId;
+        state.lastActiveAccId = wu.activeAccountId || state.lastActiveAccId;
+
+        if (document.activeElement !== sel) {
+          sel.innerHTML = accounts.map((a) =>
+            `<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.planShortLabel || "Pro 1×")}${a.isActive ? ` (${t("Aktif")})` : ""}</option>`
+          ).join("");
+          if (activeChanged && accounts.some((a) => a.id === wu.activeAccountId)) {
+            sel.value = wu.activeAccountId;
+          } else if (prevVal && accounts.some((a) => a.id === prevVal)) {
+            sel.value = prevVal;
+          } else if (wu.activeAccountId) {
+            sel.value = wu.activeAccountId;
+          }
+        }
+
+        const learn = wu.learning || {};
+        const fallbackOls = `Pro 1× (${learn.observationCount || 0} ${t("gözlem")}): 5s ~ ${fmtNum(learn.limit5h || 0)} · 7g ~ ${fmtNum(learn.limit7d || 0)}`;
+        $("modelStatusText").textContent = learn.statusText ? t(learn.statusText) : fallbackOls;
+
+        const recents = learn.recent || [];
+        $("historyToggleBtn").textContent = `${t("Geçmiş")} (${recents.length})`;
+        const obsEl = $("obsList");
+        obsEl.classList.toggle("open", state.historyOpen);
+        obsEl.innerHTML = recents.length
+          ? recents.slice(0, 14).map((o) => {
+              const tm = o.at ? new Date(o.at * 1000).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
+              const winLbl = o.window === "5h" ? (getLang() === "en" ? "5h" : "5s") : (getLang() === "en" ? "7d" : "7g");
+              return `<div class="obs-row mono">
+                <span>${esc(o.accountName)} · ${winLbl} <strong style="color:var(--label)">${o.remainPct}%</strong> · ${tm}</span>
+                <button class="obs-del-btn" data-del-obs="${esc(o.id)}" type="button" title="${esc(t("Sil"))}">×</button>
+              </div>`;
+            }).join("")
+          : `<div style="font-size:11px;color:var(--label-ter);padding:3px 4px">${esc(t("Henüz gözlem kaydı yok."))}</div>`;
+
+        obsEl.querySelectorAll("[data-del-obs]").forEach((b) => {
+          b.addEventListener("click", () => postJson("/api/observations/delete", { id: b.dataset.delObs }));
+        });
+      }
+
+      function resolveCtxLimit(m, mult = 1, isCum = false) {
+        const safeMult = Math.max(1, Number(mult) || 1);
+        if (state.ctxLimit === "auto") {
+          if (isCum && m && m.contextWindowLimit) return Number(m.contextWindowLimit);
+          return Number(m?.contextWindowLimit || 512000) * safeMult;
+        }
+        return Number(state.ctxLimit) * safeMult;
+      }
+
+      function render(forceAccounts = false) {
+        const snap = state.snapshot;
+        if (!snap) return;
+
+        const dot = $("connDot");
+        const modeText = $("modeText");
+        if (state.paused) {
+          dot.className = "s-dot warn";
+          setTextKeepTips(modeText, t("Duraklatıldı"));
+        } else if (state.isDemo || snap.mode === "demo") {
+          dot.className = "s-dot warn";
+          setTextKeepTips(modeText, t("Örnek Veri"));
+        } else if (snap.mode === "hybrid") {
+          dot.className = "s-dot ok";
+          setTextKeepTips(modeText, t("API + Disk"));
+        } else {
+          dot.className = "s-dot warn";
+          setTextKeepTips(modeText, t("Disk Modu"));
+        }
+
+        const s = snap.summary;
+        const isEn = getLang() === "en";
+        const rMap = isEn ? { "24h": "24h", "7d": "7d", "all": "All" } : { "24h": "24s", "7d": "7g", "all": "Tümü" };
+        const activeRange = snap.range || state.range || "7d";
+        setTextKeepTips($("kpiAllLabel"), `${t("Kümülatif Token")} (${rMap[activeRange] || (isEn ? "7d" : "7g")})`);
+        $("kpiRunning").textContent = String(s.runningCount);
+        $("kpiRunningSub").textContent = isEn
+          ? `${s.idleCount} idle · ${s.totalTracked} main` + (s.totalChildren ? ` (+${s.totalChildren} agents)` : "")
+          : `${s.idleCount} boşta · ${s.totalTracked} ana` + (s.totalChildren ? ` (+${s.totalChildren} alt)` : "");
+        $("kpiActiveCtx").textContent = fmtNum(s.activeTotals.contextTokens);
+        $("kpiActiveTok").textContent = `${t("Toplam")}: ${fmtNum(s.activeTotals.totalTokens)}`;
+        $("kpiAllTotal").textContent = fmtNum(s.allTotals.totalTokens);
+        $("kpiAllBreakdown").textContent = `In:${fmtNum(s.allTotals.inputTokens)} · Ca:${fmtNum(s.allTotals.cacheReadTokens)} · Out:${fmtNum(s.allTotals.outputTokens)}`;
+        $("kpiCacheHit").textContent = `${s.allTotals.cacheHitPct}%`;
+        $("kpiLastSync").textContent = `${t("Son senkron")}: ${new Date(snap.serverTime || Date.now()).toLocaleTimeString(getLocale())}`;
+
+        renderAccounts(snap, forceAccounts);
+
+        const q = state.search.trim().toLowerCase();
+        const filtered = (snap.conversations || []).filter((c) => {
+          const effM = c.hasChildren && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          if (state.filter === "running" && c.runState !== "RUN_STATE_RUNNING" && c.runState !== "RUN_STATE_CANCELLING" && (c.activeChildrenCount || 0) === 0) {
+            return false;
+          }
+          if (state.filter === "highctx" && (!effM || effM.currentContextTokens < 100000)) {
+            return false;
+          }
+          if (q) {
+            const kidHay = (c.children || []).flatMap((ch) => [ch.title, ch.childLabel, ch.id, ch.metrics?.model || "", ...(ch.metrics?.lastTools || [])]);
+            const hay = [c.title, c.id, c.metrics?.model || "", ...(c.metrics?.lastTools || []), ...kidHay].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const tbody = $("convBody");
+        if (!filtered.length) {
+          const emptyHtml = `<tr><td colspan="8" class="empty-row">${esc(t("Seçili filtre veya arama kriterine uygun sohbet bulunamadı."))}</td></tr>`;
+          if (state.lastTableHtml !== emptyHtml) {
+            state.lastTableHtml = emptyHtml;
+            tbody.innerHTML = emptyHtml;
+          }
+          return;
+        }
+
+        const buildStatus = (runState, m, activeKids, isKilled) => {
+          if (runState === "RUN_STATE_RUNNING") {
+            const phase = m ? (m.lastStepType === "PLANNER_RESPONSE" && m.lastPlannerHadTools ? t("Araç çalışıyor…") : t("Düşünüyor…")) : t("Aktif");
+            return `<span class="st-inline running"><span class="s-dot ok"></span>${esc(t("Çalışıyor"))}</span><span class="st-sub">${esc(phase)}</span>`;
+          }
+          if (runState === "RUN_STATE_CANCELLING") {
+            return `<span class="st-inline warn"><span class="s-dot warn"></span>${esc(t("İptal"))}</span>`;
+          }
+          if (activeKids > 0) {
+            return `<span class="st-inline running"><span class="s-dot ok"></span>${esc(t("ALT AJAN"))} (${activeKids})</span>`;
+          }
+          if (isKilled) {
+            return `<span class="st-inline idle"><span class="s-dot"></span>${esc(t("Kapatıldı"))}</span>`;
+          }
+          return `<span class="st-inline idle"><span class="s-dot"></span>${esc(t("Boşta"))}</span>`;
+        };
+
+        const buildMetrics = (m, isCum, mult, isActive) => {
+          const ctx = m ? m.currentContextTokens : 0;
+          const cap = resolveCtxLimit(m, mult, isCum);
+          const pct = cap > 0 ? Math.min(100, Math.round((ctx / cap) * 100)) : 0;
+          const fillCls = pct >= 80 ? "crit" : pct >= 55 ? "warn" : "";
+          const sigma = isCum ? `<span class="sigma-mark" data-param="col_sigma_rollup" title="${esc(t("Ana sohbet + alt ajanlar toplamı"))}">Σ</span>` : "";
+          const modelStr = m?.model ? esc(m.model) : "—";
+          const toolStr = (m?.lastTools && m.lastTools.length) ? esc(m.lastTools.slice(0, 2).join(", ")) : "";
+          const cacheClr = m ? (m.cacheHitPct >= 60 ? "var(--green)" : m.cacheHitPct >= 25 ? "var(--orange)" : "var(--label-sec)") : "var(--label-ter)";
+
+          return {
+            modelTd: `<div class="mono" style="font-size:11.5px;font-weight:500">${modelStr}</div>` +
+                     (toolStr ? `<div class="session-meta mono">${toolStr}</div>` : ""),
+            ctxTd: `<div class="ctx-top mono"><span><strong>${fmtNum(ctx)}</strong>${sigma}</span><span style="color:var(--label-sec)">${pct}%</span></div>` +
+                   `<div class="optical-track" style="height:5px"><div class="optical-fill ${fillCls}" style="width:${pct}%"></div></div>`,
+            tokTd: m
+              ? `<div class="tok-main mono">${fmtNum(m.totalTokens)}${sigma} <span style="font-weight:400;color:var(--label-ter)">(${m.plannerTurns}t)</span></div>` +
+                `<div class="tok-sub mono">In:${fmtNum(m.totalInputTokens)} · Ca:${fmtNum(m.totalCacheReadTokens)} · Out:${fmtNum(m.totalOutputTokens)}</div>`
+              : `<span style="color:var(--label-ter)">—</span>`,
+            cacheTd: m ? `<span class="mono" style="font-weight:600;color:${cacheClr}">${m.cacheHitPct}%</span>` : "—",
+            sparkTd: renderSparkline(m?.sparkline, isActive)
+          };
+        };
+
+        const rowsHtml = filtered.map((c) => {
+          const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
+          const isExp = hasKids && state.expandedIds.has(c.id);
+          const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
+          const isRowActive = c.runState === "RUN_STATE_RUNNING" || (c.activeChildrenCount || 0) > 0;
+          const isSel = !hasKids && state.selectedId === c.id;
+          const mult = hasKids ? (1 + c.children.length) : 1;
+          const cells = buildMetrics(m, hasKids, mult, isRowActive);
+          const effEpoch = c.effectiveUpdateEpoch || c.updateEpoch;
+
+          const discBtn = hasKids
+            ? `<button class="disc-btn" data-disc="${esc(c.id)}" type="button" aria-label="${esc(t("Alt ajanları aç/kapat"))}">
+                 <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
+                   <path d="${isExp ? "M2 3.5L5 6.8L8 3.5" : "M3.5 2L6.8 5L3.5 8"}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                 </svg>
+               </button>`
+            : "";
+
+          const agentsCell = hasKids
+            ? `<div style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow:hidden">
+                 ${c.swarmCount > 0 ? `<span class="role-tag swarm">${c.swarmCount} Swarm</span>` : ""}
+                 ${c.subagentCount > 0 ? `<span class="role-tag sub">${c.subagentCount} ${isEn ? "Sub" : "Alt"}</span>` : ""}
+               </div>`
+            : `<span style="font-size:11px;color:var(--label-ter)">${esc(t("Tekil"))}</span>`;
+
+          const mainRow = `<tr class="${isSel ? "is-selected" : ""}" data-row-id="${esc(c.id)}" data-has-kids="${hasKids ? "1" : "0"}">
+            <td>${buildStatus(c.runState, m, hasKids ? (c.activeChildrenCount || 0) : 0, false)}</td>
+            <td>
+              <div class="session-main">${discBtn}<span class="session-title" title="${esc(c.title)}">${esc(c.title)}</span></div>
+              <div class="session-meta mono">${esc(c.id.slice(0, 8))} · ${fmtRelative(effEpoch)}${m ? ` · ${m.stepCount} ${isEn ? "steps" : "adım"}` : ""}</div>
+            </td>
+            <td>${agentsCell}</td>
+            <td>${cells.modelTd}</td>
+            <td>${cells.ctxTd}</td>
+            <td>${cells.tokTd}</td>
+            <td class="r">${cells.cacheTd}</td>
+            <td class="r spark-cell">${cells.sparkTd}</td>
+          </tr>`;
+
+          if (!isExp) return mainRow;
+
+          const ownSel = state.selectedId === c.id;
+          const ownCells = buildMetrics(c.metrics, false, 1, c.runState === "RUN_STATE_RUNNING");
+          const selfRow = `<tr class="child-row ${ownSel ? "is-selected" : ""}" data-inspect-id="${esc(c.id)}">
+            <td>${buildStatus(c.runState, c.metrics, 0, false)}</td>
+            <td style="padding-left:28px">
+              <div class="session-main">
+                <span class="role-tag self">${esc(t("ANA"))}</span>
+                <span class="session-title">${esc(t("Ana Sohbet (Kendi)"))}</span>
+              </div>
+              <div class="session-meta mono">${esc(c.id.slice(0, 8))} · ${fmtRelative(c.updateEpoch)}</div>
+            </td>
+            <td><span style="font-size:11px;color:var(--label-ter)">${esc(t("Koordinatör"))}</span></td>
+            <td>${ownCells.modelTd}</td>
+            <td>${ownCells.ctxTd}</td>
+            <td>${ownCells.tokTd}</td>
+            <td class="r">${ownCells.cacheTd}</td>
+            <td class="r spark-cell">${ownCells.sparkTd}</td>
+          </tr>`;
+
+          const kidRows = c.children.map((ch) => {
+            const isSwarm = ch.childKind === "swarm";
+            const kSel = state.selectedId === ch.id;
+            const kCells = buildMetrics(ch.metrics, false, 1, ch.runState === "RUN_STATE_RUNNING");
+            const kTitle = ch.childLabel || ch.title || ch.id.slice(0, 8);
+            return `<tr class="child-row ${kSel ? "is-selected" : ""}" data-inspect-id="${esc(ch.id)}">
+              <td>${buildStatus(ch.runState, ch.metrics, 0, Boolean(ch.isKilled))}</td>
+              <td style="padding-left:28px">
+                <div class="session-main">
+                  <span class="role-tag ${isSwarm ? "swarm" : "sub"}">${isSwarm ? "SWARM" : esc(t("ALT AJAN"))}</span>
+                  <span class="session-title" title="${esc(kTitle)}">${esc(kTitle)}</span>
+                </div>
+                <div class="session-meta mono">${esc(ch.id.slice(0, 8))} · ${fmtRelative(ch.updateEpoch)}</div>
+              </td>
+              <td><span style="font-size:11px;color:var(--label-ter)">${isSwarm ? esc(t("Swarm işçisi")) : esc(t("Alt ajan"))}</span></td>
+              <td>${kCells.modelTd}</td>
+              <td>${kCells.ctxTd}</td>
+              <td>${kCells.tokTd}</td>
+              <td class="r">${kCells.cacheTd}</td>
+              <td class="r spark-cell">${kCells.sparkTd}</td>
+            </tr>`;
+          }).join("");
+
+          return mainRow + selfRow + kidRows;
+        }).join("");
+
+        if (state.lastTableHtml !== rowsHtml) {
+          state.lastTableHtml = rowsHtml;
+          tbody.innerHTML = rowsHtml;
+        }
+      }
+
+      function findConv(convId) {
+        for (const c of (state.snapshot?.conversations || [])) {
+          if (c.id === convId) return { conv: c, parent: null };
+          for (const ch of (c.children || [])) {
+            if (ch.id === convId) return { conv: ch, parent: c };
+          }
+        }
+        return { conv: null, parent: null };
+      }
+
+      function renderTrajectoryChart(history) {
+        if (!history || !history.length) {
+          $("sheetChartRange").textContent = "";
+          return `<div style="padding:20px 0;text-align:center;color:var(--label-ter);font-size:12px">${esc(t("Model turu kaydı yok"))}</div>`;
+        }
+        const w = 540, h = 136, padX = 12, padY = 12;
+        const vals = history.map((x) => x.context || 0);
+        const max = Math.max(...vals, 1);
+        $("sheetChartRange").textContent = `${t("Tavan")}: ${fmtNum(max)} (${history.length}t)`;
+        const pts = vals.map((v, i) => {
+          const x = vals.length === 1 ? w / 2 : padX + (i / (vals.length - 1)) * (w - padX * 2);
+          const y = h - padY - (v / max) * (h - padY * 2);
+          return [x, y];
+        });
+        const poly = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+        const area = `${pts[0][0].toFixed(1)},${(h - padY).toFixed(1)} ${poly} ${pts[pts.length - 1][0].toFixed(1)},${(h - padY).toFixed(1)}`;
+        const dots = pts.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="#007AFF" stroke="#FFFFFF" stroke-width="1" />`).join("");
+        return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
+          <line x1="${padX}" y1="${(h / 2).toFixed(1)}" x2="${w - padX}" y2="${(h / 2).toFixed(1)}" stroke="rgba(60,60,67,0.12)" stroke-dasharray="3,3" />
+          <line x1="${padX}" y1="${(h - padY).toFixed(1)}" x2="${w - padX}" y2="${(h - padY).toFixed(1)}" stroke="rgba(60,60,67,0.16)" />
+          <polygon points="${area}" fill="rgba(0,122,255,0.09)" />
+          <polyline fill="none" stroke="#007AFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+          ${dots}
+        </svg>`;
+      }
+
+      async function inspectConversation(convId) {
+        state.selectedId = convId;
+        const scrim = $("sheetScrim");
+        scrim.classList.add("open");
+        scrim.setAttribute("aria-hidden", "false");
+        render();
+
+        const { conv, parent } = findConv(convId);
+        if (conv && conv.isChild) {
+          const kind = conv.childKind === "swarm" ? "SWARM" : t("ALT AJAN");
+          setTextKeepTips($("sheetKicker"), kind);
+          $("sheetTitle").textContent = conv.childLabel || conv.title || convId.slice(0, 8);
+          $("sheetMeta").textContent = `${convId.slice(0, 8)}` + (parent ? ` · ${t("Ana")}: ${parent.title.slice(0, 42)}` : "");
+        } else {
+          setTextKeepTips($("sheetKicker"), t("Tur Denetçisi"));
+          $("sheetTitle").textContent = conv?.title || convId;
+          $("sheetMeta").textContent = convId;
+        }
+
+        let metrics = conv?.metrics || null;
+        let history = [];
+
+        if (!state.isDemo && window.location.protocol !== "file:") {
+          try {
+            const res = await fetch(`/api/conversation/${encodeURIComponent(convId)}`);
+            if (res.ok) {
+              const data = await res.json();
+              metrics = data.metrics || metrics;
+              history = data.history || [];
+            }
+          } catch (_) {}
+        }
+        if (!history.length && metrics) history = buildDemoHistory(metrics);
+
+        if (!metrics) {
+          $("sheetHistory").innerHTML = `<tr><td colspan="7" class="empty-row">${esc(t("Yerel transcript.jsonl kaydı bulunamadı."))}</td></tr>`;
+          return;
+        }
+
+        $("sheetModelTag").textContent = metrics.model || "—";
+        $("sheetKpis").innerHTML = `
+          <div class="sheet-kpi"><div class="sheet-kpi-k">${esc(t("Bağlam"))}</div><div class="sheet-kpi-v mono">${fmtNum(metrics.currentContextTokens)}</div></div>
+          <div class="sheet-kpi"><div class="sheet-kpi-k">${esc(t("Toplam"))}</div><div class="sheet-kpi-v mono">${fmtNum(metrics.totalTokens)}</div></div>
+          <div class="sheet-kpi"><div class="sheet-kpi-k">Cache %</div><div class="sheet-kpi-v mono">${metrics.cacheHitPct}%</div></div>
+          <div class="sheet-kpi"><div class="sheet-kpi-k">Input</div><div class="sheet-kpi-v mono">${fmtNum(metrics.totalInputTokens)}</div></div>
+          <div class="sheet-kpi"><div class="sheet-kpi-k">Cache</div><div class="sheet-kpi-v mono">${fmtNum(metrics.totalCacheReadTokens)}</div></div>
+          <div class="sheet-kpi"><div class="sheet-kpi-k">Output</div><div class="sheet-kpi-v mono">${fmtNum(metrics.totalOutputTokens)}</div></div>
+        `;
+
+        const ctxVal = Number(metrics.currentContextTokens || 0);
+        const ctxCap = state.ctxLimit === "auto" ? Number(metrics.contextWindowLimit || 512000) : Number(state.ctxLimit);
+        const estInstr = Math.min(ctxVal, Number(metrics.estInstructionsTokens || 0));
+        const estConv = Math.max(0, ctxVal - estInstr);
+        const estFree = Math.max(0, ctxCap - ctxVal);
+        const usedPct = ctxCap > 0 ? Math.min(100, Math.round((ctxVal / ctxCap) * 100)) : 0;
+        const instrPct = ctxCap > 0 ? Math.min(100, (estInstr / ctxCap) * 100) : 0;
+        const convPct = ctxCap > 0 ? Math.min(Math.max(0, 100 - instrPct), (estConv / ctxCap) * 100) : 0;
+
+        $("sheetCtxCap").textContent = `${usedPct}% (${fmtNum(ctxVal)} / ${fmtNum(ctxCap)})`;
+        $("segInstr").style.width = `${instrPct.toFixed(2)}%`;
+        const segConv = $("segConv");
+        segConv.style.width = `${convPct.toFixed(2)}%`;
+        segConv.className = "ctx-seg-conv" + (usedPct >= 80 ? " crit" : usedPct >= 55 ? " warn" : "");
+        $("sheetCtxLegend").innerHTML = `
+          <span data-param="drawer_base_instructions"><i class="legend-dot" style="background:var(--blue)"></i>${esc(t("Talimat"))}: ${fmtNum(estInstr)}</span>
+          <span data-param="drawer_conv_tokens"><i class="legend-dot" style="background:${usedPct >= 80 ? "var(--red-bright)" : usedPct >= 55 ? "var(--orange-bright)" : "var(--green-bright)"}"></i>${esc(t("Sohbet"))}: ${fmtNum(estConv)}</span>
+          <span data-param="drawer_free_context"><i class="legend-dot" style="background:rgba(15,23,42,0.16)"></i>${esc(t("Boş"))}: ${fmtNum(estFree)}</span>
+        `;
+
+        $("sheetChart").innerHTML = renderTrajectoryChart(history);
+
+        const rev = [...history].reverse().slice(0, 40);
+        $("sheetHistory").innerHTML = rev.length
+          ? rev.map((h) => {
+              const tm = h.at ? new Date(h.at).toLocaleTimeString(getLocale()) : "—";
+              return `<tr class="mono">
+                <td>${h.step}</td>
+                <td>${tm}</td>
+                <td class="r">${fmtExact(h.input)}</td>
+                <td class="r">${fmtExact(h.cache)}</td>
+                <td class="r">${fmtExact(h.output)}</td>
+                <td class="r"><strong>${fmtNum(h.context)}</strong></td>
+                <td style="font-family:var(--font-ui)" title="${esc((h.tools || []).join(", "))}">${esc((h.tools || []).join(", ") || "—")}</td>
+              </tr>`;
+            }).join("")
+          : `<tr><td colspan="7" class="empty-row">${esc(t("Tur kaydı yok"))}</td></tr>`;
+      }
+
+      function closeSheet() {
+        state.selectedId = null;
+        const scrim = $("sheetScrim");
+        scrim.classList.remove("open");
+        scrim.setAttribute("aria-hidden", "true");
+        render();
+      }
+
+      async function fetchOnce(targetRange = state.range) {
+        if (window.location.protocol === "file:") {
+          state.isDemo = true;
+          state.snapshot = buildDemoSnapshot();
+          render(true);
+          return;
+        }
+        try {
+          const res = await fetch(`/api/snapshot?range=${encodeURIComponent(targetRange)}`, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (targetRange !== state.range) return;
+          state.isDemo = false;
+          state.snapshot = data;
+          render();
+          if (state.selectedId) inspectConversation(state.selectedId);
+        } catch (_) {
+          if (!state.snapshot) {
+            state.isDemo = true;
+            state.snapshot = buildDemoSnapshot();
+            render(true);
+          }
+        }
+      }
+
+      function connectSSE() {
+        if (window.location.protocol === "file:") {
+          state.isDemo = true;
+          state.snapshot = buildDemoSnapshot();
+          render(true);
+          return;
+        }
+        if (state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        }
+        if (state.paused) return;
+        try {
+          const es = new EventSource(`/api/events?range=${encodeURIComponent(state.range)}`);
+          state.eventSource = es;
+          es.addEventListener("snapshot", (ev) => {
+            try {
+              const parsed = JSON.parse(ev.data);
+              if (parsed.range && parsed.range !== state.range) return;
+              state.isDemo = false;
+              if (isDraggingNow()) {
+                pendingDndSnap = parsed;
+                return;
+              }
+              state.snapshot = parsed;
+              render();
+            } catch (_) {}
+          });
+          es.onerror = () => {
+            $("connDot").className = "s-dot err";
+          };
+        } catch (_) {}
+      }
+
+      // Event Listeners
+      $("convBody").addEventListener("click", (e) => {
+        const disc = e.target.closest("[data-disc]");
+        if (disc) {
+          e.stopPropagation();
+          const id = disc.dataset.disc;
+          if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+          else state.expandedIds.add(id);
+          render();
+          return;
+        }
+        const tr = e.target.closest("tr");
+        if (!tr) return;
+        if (tr.dataset.inspectId) {
+          inspectConversation(tr.dataset.inspectId);
+        } else if (tr.dataset.rowId) {
+          const id = tr.dataset.rowId;
+          if (tr.dataset.hasKids === "1") {
+            if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+            else state.expandedIds.add(id);
+            render();
+          } else {
+            inspectConversation(id);
+          }
+        }
+      });
+
+      document.querySelectorAll(".seg-item[data-range]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const r = btn.dataset.range;
+          if (!r || r === state.range) return;
+          document.querySelectorAll(".seg-item[data-range]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.range = r;
+          if (state.isDemo) {
+            state.snapshot.range = r;
+            render();
+            return;
+          }
+          if (state.eventSource) {
+            state.eventSource.close();
+            state.eventSource = null;
+          }
+          await fetchOnce(r);
+          if (!state.paused) connectSSE();
+        });
+      });
+
+      document.querySelectorAll(".seg-item[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".seg-item[data-filter]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.filter = btn.dataset.filter;
+          render();
+        });
+      });
+
+      $("searchInput").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        render();
+      });
+
+      $("ctxLimitSelect").addEventListener("change", (e) => {
+        state.ctxLimit = e.target.value === "auto" ? "auto" : Number(e.target.value);
+        render();
+        if (state.selectedId) inspectConversation(state.selectedId);
+      });
+
+      function togglePause() {
+        state.paused = !state.paused;
+        $("pauseBtnText").textContent = state.paused ? t("Devam Et") : t("Duraklat");
+        if (state.paused && state.eventSource) {
+          state.eventSource.close();
+          state.eventSource = null;
+        } else if (!state.paused) {
+          connectSSE();
+        }
+        render();
+      }
+
+      $("pauseBtn").addEventListener("click", togglePause);
+      $("refreshBtn").addEventListener("click", () => fetchOnce());
+      $("sheetScrim").addEventListener("click", closeSheet);
+      $("sheetCloseBtn").addEventListener("click", closeSheet);
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (state.selectedId) closeSheet();
+          else if (document.activeElement === $("searchInput")) $("searchInput").blur();
+          return;
+        }
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+        if (e.key === "/") {
+          e.preventDefault();
+          $("searchInput").focus();
+        } else if (e.key === "r" || e.key === "R") {
+          e.preventDefault();
+          fetchOnce();
+        } else if (e.key === "p" || e.key === "P") {
+          e.preventDefault();
+          togglePause();
+        }
+      });
+
+      function setAddAccountOpen(open) {
+        state.addAccountOpen = open;
+        $("addAccountBar").classList.toggle("open", open);
+        if (open) {
+          $("newAccName").value = "";
+          $("newAccName").focus();
+        }
+      }
+
+      async function submitAddAccount() {
+        if (state.addingAccount) return;
+        state.addingAccount = true;
+        $("confirmAddAccBtn").disabled = true;
+        try {
+          const name = $("newAccName").value.trim();
+          const plan = $("newAccPlan").value || "pro";
+          const ok = await postJson("/api/accounts/add", { name, plan });
+          if (ok) setAddAccountOpen(false);
+        } finally {
+          state.addingAccount = false;
+          $("confirmAddAccBtn").disabled = false;
+        }
+      }
+
+      $("toggleAddAccBtn").addEventListener("click", () => setAddAccountOpen(!state.addAccountOpen));
+      $("confirmAddAccBtn").addEventListener("click", submitAddAccount);
+      $("cancelAddAccBtn").addEventListener("click", () => setAddAccountOpen(false));
+      $("newAccName").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitAddAccount();
+        if (e.key === "Escape") setAddAccountOpen(false);
+      });
+
+      async function submitQuotaSync() {
+        const accountId = $("syncAccSelect").value;
+        if (!accountId) return;
+        const p5Raw = $("syncPct5h").value.trim();
+        const p7Raw = $("syncPct7d").value.trim();
+        const body = { accountId };
+        let any = false;
+        if (p5Raw !== "") {
+          const v5 = Number(p5Raw);
+          if (isNaN(v5) || v5 < 0 || v5 > 100) return;
+          body.remainPct5h = v5;
+          any = true;
+        }
+        if (p7Raw !== "") {
+          const v7 = Number(p7Raw);
+          if (isNaN(v7) || v7 < 0 || v7 > 100) return;
+          body.remainPct7d = v7;
+          any = true;
+        }
+        if (!any) { $("syncPct5h").focus(); return; }
+        const ok = await postJson("/api/quota/sync", body);
+        if (ok) {
+          $("syncPct5h").value = "";
+          $("syncPct7d").value = "";
+        }
+      }
+
+      $("syncQuotaBtn").addEventListener("click", submitQuotaSync);
+      $("syncPct5h").addEventListener("keydown", (e) => { if (e.key === "Enter") submitQuotaSync(); });
+      $("syncPct7d").addEventListener("keydown", (e) => { if (e.key === "Enter") submitQuotaSync(); });
+
+      $("reset5hBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "5h" });
+      });
+      $("reset7dBtn").addEventListener("click", () => {
+        const accountId = $("syncAccSelect").value;
+        if (accountId) postJson("/api/quota/reset", { accountId, window: "7d" });
+      });
+      $("applyLearnedBtn").addEventListener("click", () => postJson("/api/accounts/apply-learned", {}));
+      $("historyToggleBtn").addEventListener("click", () => {
+        state.historyOpen = !state.historyOpen;
+        $("obsList").classList.toggle("open", state.historyOpen);
+      });
+
+      window.addEventListener("ag:langchange", () => {
+        state.lastTableHtml = "";
+        syncStaticLocale();
+        render(true);
+        if (state.selectedId) inspectConversation(state.selectedId);
+      });
+
+      setInterval(() => {
+        if (state.snapshot && !state.paused && !isDraggingNow()) render();
+      }, 5000);
+
+      window.addEventListener("DOMContentLoaded", () => {
+        syncStaticLocale();
+        attachAccountDnd($("accountsGrid"));
+        connectSSE();
+        setTimeout(() => {
+          if (!state.snapshot) fetchOnce();
+        }, 700);
+      });
+    })();
+  </script>
+  <script src="/themes/account-dnd.js" defer onerror="var s=document.createElement('script');s.src='./account-dnd.js';document.body.appendChild(s);"></script>
+  <script src="/themes/theme-switcher.js" data-theme-id="18-apple-liquid-glass" onerror="var s=document.createElement('script');s.src='./theme-switcher.js';s.setAttribute('data-theme-id','18-apple-liquid-glass');document.body.appendChild(s);"></script>
+</body>
+</html>
