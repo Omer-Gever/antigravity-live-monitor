@@ -237,11 +237,21 @@
       swatches: ["#EDF1F7", "#007AFF"]
     },
     {
-      id: "19-apple-pro-studio",
+      id: "19-apple-liquid-glass-dark",
       num: "19",
       key: null,
-      shortLabel: "19 Pro Studio",
-      shortLabelEn: "19 Pro Studio",
+      shortLabel: "19 Liquid Glass Koyu",
+      shortLabelEn: "19 Liquid Glass Dark",
+      label: "Apple Liquid Glass Dark (Tahoe)",
+      labelEn: "Apple Liquid Glass Dark (Tahoe)",
+      swatches: ["#121318", "#0A84FF"]
+    },
+    {
+      id: "20-apple-pro-studio",
+      num: "20",
+      key: null,
+      shortLabel: "20 Pro Studio",
+      shortLabelEn: "20 Pro Studio",
       label: "Apple Pro Studio (Instruments)",
       labelEn: "Apple Pro Studio (Instruments)",
       swatches: ["#14161B", "#0A84FF"]
@@ -537,7 +547,23 @@
       mono: false,
       upper: false
     },
-    "19-apple-pro-studio": {
+    "19-apple-liquid-glass-dark": {
+      bg: "rgba(255, 255, 255, 0.08)",
+      hover: "rgba(255, 255, 255, 0.15)",
+      menuBg: "rgba(26, 28, 34, 0.96)",
+      fg: "#F5F5F7",
+      muted: "rgba(235, 235, 245, 0.64)",
+      border: "1px solid rgba(255, 255, 255, 0.15)",
+      menuBorder: "1px solid rgba(255, 255, 255, 0.14)",
+      accent: "#0A84FF",
+      accentFg: "#FFFFFF",
+      activeBg: "rgba(10, 132, 255, 0.20)",
+      radius: "9px",
+      shadow: "0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+      mono: false,
+      upper: false
+    },
+    "20-apple-pro-studio": {
       bg: "#1B1E25",
       hover: "#252932",
       menuBg: "#16181E",

@@ -59,8 +59,8 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 - **Aktif Yap** tıklandığında zaman damgalı geçiş (`switches`) kaydedilir; her model turu oluştuğu andaki aktif hesaba yazılır.
 - **Plan-Normalize Öğrenen Kota Tahmin Motoru:** Kullanıcının ara ara girdiği kalan `%` gözlemlerindeki (`observations`) aynı hesap içi `Δ%` / `Δtoken` fark çiftleri ve tekil örnekler, gözlemin yapıldığı hesabın plan çarpanına bölünerek **ortak AI Pro (`1×`) temeline** normalize edilir. OLS / ağırlıklı regresyon ile token ağırlıkları ve **keşfedilen AI Pro (`1×`) %100 temel limiti** hesaplanır. Öğrenilen limitler uygulandığında her `custom` dışı hesabın limitleri `round(pro_base_limit * plan_multiplier)` ile kendi planına göre otomatik ölçeklenir; `custom` hesaplara dokunulmaz.
 
-### D. 19 Yerleşik Canlı Arayüz Teması ve Mimari Geçiş Motoru (`UI_THEMES`)
-Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbirinden farklı** 19 yerleşik üretim arayüzü içerir (varsayılan: `02-linear-graphite`):
+### D. 20 Yerleşik Canlı Arayüz Teması ve Mimari Geçiş Motoru (`UI_THEMES`)
+Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbirinden farklı** 20 yerleşik üretim arayüzü içerir (varsayılan: `02-linear-graphite`):
 1. **`01-swiss-editorial` (`01 · İsviçre Editoryal (Kağıt)`, açık):** Arşiv kağıdı `#F6F4EF`, serif başlık, kartsız yatay cetvelli KPI şeridi ve 20 bölmeli fiziksel kota cetvelleri.
 2. **`02-linear-graphite` (`02 · Grafit Mühendislik`, koyu — varsayılan):** Mat nötr grafit `#0D0D0E`, 40px üst komut çubuğu ve açılır/kapanır sol kota rayı + tam boy telemetri tablosu.
 3. **`03-bloomberg-terminal` (`03 · Borsa & Telemetri Terminali`, koyu):** `#050505` zemin, `0px` keskin köşeler, %100 tabular monospace, ASCII blok barlar ve sağa kenetli denetçi paneli.
@@ -79,9 +79,10 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 16. **`16-french-atelier-zine` (`16 · Paris Mimarlık Atölyesi`, çift ton):** Koyu çam `#111C18` konservatuvar + eczacı `LOT` büretleri ve keten krem `#F4F0E8` pirinç çizgili sicil tablosu.
 17. **`17-amiga-workstation` (`17 · 1991 NeXTSTEP İş İstasyonu`, platin):** `2px` X11 stipple masaüstü, yontulmuş `1px` 3B bevel döşeli pencereler ve fosfor-yeşil gömülü LED göstergeler.
 18. **`18-apple-liquid-glass` (`18 · Apple Liquid Glass (Tahoe)`, açık):** macOS Tahoe optik Liquid Glass katmanları (`blur(24px) saturate(180%)`), `1px` speküler kenar parıltısı, eşmerkezli köşe yarıçapları (`22→14→9px`), yüzen cam üst kapsül ve Control Center Bento KPI/kalibrasyon düzeni.
-19. **`19-apple-pro-studio` (`19 · Apple Pro Studio (Instruments)`, koyu):** `100vh` kilitli Xcode Instruments / Final Cut Pro koyu eloksallı stüdyo konsolu (`#0E0F12`/`#16181D`/`#1E2027`), gömülü LCD zaman kodu çubuğu, 16-segmentli LED kota rafları ve sağa kenetli canlı dalga formu denetçisi.
+19. **`19-apple-liquid-glass-dark` (`19 · Apple Liquid Glass Dark (Tahoe)`, koyu):** Tema 18'in aynı macOS Tahoe Liquid Glass mimarisi, eşmerkezli köşe yarıçapları (`22→14→9px`) ve Apple HIG Dark semantik renkleri (`#0A84FF`/`#32D74B`/`#FF9F0A`/`#FF453A`) ile nötr uzay-siyah (`#0C0D10`→`#16181E`) koyu optik cam sürümü.
+20. **`20-apple-pro-studio` (`20 · Apple Pro Studio (Instruments)`, koyu):** `100vh` kilitli Xcode Instruments / Final Cut Pro koyu eloksallı stüdyo konsolu (`#0E0F12`/`#16181D`/`#1E2027`), gömülü LCD zaman kodu çubuğu, 16-segmentli LED kota rafları ve sağa kenetli canlı dalga formu denetçisi.
 
-- **Bukalemun Tema & Dil Seçici (`themes/theme-switcher.js`):** 19 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾` / `View: 02 Graphite ▾` + bukalemun **`TR | EN`** dil hapı). Dar kapsayıcılarda (`ResizeObserver`) otomatik kompakt/dar kipe geçerek taşmayı önler; `themes/i18n.js` ve `themes/param-tooltips.js` betiklerini otomatik yükler, seçimleri `POST /api/ui/theme`, `POST /api/ui/lang`, çerez ve `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
+- **Bukalemun Tema & Dil Seçici (`themes/theme-switcher.js`):** 20 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾` / `View: 02 Graphite ▾` + bukalemun **`TR | EN`** dil hapı). Dar kapsayıcılarda (`ResizeObserver`) otomatik kompakt/dar kipe geçerek taşmayı önler; `themes/i18n.js` ve `themes/param-tooltips.js` betiklerini otomatik yükler, seçimleri `POST /api/ui/theme`, `POST /api/ui/lang`, çerez ve `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
 - **Çift Dilli (`TR | EN`) Çeviri Motoru (`themes/i18n.js` — `window.AG_I18N`):** Açık `data-i18n*` niteliklerini ve `WeakMap` destekli kayıpsız otomatik DOM metin/nitelik/regex çevirisini destekler; `TR ↔ EN` geçişini sayfa yenilemeden anında uygular, `ag:langchange` olayını yayınlar ve sürükle-bırak sırasında (`window.__agDndDragging === true`) `MutationObserver` döngüsünü duraklatır.
 - **Sıfır Gecikmeli 60fps `ⓘ` Parametre İpuçları (`themes/param-tooltips.js` — `window.AG_TOOLTIPS`):** 36 kanonik `data-param` anahtarı ve otomatik TR/EN etiket eşleştirmesiyle her metrik/KPI/tablo sütunu/kalibrasyon kontrolüne tekil `ⓘ` rozeti ekler; `backdrop-filter` kullanmayan tek sabit GPU `translate3d` portalı ile ekran kenarlarından taşmadan anında açılır ve `scroll`/`pointerdown`/`ag:dndstart` anında gizlenir.
 - **60fps Sıfır Gecikmeli Hesap Sürükle-Bırak Motoru (`themes/account-dnd.js` v2.0):** `3px` eşikle anında kavrama, sürükleme süresince `transition: none`, önbellekli slot geometrisiyle sürükleme karelerinde `0` layout okuma, `popover="manual"` üst katman taşıyıcı, SSE yenilemelerine ve geciken `POST /api/accounts/reorder` yanıtlarına karşı kilit koruması (`window.__agDndDragging`, `ag:dndstart`/`ag:dndend`) ve `Alt+Ok` klavye sıralaması sunar.
@@ -92,9 +93,9 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 
 | Dosya / Klasör | Görev |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 19-tema & `uiLang` yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
-| `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 19 tema arası geçiş ve `TR | EN` desteği sağlar) |
-| `themes/` | 19 yerleşik üretim teması (`01-swiss-editorial.html` .. `19-apple-pro-studio.html`), bukalemun tema & dil seçici (`themes/theme-switcher.js`), çift dilli `TR | EN` motoru (`themes/i18n.js`), 60fps `ⓘ` parametre ipuçları (`themes/param-tooltips.js`) ve v2.0 sıfır gecikmeli sürükle-bırak sıralayıcı (`themes/account-dnd.js`) |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 20-tema & `uiLang` yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
+| `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 20 tema arası geçiş ve `TR | EN` desteği sağlar) |
+| `themes/` | 20 yerleşik üretim teması (`01-swiss-editorial.html` .. `20-apple-pro-studio.html`), bukalemun tema & dil seçici (`themes/theme-switcher.js`), çift dilli `TR | EN` motoru (`themes/i18n.js`), 60fps `ⓘ` parametre ipuçları (`themes/param-tooltips.js`) ve v2.0 sıfır gecikmeli sürükle-bırak sıralayıcı (`themes/account-dnd.js`) |
 | `drafts/` | Yan yana canlı tasarım karşılaştırma galerisi (`drafts/index.html` ve referans şablonlar) |
 | `docs/screenshots/` | İzole/anonimleştirilmiş örnek verilerle üretilmiş `1440×900` tema ve galeri ekran görüntüleri |
 | `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` ve `uiLang` tercihleri, `autoStart`, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
@@ -112,12 +113,12 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 ## 4. Yerel API Uç Noktaları ve CLI Seçenekleri (`http://127.0.0.1:8765`)
 
 ### HTTP / SSE Uç Noktaları
-- `GET /` (veya `GET /?theme=<01..19|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
+- `GET /` (veya `GET /?theme=<01..20|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
 - `GET /themes/<id>.html`, `GET /themes/theme-switcher.js`, `GET /themes/i18n.js`, `GET /themes/param-tooltips.js` ve `GET /themes/account-dnd.js` (ve kök eşdeğerleri `/theme-switcher.js`, `/i18n.js`, `/param-tooltips.js`, `/account-dnd.js`) — Tema dosyalarını ve paylaşımlı ön yüz motorlarını güvenli `pathlib` doğrulamasıyla sunar
 - `GET /drafts` — Tekli / 2'li yan yana canlı arayüz karşılaştırma galerisi (`drafts/index.html`)
 - `GET /api/settings/autostart` & `POST /api/settings/autostart` — Sistem açılışında otomatik başlatma durumunu okur/değiştirir (`{"enabled": true|false}`, varsayılan `true`, `accounts.json` içinde `autoStart` olarak saklanır ve Windows Startup / macOS LaunchAgent / Linux XDG autostart kaydını senkronlar)
 - `GET /manifest.json`, `GET /favicon.ico`, `GET /favicon.svg`, `GET /assets/<dosya>` — Web App Manifest ve uygulama logolarını sunar
-- `GET /api/ui/themes` — Mevcut aktif `uiTheme`, `uiLang`, `autoStart` değerlerini ve 19 yerleşik temanın meta verisini döndürür
+- `GET /api/ui/themes` — Mevcut aktif `uiTheme`, `uiLang`, `autoStart` değerlerini ve 20 yerleşik temanın meta verisini döndürür
 - `POST /api/ui/theme` — Aktif arayüz temasını değiştirir (`{"theme": "18-apple-liquid-glass"}`), `accounts.json` içine diğer alanlara dokunmadan kaydeder ve `Set-Cookie: ag_theme=<id>` ayarlar
 - `GET /api/ui/lang` & `POST /api/ui/lang` — Kalıcı arayüz dilini (`"tr"` | `"en"`) okur veya değiştirir (`{"lang": "en"}`), `accounts.json` içinde `uiLang` alanını diğer verileri bozmadan günceller ve `Set-Cookie: ag_lang=<lang>; Path=/; Max-Age=31536000; SameSite=Lax` ayarlar
 - `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `uiLang`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası ve Pro (`1×`) temelli öğrenme motoru sonuçları

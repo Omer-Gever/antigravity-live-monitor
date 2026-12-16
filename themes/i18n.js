@@ -151,6 +151,7 @@
     "Paris Mimarlık Atölyesi": "Paris Architecture Atelier",
     "1991 NeXTSTEP İş İstasyonu": "1991 NeXTSTEP Workstation",
     "Apple Liquid Glass (Tahoe)": "Apple Liquid Glass (Tahoe)",
+    "Apple Liquid Glass Dark (Tahoe)": "Apple Liquid Glass Dark (Tahoe)",
     "Apple Pro Studio (Instruments)": "Apple Pro Studio (Instruments)",
     "ÖNBELLEK:": "CACHE:",
     "BAĞLAM:": "CONTEXT:",

@@ -219,15 +219,26 @@ UI_THEMES: list[dict[str, Any]] = [
         "file": "18-apple-liquid-glass.html",
     },
     {
-        "id": "19-apple-pro-studio",
+        "id": "19-apple-liquid-glass-dark",
         "num": "19",
-        "label": "19 · Apple Pro Studio (Instruments)",
-        "shortLabel": "19 Pro Studio",
+        "label": "19 · Apple Liquid Glass Dark (Tahoe)",
+        "shortLabel": "19 Liquid Glass Koyu",
         "mode": "dark",
-        "file": "19-apple-pro-studio.html",
+        "file": "19-apple-liquid-glass-dark.html",
+    },
+    {
+        "id": "20-apple-pro-studio",
+        "num": "20",
+        "label": "20 · Apple Pro Studio (Instruments)",
+        "shortLabel": "20 Pro Studio",
+        "mode": "dark",
+        "file": "20-apple-pro-studio.html",
     },
 ]
 THEME_BY_ID: dict[str, dict[str, Any]] = {t["id"]: t for t in UI_THEMES}
+THEME_ALIASES: dict[str, str] = {
+    "19-apple-pro-studio": "20-apple-pro-studio",
+}
 THEME_BY_NUM: dict[str, str] = {}
 for _t in UI_THEMES:
     THEME_BY_NUM[_t["num"]] = _t["id"]
@@ -242,6 +253,8 @@ def _normalize_theme_id(raw: Any) -> str | None:
         return None
     if s.endswith(".html"):
         s = s[:-5]
+    if s in THEME_ALIASES:
+        s = THEME_ALIASES[s]
     if s in THEME_BY_ID:
         return s
     if s in THEME_BY_NUM:

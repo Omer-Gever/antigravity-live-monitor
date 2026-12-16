@@ -11,7 +11,7 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 ## Features
 
 - **Zero Token Consumption:** Never calls any LLM API. Reads only local `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` files via incremental byte-offset tailing (and optionally the local Antigravity `ConversationService` when `ANTIGRAVITY_LS_ADDRESS` & `ANTIGRAVITY_CSRF_TOKEN` are set).
-- **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 19 frontend themes (`themes/01-*.html` .. `19-apple-pro-studio.html`) and shared frontend engines (`themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`) are 100% offline-ready without external CDNs or build steps.
+- **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 20 frontend themes (`themes/01-*.html` .. `20-apple-pro-studio.html`) and shared frontend engines (`themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`) are 100% offline-ready without external CDNs or build steps.
 - **19 Built-in Live UI Themes & Instant Architecture Switcher:**
   - Ships with **19 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, Classic Dark, Japanese Washi & Hanko ledger, 1969 Apollo FIDO CRT console, Edward Tufte academic monograph, 1926 Dessau Bauhaus poster grid, 1-bit E-Ink Carta display, industrial SCADA busbar HMI, Paris atelier two-tone folio, 1991 NeXTSTEP multi-window workstation, **macOS Tahoe Apple Liquid Glass**, and **Xcode Instruments Apple Pro Studio**).
   - Switch live at any moment via the chameleon top-bar **`Görünüm` / `View`** menu, **`Alt+1`..`Alt+9`** keyboard hotkeys, or `/?theme=<id>`. Your choice persists automatically across restarts via `POST /api/ui/theme` (`accounts.json` + cookie + `localStorage`).
@@ -66,7 +66,8 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | **16** | `16-french-atelier-zine` | **Paris Mimarlık Atölyesi** | Two-Tone | Menu | Split horizon: botanical pine `#111C18` conservatory with apothecary `LOT` burettes over warm linen `#F4F0E8` brass-ruled ledger |
 | **17** | `17-amiga-workstation` | **1991 NeXTSTEP İş İstasyonu** | Platinum | Menu | `2px` X11 stipple desktop, `1px` chiseled 3D Motif/NeXT bevel tiled windows & recessed black phosphor-green LED gauges |
 | **18** | `18-apple-liquid-glass` | **Apple Liquid Glass (Tahoe)** | Light | Menu | macOS Tahoe optical Liquid Glass (`blur(24px) saturate(180%)`), `1px` specular inner rim, concentric `22→14→9px` radii & Control Center Bento deck |
-| **19** | `19-apple-pro-studio` | **Apple Pro Studio (Instruments)** | Dark | Menu | `100vh` space-black anodized Instruments console (`#0E0F12`/`#16181D`), recessed LCD timecode bar, 16-segment LED account rack & docked waveform inspector |
+| **19** | `19-apple-liquid-glass-dark` | **Apple Liquid Glass Dark (Tahoe)** | Dark | Menu | Space-black dark counterpart of Theme 18 (`#0C0D10`→`#16181E`), dark optical Liquid Glass (`blur(24px) saturate(180%)`), concentric `22→14→9px` radii & Apple HIG Dark semantic tokens |
+| **20** | `20-apple-pro-studio` | **Apple Pro Studio (Instruments)** | Dark | Menu | `100vh` space-black anodized Instruments console (`#0E0F12`/`#16181D`), recessed LCD timecode bar, 16-segment LED account rack & docked waveform inspector |
 
 ### Visual Theme Showcase
 
@@ -85,10 +86,10 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | ![16 Paris Atelier](docs/screenshots/16-french-atelier-zine.png) | ![17 NeXTSTEP Workstation](docs/screenshots/17-amiga-workstation.png) | ![Comparison Gallery](docs/screenshots/gallery-comparison.png) |
 
 ### Switching & Persisting Themes & Language
-- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** (or **`View: <Theme> ▾`**) in the header of any theme to pick from all **19** themes directly, and click **`TR | EN`** beside it to switch language live without reloading.
+- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** (or **`View: <Theme> ▾`**) in the header of any theme to pick from all **20** themes directly, and click **`TR | EN`** beside it to switch language live without reloading.
 - **Keyboard Shortcuts:** Press **`Alt+1`** through **`Alt+9`** for quick switching across themes `01`..`09`.
-- **Direct URL / Query Override:** Open `http://127.0.0.1:8765/?theme=18-apple-liquid-glass` (or `?theme=1` .. `?theme=19`, plus optional `&lang=en|tr`).
-- **REST API:** `POST /api/ui/theme` with `{"theme": "19-apple-pro-studio"}` and `POST /api/ui/lang` with `{"lang": "en"}` (persists `"uiTheme"` and `"uiLang"` in `accounts.json` without touching accounts or observations).
+- **Direct URL / Query Override:** Open `http://127.0.0.1:8765/?theme=19-apple-liquid-glass-dark` (or `?theme=1` .. `?theme=20`, plus optional `&lang=en|tr`).
+- **REST API:** `POST /api/ui/theme` with `{"theme": "20-apple-pro-studio"}` and `POST /api/ui/lang` with `{"lang": "en"}` (persists `"uiTheme"` and `"uiLang"` in `accounts.json` without touching accounts or observations).
 
 ---
 
@@ -165,7 +166,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 | --- | --- |
 | `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 19-theme & `uiLang` router, multi-account tracker & quota learning engine |
 | `index.html` | Root offline-capable entry UI (`02-linear-graphite` + `./themes/theme-switcher.js` for direct `file://` usage) |
-| `themes/` | All 19 built-in production UI architectures (`01-swiss-editorial.html` .. `19-apple-pro-studio.html`), chameleon theme/language switcher (`themes/theme-switcher.js`), bilingual `TR | EN` engine (`themes/i18n.js`), 60fps `ⓘ` parameter tooltips (`themes/param-tooltips.js`), and v2.0 zero-lag drag-and-drop (`themes/account-dnd.js`) |
+| `themes/` | All 20 built-in production UI architectures (`01-swiss-editorial.html` .. `20-apple-pro-studio.html`), chameleon theme/language switcher (`themes/theme-switcher.js`), bilingual `TR | EN` engine (`themes/i18n.js`), 60fps `ⓘ` parameter tooltips (`themes/param-tooltips.js`), and v2.0 zero-lag drag-and-drop (`themes/account-dnd.js`) |
 | `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
 | `docs/screenshots/` | Anonymized `1440×900` screenshots of built-in themes and the comparison gallery |
 | `assets/` | Custom vector/raster brand icons (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
