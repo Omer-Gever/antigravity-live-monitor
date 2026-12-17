@@ -1,8 +1,8 @@
 # <img src="assets/logo.svg" alt="Antigravity Live Monitor" width="32" height="32" align="absmiddle" /> Antigravity Live Monitor
 
-A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and multi-account quota windows in real time — featuring **19 radically distinct built-in UI architectures** (including Apple Liquid Glass & Apple Pro Studio), live **Turkish / English (`TR | EN`)** language switching, zero-lag **`ⓘ` parameter tooltips**, and 60fps drag-and-drop account reordering (`Görünüm` / `View` menu & `Alt+1`..`Alt+9`).
+A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and **multi-profile / multi-tier (Pro 1×, Ultra 5×, Ultra 20×)** quota windows in real time — featuring **20 radically distinct built-in UI architectures** (including Apple Liquid Glass Light & Dark and Apple Pro Studio), live **Turkish / English (`TR | EN`)** language switching, zero-lag **`ⓘ` parameter tooltips**, and 60fps drag-and-drop profile card reordering (`Görünüm` / `View` menu & `Alt+1`..`Alt+9`).
 
-![Antigravity Live Monitor — 15 Industrial SCADA HMI](docs/screenshots/15-scada-isometric.png)
+![Antigravity Live Monitor — 20 Live UI Themes Demo](docs/demo.gif)
 
 > **Bilingual UI (`TR | EN`):** The dashboard defaults to **Turkish (`tr`)** and switches instantaneously to **English (`en`)** without reloading via the top-bar **`TR | EN`** toggle (persisted in `accounts.json` as `uiLang`, `ag_lang` cookie, and `localStorage`). All backend logic, APIs, theme switching, and cross-platform launchers work out of the box on **Windows, macOS, and Linux**.
 
@@ -12,29 +12,29 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 
 - **Zero Token Consumption:** Never calls any LLM API. Reads only local `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` files via incremental byte-offset tailing (and optionally the local Antigravity `ConversationService` when `ANTIGRAVITY_LS_ADDRESS` & `ANTIGRAVITY_CSRF_TOKEN` are set).
 - **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 20 frontend themes (`themes/01-*.html` .. `20-apple-pro-studio.html`) and shared frontend engines (`themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`) are 100% offline-ready without external CDNs or build steps.
-- **19 Built-in Live UI Themes & Instant Architecture Switcher:**
-  - Ships with **19 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, Classic Dark, Japanese Washi & Hanko ledger, 1969 Apollo FIDO CRT console, Edward Tufte academic monograph, 1926 Dessau Bauhaus poster grid, 1-bit E-Ink Carta display, industrial SCADA busbar HMI, Paris atelier two-tone folio, 1991 NeXTSTEP multi-window workstation, **macOS Tahoe Apple Liquid Glass**, and **Xcode Instruments Apple Pro Studio**).
+- **20 Built-in Live UI Themes & Instant Architecture Switcher:**
+  - Ships with **20 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, Classic Dark, Japanese Washi & Hanko ledger, 1969 Apollo FIDO CRT console, Edward Tufte academic monograph, 1926 Dessau Bauhaus poster grid, 1-bit E-Ink Carta display, industrial SCADA busbar HMI, Paris atelier two-tone folio, 1991 NeXTSTEP multi-window workstation, **macOS Tahoe Apple Liquid Glass (Light & Dark)**, and **Xcode Instruments Apple Pro Studio**).
   - Switch live at any moment via the chameleon top-bar **`Görünüm` / `View`** menu, **`Alt+1`..`Alt+9`** keyboard hotkeys, or `/?theme=<id>`. Your choice persists automatically across restarts via `POST /api/ui/theme` (`accounts.json` + cookie + `localStorage`).
 - **Instant Bilingual UI (`TR | EN`, `themes/i18n.js`):**
   - Click the chameleon **`TR | EN`** toggle right beside the theme switcher to translate all static and live SSE-updated labels, status pills, relative times, calibration/OLS messages, and theme names instantaneously with zero page reload.
   - Persists via `GET/POST /api/ui/lang` (`uiLang` in `accounts.json`), `ag_lang` cookie, and `localStorage` (works on both `http://` and offline `file://`).
 - **Zero-Lag 60fps `ⓘ` Parameter Tooltips (`themes/param-tooltips.js`):**
-  - Refined `ⓘ` info badges appear beside KPIs, table headers, 5h/7d quota windows, plan multipliers, calibration/OLS controls, `Σ` subagent rollups, and turn inspector metrics across all 19 themes.
+  - Refined `ⓘ` info badges appear beside KPIs, table headers, 5h/7d quota windows, plan multipliers, calibration/OLS controls, `Σ` subagent rollups, and turn inspector metrics across all 20 themes.
   - Powered by a single GPU-positioned (`translate3d`) viewport-clamped popover portal with zero `backdrop-filter` overhead, instant hide on scroll/drag, and live bilingual updates on `ag:langchange`.
-- **Zero-Lag 60fps Drag-and-Drop Account Reordering (`themes/account-dnd.js` v2.0):**
-  - Grab anywhere on an account card (`3px` threshold, immediate `translate3d` lift with `transition: none`, cached slot geometry with 0 layout reads per drag frame, top-layer `popover="manual"` overlay, and full SSE refresh immunity) or use `Alt+Arrow` keys; order persists atomically via `POST /api/accounts/reorder`.
+- **Zero-Lag 60fps Drag-and-Drop Profile Card Reordering (`themes/account-dnd.js` v2.0):**
+  - Grab anywhere on a profile card (`3px` threshold, immediate `translate3d` lift with `transition: none`, cached slot geometry with 0 layout reads per drag frame, top-layer `popover="manual"` overlay, and full SSE refresh immunity) or use `Alt+Arrow` keys; order persists atomically via `POST /api/accounts/reorder`.
 - **Live Conversation, Swarm & Subagent Tree:**
   - Detects active states (`Düşünüyor…`, `Araç çalışıyor…`, `ALT AJAN (N)`).
   - Groups Swarm workers (`@role`) and subagents under their parent conversation with cumulative token stats (`Σ`) and expandable per-agent breakdown rows.
   - Turn-by-turn token inspection drawer / docked split inspector with context growth sparklines.
-- **Dynamic Multi-Account (1–16 Accounts) & Multi-Tier Quota Management:**
-  - Track 5-hour and 7-day rolling windows across **1 to 16 independent Google accounts** (4 cards by default; add/remove anytime).
-  - Assign each account its own subscription plan (**Google AI Pro 1×**, **Google AI Ultra 5×**, **Google AI Ultra 20×**, or **Custom**).
-  - One-click account switching (`Aktif Yap`), inline renaming, inline plan switching, and quick window resets.
-  - All personal account settings, theme preference, and observations are stored locally in `accounts.json` (git-ignored, auto-created on first run).
+- **Multi-Profile / Multi-Tier (Pro 1×, Ultra 5×, Ultra 20×) Local Telemetry & Swarm Monitor:**
+  - Track 5-hour and 7-day rolling usage windows across **1 to 16 local workspace/subscription profiles** (4 cards by default; add/remove anytime).
+  - Assign each profile its own subscription tier (**Google AI Pro 1×**, **Google AI Ultra 5×**, **Google AI Ultra 20×**, or **Custom**).
+  - One-click active profile switching (`Aktif Yap`), inline renaming, inline tier switching, and quick window resets.
+  - All local profile settings, theme preference, and observations are stored locally in `accounts.json` (git-ignored, auto-created on first run).
 - **Plan-Normalized Adaptive Quota Learning Engine:**
-  - Record remaining `%` observations whenever you check your quota in Antigravity — from any account on any tier.
-  - Normalizes token deltas by each account's plan multiplier to learn a shared **Google AI Pro (`1×`)** baseline, fits input/cache/output weights, and scales discovered 5h / 7d limits automatically for **Ultra `5×`** and **Ultra `20×`** accounts (leaving `Custom` accounts untouched).
+  - Record remaining `%` observations whenever you check your quota in Antigravity — from any profile on any tier.
+  - Normalizes token deltas by each profile's plan multiplier to learn a shared **Google AI Pro (`1×`)** baseline, fits input/cache/output weights, and scales discovered 5h / 7d limits automatically for **Ultra `5×`** and **Ultra `20×`** profiles (leaving `Custom` profiles untouched).
 - **Desktop App Mode & Login Autostart (Default On):**
   - Run `install-desktop-app.bat` (Windows) to add **Antigravity Live Monitor** as a standalone desktop app shortcut (`launch_app.pyw` opens a clean chromeless Edge/Chrome `--app=` window with the custom vector/ICO logo).
   - System login autostart is **enabled by default** (`autoStart: true` in `accounts.json`) for Windows Startup, macOS LaunchAgents, and Linux XDG Autostart, and can be toggled on/off anytime from the top-bar **`Görünüm`** menu (`Otomatik Başlat`), via `POST /api/settings/autostart`, or via `python server.py --autostart on|off`.
@@ -42,9 +42,9 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 
 ---
 
-## 19 Built-in Live UI Themes & Architecture Switcher
+## 20 Built-in Live UI Themes & Architecture Switcher
 
-Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE stream, expandable `ANA` / `SWARM` / `ALT AJAN` process tree, multi-account calibration engine, and turn inspector — while offering a completely different spatial workflow and typographic craft:
+Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE stream, expandable `ANA` / `SWARM` / `ALT AJAN` process tree, multi-profile calibration engine, and turn inspector — while offering a completely different spatial workflow and typographic craft:
 
 | # | Theme ID | UI Label | Mode | Hotkey | Spatial Architecture & Aesthetic |
 | :-: | --- | --- | :-: | :-: | --- |
@@ -56,7 +56,7 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | **06** | `06-brutalist-mono` | **Brutalist Teknik Katalog** | Light | `Alt+6` | Warm ivory `#F2EFE9` + `2px` `#0A0A0A` exposed blueprint grid, solid `#FFE600` active blocks & 45° striped quota meters |
 | **07** | `07-macos-native` | **Masaüstü Sistem Monitörü** | Dark / Light | `Alt+7` | Locked `100vh` 3-pane desktop utility: left source/account sidebar, zebra process tree, bottom-docked 3-column inspector |
 | **08** | `08-solarized-cockpit` | **Sıcak Obsidyen & Bakır** | Dark | `Alt+8` | Volcanic stone `#161412` & burnished copper `#D97742`, unified top instrument ribbon & horizontal accordion account bay |
-| **09** | `09-classic` | **Klasik Koyu (Orijinal)** | Dark | `Alt+9` | Classic dark single-page KPI & multi-account card dashboard |
+| **09** | `09-classic` | **Klasik Koyu (Orijinal)** | Dark | `Alt+9` | Classic dark single-page KPI & multi-profile card dashboard |
 | **10** | `10-japanese-washi` | **Japon Washi & Hanko** | Light | Menu | Unbleached Washi hemp `#F3EFE6`, `64px` vertical spine index, single vermilion `[AKTİF]` Hanko stamp & dotted ledger rules |
 | **11** | `11-nasa-apollo-fido` | **1969 Apollo FIDO Konsolu** | Dark | Menu | CRT olive-slate `#0A100D` reticle grid, `+` crosshair double frames, live `MET` timer & dual-scale SVG reticle gauges |
 | **12** | `12-tufte-sparkline` | **Edward Tufte Monografi** | Light | Menu | Book paper `#FCFBF8`, zero KPI boxes, inline word-sized sparklines, right academic margin sidenotes & LaTeX `booktabs` table |
@@ -95,7 +95,7 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 
 ## Subscription Plan Tiers (v1.1)
 
-Each account profile (1–16 accounts, 4 by default) can independently be assigned a different Google AI subscription plan — for example, **Account 1 on Ultra `5×`**, **Account 2 on Ultra `20×`**, **Account 3 on Pro `1×`**, and **Account 4 on Custom** — all tracked side by side.
+Each telemetry profile (1–16 profiles, 4 by default) can independently be assigned a different Google AI subscription tier — for example, **Profile 1 on Ultra `5×`**, **Profile 2 on Ultra `20×`**, **Profile 3 on Pro `1×`**, and **Profile 4 on Custom** — all tracked side by side.
 
 | Plan | Plan ID | Multiplier | Description |
 | --- | --- | --- | --- |
@@ -105,10 +105,10 @@ Each account profile (1–16 accounts, 4 by default) can independently be assign
 | **Custom** | `custom` | Manual | Custom manual 5-hour and 7-day token limits |
 
 ### How Plan-Normalized Quota Learning Works
-1. Whenever you record a remaining `%` observation on any account, the learning engine divides the observed token usage delta by that account's plan multiplier (`1`, `5`, or `20`).
-2. All observations across your accounts contribute to a single, shared **Google AI Pro (`1×`) baseline** estimate (5h & 7d limits + fitted token weights).
-3. When learned limits are applied, each non-custom account's 5h and 7d limits are automatically scaled to `Pro baseline × plan multiplier`, while **Custom** accounts keep their manual limits untouched.
-4. Switching an account's plan immediately rescales its 5h / 7d limits proportionally to the new tier.
+1. Whenever you record a remaining `%` observation on any profile, the learning engine divides the observed token usage delta by that profile's plan multiplier (`1`, `5`, or `20`).
+2. All observations across your profiles contribute to a single, shared **Google AI Pro (`1×`) baseline** estimate (5h & 7d limits + fitted token weights).
+3. When learned limits are applied, each non-custom profile's 5h and 7d limits are automatically scaled to `Pro baseline × plan multiplier`, while **Custom** profiles keep their manual limits untouched.
+4. Switching a profile's plan immediately rescales its 5h / 7d limits proportionally to the new tier.
 
 ---
 
@@ -149,14 +149,14 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 ---
 
-## Offline / Reboot Catch-Up & Account-Switch Caveat
+## Offline / Reboot Catch-Up & Profile-Switch Caveat
 
 - **Automatic Startup After Reboot (Default On):** Login autostart (`autoStart: true`) is enabled by default so `server.py` starts silently in the background when you sign in to Windows, macOS, or Linux. You can turn it off or back on anytime from the top-bar **`Görünüm`** menu (`Otomatik Başlat`) or via `python server.py --autostart off|on`. If you disable autostart and reboot, simply launch the Desktop app shortcut, `start.bat`, or `./start.sh` to reconnect.
 - **Closing the tab:** `start.bat` / `start.sh` runs `server.py` silently in the background, so closing the browser tab does not stop monitoring until your machine shuts down or you run `stop.bat` / `stop.sh`.
-- **Reboots & closed server (retroactive catch-up):** No token data is lost even if the monitor server is not running. Antigravity writes every turn's timestamp and token counts to local `transcript.jsonl` files. The next time you launch the dashboard, `server.py` automatically scans historical transcripts and reconstructs all conversation totals, 5-hour sessions, and 7-day quota windows retroactively (while preserving your accounts, plans, active `uiTheme`, switches, and observations from `accounts.json`).
-- **Important Exception — Switching Google Accounts While Closed:** Antigravity's local `transcript.jsonl` logs do **not** record which Google account was signed in. The monitor attributes each turn to whichever account was marked active (`Aktif Yap`) at that turn's timestamp:
-  - If you stay on the **same account** while the monitor is closed, everything catches up accurately when you reopen it.
-  - If you **switch to a different Google account** without clicking **`Aktif Yap`** in the dashboard at the time of the switch, usage during that gap will be attributed to the previously active account. Click **`Aktif Yap`** when switching accounts (or use remaining `%` calibration afterward to adjust).
+- **Reboots & closed server (retroactive catch-up):** No token data is lost even if the monitor server is not running. Antigravity writes every turn's timestamp and token counts to local `transcript.jsonl` files. The next time you launch the dashboard, `server.py` automatically scans historical transcripts and reconstructs all conversation totals, 5-hour sessions, and 7-day quota windows retroactively (while preserving your profiles, plans, active `uiTheme`, switches, and observations from `accounts.json`).
+- **Important Exception — Switching Profiles While Closed:** Antigravity's local `transcript.jsonl` logs do **not** record which workspace/subscription profile was active. The monitor attributes each turn to whichever profile was marked active (`Aktif Yap`) at that turn's timestamp:
+  - If you stay on the **same profile** while the monitor is closed, everything catches up accurately when you reopen it.
+  - If you **switch to a different profile** without clicking **`Aktif Yap`** in the dashboard at the time of the switch, usage during that gap will be attributed to the previously active profile. Click **`Aktif Yap`** when switching profiles (or use remaining `%` calibration afterward to adjust).
 
 ---
 
@@ -164,7 +164,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 | File / Folder | Description |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 19-theme & `uiLang` router, multi-account tracker & quota learning engine |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 20-theme & `uiLang` router, multi-profile telemetry tracker & quota learning engine |
 | `index.html` | Root offline-capable entry UI (`02-linear-graphite` + `./themes/theme-switcher.js` for direct `file://` usage) |
 | `themes/` | All 20 built-in production UI architectures (`01-swiss-editorial.html` .. `20-apple-pro-studio.html`), chameleon theme/language switcher (`themes/theme-switcher.js`), bilingual `TR | EN` engine (`themes/i18n.js`), 60fps `ⓘ` parameter tooltips (`themes/param-tooltips.js`), and v2.0 zero-lag drag-and-drop (`themes/account-dnd.js`) |
 | `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
@@ -174,25 +174,25 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 | `install-desktop-app.bat` | One-click Windows installer that creates the Desktop app shortcut with `assets/logo.ico` and enables login autostart |
 | `start.bat` / `stop.bat` | Windows background launcher and stopper |
 | `start.sh` / `stop.sh` | macOS / Linux background launcher and stopper |
-| `accounts.json` | Auto-generated locally on first run (git-ignored) to store account profiles, active `uiTheme` & `uiLang`, `autoStart`, switch history, and quota observations |
+| `accounts.json` | Auto-generated locally on first run (git-ignored) to store workspace/subscription profiles, active `uiTheme` & `uiLang`, `autoStart`, switch history, and quota observations |
 | `AGENTS.md` | Architecture notes, API reference, and project guidelines (Turkish) |
 
 ---
 
 ## Türkçe Özet
 
-**Antigravity Live Monitor**, Antigravity üzerinde çalışan tüm sohbetleri, Swarm işçilerini, alt ajanları ve **1–16 farklı Google hesabının 5 saatlik / 7 günlük kota durumunu** sıfır token tüketimiyle canlı izleyen yerel web panelidir.
+**Antigravity Live Monitor**, Antigravity üzerinde çalışan tüm sohbetleri, Swarm işçilerini, alt ajanları ve **1–16 yerel profil/katmanın (Pro 1×, Ultra 5×, Ultra 20×, Özel) 5 saatlik / 7 günlük kota durumunu** sıfır token tüketimiyle canlı izleyen yerel telemetri ve Swarm monitörüdür.
 
-- **19 Yerleşik Canlı Arayüz Teması ve Tek Liste Seçici:** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 19 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır, `09` Klasik Koyu, `10` Japon Washi & Hanko, `11` 1969 Apollo FIDO Konsolu, `12` Edward Tufte Monografi, `13` 1926 Dessau Bauhaus, `14` E-Ink Carta 1300, `15` Endüstriyel SCADA HMI, `16` Paris Mimarlık Atölyesi, `17` 1991 NeXTSTEP İş İstasyonu, `18` **Apple Liquid Glass (Tahoe)** ve `19` **Apple Pro Studio (Instruments)**. Üst çubuktaki **`Görünüm`** menüsünden (veya `Alt+1`..`Alt+9` kısayollarıyla) anında geçiş yapabilirsiniz; seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
-- **Anlık Çift Dil (`TR | EN`), 60fps `ⓘ` Bilgi İpuçları ve Sıfır Gecikmeli Sürükle-Bırak:** Üst çubuktaki **`TR | EN`** düğmesiyle sayfa yenilemeden Türkçe/İngilizce geçişi (`themes/i18n.js`, `GET/POST /api/ui/lang`, `uiLang`), her metrik ve kalibrasyon parametresi yanında 60fps tekil portal `ⓘ` açıklamaları (`themes/param-tooltips.js`) ve `3px` eşikli sıfır gecikmeli hesap kartı sürükle-bırak sıralaması (`themes/account-dnd.js` v2.0) tüm 19 temada yerleşiktir.
-- **Çok Katmanlı Abonelik Planları (v1.1):** Her hesap kartı bağımsız olarak **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen kota motoru tüm gözlemleri Pro (`1×`) temeline normalize ederek diğer planların limitlerini otomatik ölçekler.
+- **20 Yerleşik Canlı Arayüz Teması ve Tek Liste Seçici:** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 20 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır, `09` Klasik Koyu, `10` Japon Washi & Hanko, `11` 1969 Apollo FIDO Konsolu, `12` Edward Tufte Monografi, `13` 1926 Dessau Bauhaus, `14` E-Ink Carta 1300, `15` Endüstriyel SCADA HMI, `16` Paris Mimarlık Atölyesi, `17` 1991 NeXTSTEP İş İstasyonu, `18` **Apple Liquid Glass (Tahoe)**, `19` **Apple Liquid Glass Dark (Tahoe)** ve `20` **Apple Pro Studio (Instruments)**. Üst çubuktaki **`Görünüm`** menüsünden (veya `Alt+1`..`Alt+9` kısayollarıyla) anında geçiş yapabilirsiniz; seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
+- **Anlık Çift Dil (`TR | EN`), 60fps `ⓘ` Bilgi İpuçları ve Sıfır Gecikmeli Sürükle-Bırak:** Üst çubuktaki **`TR | EN`** düğmesiyle sayfa yenilemeden Türkçe/İngilizce geçişi (`themes/i18n.js`, `GET/POST /api/ui/lang`, `uiLang`), her metrik ve kalibrasyon parametresi yanında 60fps tekil portal `ⓘ` açıklamaları (`themes/param-tooltips.js`) ve `3px` eşikli sıfır gecikmeli profil kartı sürükle-bırak sıralaması (`themes/account-dnd.js` v2.0) tüm 20 temada yerleşiktir.
+- **Çok Katmanlı Abonelik Planları (v1.1):** Her profil kartı bağımsız olarak **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen kota motoru tüm gözlemleri Pro (`1×`) temeline normalize ederek diğer planların limitlerini otomatik ölçekler.
 - **Masaüstü Uygulaması & Otomatik Başlatma (Varsayılan Açık):** Windows'ta `install-desktop-app.bat` dosyasını bir kez çalıştırarak masaüstüne özel logolu **Antigravity Live Monitor** uygulama kısayolunu ekleyebilirsiniz (`launch_app.pyw` üzerinden tarayıcı sekme çubuğu olmadan bağımsız pencere olarak açılır). Sistem açılışında otomatik başlatma **varsayılan olarak açıktır** ve üst çubuktaki **`Görünüm`** menüsündeki **`Otomatik Başlat`** anahtarından (veya `python server.py --autostart on|off` komutuyla) dilediğiniz zaman açılıp kapatılabilir.
 - **Kurulum:** `pip install` gerekmez; yalnızca Python 3 yeterlidir.
 - **Çalıştırma (Windows):** `start.bat` dosyasına çift tıklayın (durdurmak için `stop.bat`).
 - **Çalıştırma (macOS/Linux):** `./start.sh` veya `python3 server.py --port 8765`.
 - **Tarayıcı Adresi:** [http://127.0.0.1:8765](http://127.0.0.1:8765) (Karşılaştırma Galerisi: [http://127.0.0.1:8765/drafts](http://127.0.0.1:8765/drafts))
 - **Bilgisayar Açılınca "Unable to connect (127.0.0.1:8765)" Hatası:** Bilgisayarı kapatıp açtığınızda tarayıcınız eski sekmeleri geri yüklüyorsa `127.0.0.1:8765` sekmesinde bağlantı hatası görmeniz normaldir; yerel sunucu bilgisayar kapanınca durur. **Çözüm:** `start.bat` (macOS/Linux için `./start.sh`) dosyasını yeniden çalıştırmanız yeterlidir.
-- **Kapalıyken Takip & Hesap Geçişi İstisnası:** Panel kapalıyken hiçbir token verisi kaybolmaz; Antigravity logları diske yazmaya devam ettiği için paneli tekrar açtığınızda geçmiş konuşmalar ve kota pencereleri otomatik toparlanır. **Tek istisna:** Antigravity yerel loglarında hangi Google hesabının aktif olduğu tutulmadığından, kapalıyken başka bir Google hesabına geçip panelden **`Aktif Yap`** demezseniz aradaki kullanımlar önceki aktif hesaba yazılır. Hesap değiştirirken **`Aktif Yap`** demeniz (veya sonradan kalan `%` kalibrasyonu yapmanız) yeterlidir.
+- **Kapalıyken Takip & Profil Geçişi İstisnası:** Panel kapalıyken hiçbir token verisi kaybolmaz; Antigravity logları diske yazmaya devam ettiği için paneli tekrar açtığınızda geçmiş konuşmalar ve kota pencereleri otomatik toparlanır. **Tek istisna:** Antigravity yerel loglarında hangi çalışma profilinin aktif olduğu tutulmadığından, kapalıyken başka bir profile geçip panelden **`Aktif Yap`** demezseniz aradaki kullanımlar önceki aktif profile yazılır. Profil değiştirirken **`Aktif Yap`** demeniz (veya sonradan kalan `%` kalibrasyonu yapmanız) yeterlidir.
 - **Gizlilik:** Tüm veriler yalnızca kendi bilgisayarınızda okunur; `accounts.json` ve `turns_history.jsonl` `.gitignore` ile korunur ve dışarıya hiçbir kişisel veri gönderilmez.
 
 ---
