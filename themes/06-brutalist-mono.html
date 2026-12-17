@@ -1696,8 +1696,8 @@
           planShortLabel: p.shortLabel,
           planMultiplier: p.multiplier,
           isActive: false,
-          limit5h: 12000000 * mult,
-          limit7d: 84000000 * mult,
+          limit5h: 10100000 * mult,
+          limit7d: 29500000 * mult,
           last5h: { remainPct: 100, effectiveUsed: 0, limit: 12000000 * mult },
           last7d: { remainPct: 100, effectiveUsed: 0, limit: 84000000 * mult, turns: 0 }
         });
@@ -1719,8 +1719,8 @@
           acc.planShortLabel = p.shortLabel;
           acc.planMultiplier = p.multiplier;
           if (p.multiplier) {
-            acc.limit5h = Math.round(12000000 * p.multiplier);
-            acc.limit7d = Math.round(84000000 * p.multiplier);
+            acc.limit5h = Math.round(10100000 * p.multiplier);
+            acc.limit7d = Math.round(29500000 * p.multiplier);
             acc.last5h.limit = acc.limit5h;
             acc.last7d.limit = acc.limit7d;
           }

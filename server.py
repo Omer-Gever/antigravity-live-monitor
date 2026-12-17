@@ -745,10 +745,10 @@ class MonitorEngine:
     """Combines ConversationService API + incremental transcript.jsonl tailing."""
 
     PRIOR_W_IN = 1.0
-    PRIOR_W_CACHE = 0.10
-    PRIOR_W_OUT = 5.0
-    DEFAULT_LIMIT_5H = 15_000_000
-    DEFAULT_LIMIT_7D = 100_000_000
+    PRIOR_W_CACHE = 0.027
+    PRIOR_W_OUT = 1.0
+    DEFAULT_LIMIT_5H = 10_100_000
+    DEFAULT_LIMIT_7D = 29_500_000
     MIN_ACCOUNTS = 1
     MAX_ACCOUNTS = 16
 
@@ -1592,7 +1592,7 @@ class MonitorEngine:
 
         Learns token weights:
           weighted = 1.0 * input + w_cache * cache + w_out * output
-        with w_cache in [0.0, 1.0] (prior 0.10), w_out in [1.0, 15.0] (prior 5.0),
+        with w_cache in [0.0, 1.0] (prior 0.027), w_out in [1.0, 15.0] (prior 1.0),
         and window-specific limits (limit5h, limit7d) in weighted token units.
 
         Reset-aware: never forms a delta pair crossing a reset marker (isReset=True),
@@ -1699,7 +1699,7 @@ class MonitorEngine:
         total_pairs = len(p5) + len(p7)
 
         # Regularized bounded optimization for (w_cache, w_out)
-        # w_in = 1.0 fixed; w_cache in [0.0, 1.0] (prior 0.10); w_out in [1.0, 15.0] (prior 5.0)
+        # w_in = 1.0 fixed; w_cache in [0.0, 1.0] (prior 0.027); w_out in [1.0, 15.0] (prior 1.0)
         prior_c = self.PRIOR_W_CACHE
         prior_o = self.PRIOR_W_OUT
         lam_c = 0.02
@@ -1732,7 +1732,7 @@ class MonitorEngine:
         best_wo = prior_o
         if total_pairs >= 2:
             # Coarse 2D grid search to guarantee global basin
-            grid_c = (0.0, 0.05, 0.10, 0.15, 0.25, 0.40, 0.60, 0.80, 1.0)
+            grid_c = (0.0, 0.015, 0.027, 0.05, 0.10, 0.15, 0.25, 0.40, 0.60, 0.80, 1.0)
             grid_o = (1.0, 2.0, 3.0, 4.0, 5.0, 6.5, 8.0, 10.0, 12.5, 15.0)
             best_loss = _loss(best_wc, best_wo)
             for gc in grid_c:

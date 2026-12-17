@@ -2165,8 +2165,8 @@
       const wu = state.snapshot.windowUsage;
       const plans = getPlans(state.snapshot);
       const planMap = Object.fromEntries(plans.map((p) => [p.id, p]));
-      const base5h = wu.learning?.limit5h || 45000000;
-      const base7d = wu.learning?.limit7d || 360000000;
+      const base5h = wu.learning?.limit5h || 10100000;
+      const base7d = wu.learning?.limit7d || 29500000;
 
       if (url === "/api/accounts/switch") {
         wu.accounts.forEach((a) => { a.isActive = a.id === body.accountId; });

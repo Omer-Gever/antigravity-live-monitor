@@ -190,8 +190,8 @@
     ols_weights: {
       title: { tr: "Öğrenilen Token Ağırlıkları", en: "Learned Token Weights" },
       body: {
-        tr: "Girdi (In 1.0×), önbellek okuması (Cache ~0.10×) ve çıktı (Out ~5.0×) tokenlarının kota tüketimine göreli katkı katsayılarıdır; OLS regresyonuyla gözlemlerden öğrenilir.",
-        en: "Relative quota-cost weights for Input (1.0×), Cache Read (~0.10×), and Output (~5.0×) tokens learned via OLS regression from your observations."
+        tr: "Girdi (In 1.0×), önbellek okuması (Cache ~0.03×) ve çıktı (Out ~1.0×) tokenlarının kota tüketimine göreli katkı katsayılarıdır; OLS regresyonuyla gözlemlerden öğrenilir.",
+        en: "Relative quota-cost weights for Input (1.0×), Cache Read (~0.03×), and Output (~1.0×) tokens learned via OLS regression from your observations."
       }
     },
     ols_pro_base: {
