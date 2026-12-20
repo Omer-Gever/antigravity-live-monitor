@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -24,11 +25,12 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from bisect import bisect_left, bisect_right
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, NamedTuple
 from urllib.parse import parse_qs, urlparse
 from xml.sax.saxutils import escape as _xml_escape
 
@@ -305,6 +307,20 @@ def _is_claude_model(model: Any) -> bool:
     """Return True if the model identifier belongs to Claude/Anthropic."""
     m = str(model or "").lower()
     return "claude" in m or "anthropic" in m
+
+
+_EFFORT_SUFFIX_RE = re.compile(r"(?:[-_:](?:xhigh|high|medium|med|low|max|ultra|minimal|min|thinking|think|tiered|fast|reasoning|effort))+$", re.IGNORECASE)
+
+
+def _extract_model_family(model: Any) -> str:
+    norm = re.sub(r"[\s/]+", "-", str(model if model is not None else "").lower().strip())
+    norm = re.sub(r"[^a-z0-9._:-]", "", norm).strip("-_:")
+    fam = _EFFORT_SUFFIX_RE.sub("", norm).rstrip("-_:")
+    return fam or norm or "unknown"
+
+
+def _short_family_label(fam: str) -> str:
+    return re.sub(r"^gemini-(?:\d+(?:\.\d+)?-)?", "", fam) or fam
 
 
 def _infer_context_window(model: Any) -> int:
@@ -741,6 +757,85 @@ def _normalize_ls_address(raw: str) -> str:
     return addr
 
 
+_Turn = tuple[float, str, int, int, int]
+_AccountTurns = dict[str, tuple[list[float], list[_Turn]]]
+
+
+def _add_family_turn(
+    by_family: dict[str, Any], fam: str, inp: int, cache: int, out: int
+) -> None:
+    if fam not in by_family:
+        by_family[fam] = {"inputTokens": 0, "cacheReadTokens": 0, "outputTokens": 0, "turns": 0}
+    bucket = by_family[fam]
+    bucket["inputTokens"] += inp
+    bucket["cacheReadTokens"] += cache
+    bucket["outputTokens"] += out
+    bucket["turns"] += 1
+
+
+def _active_5h_session(turns: list[_Turn], now: float) -> list[_Turn]:
+    """Return the active fixed session from sorted, reset-filtered turns."""
+    if not turns:
+        return []
+    start = 0
+    for i, turn in enumerate(turns):
+        if turn[0] >= turns[start][0] + 5 * 3600:
+            start = i
+    return turns[start:] if now < turns[start][0] + 5 * 3600 else []
+
+
+class _QuotaPair(NamedTuple):
+    inp: float
+    cache: float
+    out: float
+    dpct: float
+    fam_deltas: dict[str, tuple[float, float, float]]
+
+
+def _nelder_mead(
+    loss: Callable[[list[float]], float],
+    start: list[float],
+    bounds: list[tuple[float, float, float]],
+    iterations: int,
+) -> list[float]:
+    """Bounded simplex search. Each coordinate has a lower/upper bound and initial step."""
+    n = len(start)
+
+    def evaluate(point: list[float]) -> tuple[float, list[float]]:
+        x = [max(lo, min(hi, v)) for v, (lo, hi, _) in zip(point, bounds)]
+        return loss(x), x
+
+    simplex = [evaluate(start)]
+    for i, (_, hi, step) in enumerate(bounds):
+        x = start.copy()
+        x[i] += step if x[i] + step <= hi else -step
+        simplex.append(evaluate(x))
+
+    for _ in range(iterations):
+        simplex.sort(key=lambda item: item[0])
+        best_loss, best = simplex[0]
+        worst_loss, worst = simplex[-1]
+        if worst_loss - best_loss < 1e-9 and all(
+            abs(p - q) < 1e-5 for _, vertex in simplex[1:] for p, q in zip(vertex, best)
+        ):
+            break
+        center = [sum(v[i] for _, v in simplex[:-1]) / n for i in range(n)]
+        reflected = evaluate([2 * c - w for c, w in zip(center, worst)])
+        if reflected[0] < best_loss:
+            expanded = evaluate([2 * r - c for c, r in zip(center, reflected[1])])
+            simplex[-1] = expanded if expanded[0] < reflected[0] else reflected
+        elif reflected[0] < simplex[-2][0]:
+            simplex[-1] = reflected
+        else:
+            contracted = evaluate([(c + w) * 0.5 for c, w in zip(center, worst)])
+            if contracted[0] < worst_loss:
+                simplex[-1] = contracted
+            else:
+                for i in range(1, n + 1):
+                    simplex[i] = evaluate([(b + v) * 0.5 for b, v in zip(best, simplex[i][1])])
+    return min(simplex, key=lambda item: item[0])[1]
+
+
 class MonitorEngine:
     """Combines ConversationService API + incremental transcript.jsonl tailing."""
 
@@ -785,30 +880,107 @@ class MonitorEngine:
         self._state_cv = threading.Condition()
         self._accounts_cfg: dict[str, Any] = self._load_accounts_cfg()
         self._ledger_lock = threading.Lock()
+        self._ledger_key: tuple[int, int] | None = None
+        self._ledger_turns: list[_Turn] = []
+        self._ledger_seen: set[tuple[str, int]] = set()
+        self._grouped_turns: tuple[Any, list[_Turn], _AccountTurns] | None = None
         self._ledger_max_turn: dict[str, int] = self._load_ledger_index()
 
     def _load_ledger_index(self) -> dict[str, int]:
-        """Load per-conversation max recorded turn index from turns_history.jsonl."""
+        """Build the append index and quota cache together in a single ledger scan."""
         index: dict[str, int] = {}
-        if not self.turns_history_file.exists():
-            return index
+        turns: list[_Turn] = []
+        seen: set[tuple[str, int]] = set()
         try:
+            stat = self.turns_history_file.stat()
             with self.turns_history_file.open("r", encoding="utf-8", errors="replace") as f:
                 for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
                     try:
                         rec = json.loads(line)
-                    except json.JSONDecodeError:
+                        if not isinstance(rec, dict):
+                            continue
+                        cid, trn = rec.get("conv"), rec.get("turn")
+                        if not isinstance(cid, str) or not cid or not isinstance(trn, int) or isinstance(trn, bool):
+                            continue
+                        if trn > index.get(cid, 0):
+                            index[cid] = trn
+                        if (cid, trn) in seen:
+                            continue
+                        model = rec.get("model")
+                        if not _is_claude_model(model):
+                            ts = float(rec["ts"])
+                            if not math.isfinite(ts):
+                                continue
+                            turns.append((
+                                ts, _extract_model_family(model), int(rec.get("in") or 0),
+                                int(rec.get("cache") or 0), int(rec.get("out") or 0),
+                            ))
+                        seen.add((cid, trn))
+                    except (KeyError, TypeError, ValueError, OverflowError):
                         continue
-                    cid = rec.get("conv")
-                    trn = rec.get("turn")
-                    if cid and isinstance(trn, int) and trn > index.get(cid, 0):
-                        index[cid] = trn
         except OSError:
-            pass
+            self._ledger_key = None
+            self._ledger_turns = []
+            self._ledger_seen = set()
+        else:
+            turns.sort(key=lambda t: t[0])
+            self._ledger_key = (stat.st_mtime_ns, stat.st_size)
+            self._ledger_turns = turns
+            self._ledger_seen = seen
+        self._grouped_turns = None
         return index
+
+    def _load_non_claude_turns(self) -> list[tuple[float, str, int, int, int]]:
+        """Merge cached ledger turns with any turns still only in transcript memory."""
+        try:
+            stat = self.turns_history_file.stat()
+            key = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            key = None
+        if not hasattr(self, "_ledger_key") or key != self._ledger_key:
+            self._load_ledger_index()
+
+        extra: list[_Turn] = []
+        for cid, state in self._transcripts.items():
+            # History retains only the last 500 planner turns. Step numbers are
+            # transcript-wide and are not ledger turn numbers.
+            history = state.history
+            first = max(0, getattr(state, "planner_turns", 0) - len(history)) + 1
+            for idx, h in enumerate(history, first):
+                if (cid, h.get("turn", idx)) in self._ledger_seen:
+                    continue
+                model = h.get("model")
+                if _is_claude_model(model):
+                    continue
+                ep = h.get("epoch") or _iso_to_epoch(h.get("at"))
+                extra.append((ep, _extract_model_family(model), h["input"], h["cache"], h["output"]))
+        if not extra:
+            return self._ledger_turns
+        return sorted(self._ledger_turns + extra, key=lambda t: t[0])
+
+    def _turns_by_account(self) -> _AccountTurns:
+        """Group sorted turns with parallel timestamps for interval queries."""
+        turns = self._load_non_claude_turns()
+        switches = self._accounts_cfg.get("switches") or []
+        key = (
+            self._accounts_cfg.get("activeAccountId"),
+            tuple((s["at"], s["accountId"]) for s in switches),
+        )
+        # A transcript can contain unlogged turns even when the file is unchanged.
+        # Compare the merged rows as well as the account timeline before reusing it.
+        cached = self._grouped_turns
+        if cached and cached[0] == key and cached[1] == turns:
+            return cached[2]
+        grouped: _AccountTurns = {}
+        for turn in turns:
+            aid = self._account_for_epoch(turn[0])
+            if aid not in grouped:
+                grouped[aid] = ([], [])
+            times, rows = grouped[aid]
+            times.append(turn[0])
+            rows.append(turn)
+        self._grouped_turns = (key, turns, grouped)
+        return grouped
 
     def _flush_ledger_turns(self, state: TranscriptState) -> int:
         """Append unseen numeric turn records from state to turns_history.jsonl."""
@@ -966,7 +1138,9 @@ class MonitorEngine:
             "uiTheme": DEFAULT_UI_THEME,
             "uiLang": DEFAULT_UI_LANG,
             "autoStart": True,
-            "quotaModel": "weighted-v1",
+            "quotaModel": "weighted-v2",
+            "modelMultipliers": {},
+            "anchorFamily": "",
             "weights": {
                 "input": self.PRIOR_W_IN,
                 "cache": self.PRIOR_W_CACHE,
@@ -1542,6 +1716,101 @@ class MonitorEngine:
         w_in, w_cache, w_out = weights if weights is not None else self._get_weights()
         return w_in * inp + w_cache * cache + w_out * out
 
+    def _get_model_multipliers(self) -> dict[str, float]:
+        raw = self._accounts_cfg.get("modelMultipliers")
+        result: dict[str, float] = {}
+        if isinstance(raw, dict):
+            for fam, value in raw.items():
+                if not isinstance(fam, str) or not fam or isinstance(value, bool):
+                    continue
+                try:
+                    m = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if math.isfinite(m):
+                    result[fam] = max(0.25, min(10.0, m))
+        return result
+
+    @staticmethod
+    def _valid_by_family(by_family: Any) -> dict[str, dict[str, float]]:
+        """Validate a snap['byFamily'] mapping; return {} if malformed so callers can fall back."""
+        if not isinstance(by_family, dict) or not by_family:
+            return {}
+        cleaned: dict[str, dict[str, float]] = {}
+        for fam, tokens in by_family.items():
+            if not isinstance(fam, str) or not fam or not isinstance(tokens, dict):
+                return {}
+            entry: dict[str, float] = {}
+            for field in ("inputTokens", "cacheReadTokens", "outputTokens"):
+                if field not in tokens:
+                    return {}
+                raw = tokens[field]
+                if isinstance(raw, bool):
+                    return {}
+                try:
+                    val = float(raw)
+                except (TypeError, ValueError, OverflowError):
+                    return {}
+                if not math.isfinite(val) or val < 0.0:
+                    return {}
+                entry[field] = val
+            cleaned[fam] = entry
+        return cleaned
+
+    def _weighted_by_family(
+        self, by_family: dict[str, Any] | None,
+        weights: tuple[float, float, float] | None = None,
+        model_multipliers: dict[str, float] | None = None,
+    ) -> float:
+        w_in, w_cache, w_out = weights if weights is not None else self._get_weights()
+        if model_multipliers is None:
+            model_multipliers = self._get_model_multipliers()
+        if not isinstance(by_family, dict):
+            return 0.0
+        total = 0.0
+        for fam, tokens in by_family.items():
+            if not isinstance(fam, str) or not fam or not isinstance(tokens, dict):
+                continue
+            vals: list[float] = []
+            valid = True
+            for field in ("inputTokens", "cacheReadTokens", "outputTokens"):
+                if field not in tokens:
+                    valid = False
+                    break
+                raw = tokens[field]
+                if isinstance(raw, bool):
+                    valid = False
+                    break
+                try:
+                    v = float(raw)
+                except (TypeError, ValueError, OverflowError):
+                    valid = False
+                    break
+                if not math.isfinite(v) or v < 0.0:
+                    valid = False
+                    break
+                vals.append(v)
+            if not valid:
+                continue
+            total += model_multipliers.get(fam, 1.0) * (
+                w_in * vals[0] + w_cache * vals[1] + w_out * vals[2]
+            )
+        return total
+
+    def _weighted_snapshot(
+        self, snap: dict[str, Any], weights: tuple[float, float, float],
+        model_multipliers: dict[str, float],
+    ) -> int:
+        by_fam = self._valid_by_family(snap.get("byFamily"))
+        if by_fam:
+            used = self._weighted_by_family(by_fam, weights, model_multipliers)
+        else:
+            used = self._weighted_tokens(
+                int(snap.get("inputTokens", 0)), int(snap.get("cacheReadTokens", 0)),
+                int(snap.get("outputTokens", 0)), weights,
+            )
+        return int(round(used))
+
     def _get_conversation_api(
         self, conv_id: str, max_age: float = 4.0
     ) -> dict[str, Any] | None:
@@ -1590,10 +1859,8 @@ class MonitorEngine:
         """
         Automatic weighted quota optimizer (pure Python stdlib).
 
-        Learns token weights:
-          weighted = 1.0 * input + w_cache * cache + w_out * output
-        with w_cache in [0.0, 1.0] (prior 0.027), w_out in [1.0, 15.0] (prior 1.0),
-        and window-specific limits (limit5h, limit7d) in weighted token units.
+        Learn token weights, relative family costs and Pro limits for both windows.
+        Direct interval turns provide only the family mix, not the snapshot delta.
 
         Reset-aware: never forms a delta pair crossing a reset marker (isReset=True),
         an account's reset5hEpoch/reset7dEpoch, or a remaining % increase.
@@ -1607,9 +1874,11 @@ class MonitorEngine:
         acc_names = {a["id"]: a["name"] for a in accounts}
 
         # Extract reset-aware delta pairs for both 5h and 7d windows
-        # Each pair: (window, d_in, d_cache, d_out, dpct)
-        pairs_by_win: dict[str, list[tuple[float, float, float, float]]] = {"5h": [], "7d": []}
-        singles_by_win: dict[str, list[tuple[float, float, float, float]]] = {"5h": [], "7d": []}
+        pairs_by_win: dict[str, list[_QuotaPair]] = {"5h": [], "7d": []}
+        singles_by_win: dict[str, list[_QuotaPair]] = {"5h": [], "7d": []}
+        history: _AccountTurns | None = None
+        fam_vol: dict[str, float] = {}
+        pair_count: dict[str, int] = {}
 
         for win, max_span, reset_field in (
             ("5h", 5 * 3600.0, "reset5hEpoch"),
@@ -1669,7 +1938,27 @@ class MonitorEngine:
                     d_out = max(0.0, out_b - out_a)
                     if (d_in + d_cache + d_out) <= 0.0:
                         continue
-                    pairs_by_win[win].append((d_in / mult, d_cache / mult, d_out / mult, dpct))
+                    if history is None:
+                        history = self._turns_by_account()
+                    times, rows = history.get(aid, ([], []))
+                    # A rolling window may lose old turns between samples.
+                    # Only the direct interval (a, b] identifies the new families.
+                    totals: dict[str, tuple[int, int, int]] = {}
+                    for j in range(bisect_right(times, t_a), bisect_right(times, t_b)):
+                        _, fam, inp, cache, out = rows[j]
+                        ti, tc, to = totals.get(fam, (0, 0, 0))
+                        totals[fam] = (ti + inp, tc + cache, to + out)
+                    fam_deltas = {}
+                    for fam, (ti, tc, to) in totals.items():
+                        di, dc, do = ti / mult, tc / mult, to / mult
+                        volume = di + 0.1 * dc + 5.0 * do
+                        if volume > 0:
+                            fam_deltas[fam] = (di, dc, do)
+                            fam_vol[fam] = fam_vol.get(fam, 0.0) + volume
+                            pair_count[fam] = pair_count.get(fam, 0) + 1
+                    pairs_by_win[win].append(
+                        _QuotaPair(d_in / mult, d_cache / mult, d_out / mult, dpct, fam_deltas)
+                    )
 
             # Single-point fallback samples (non-reset observations with 0 <= remainPct <= 98)
             for o in win_obs:
@@ -1691,119 +1980,106 @@ class MonitorEngine:
                             ),
                         )
                         singles_by_win[win].append(
-                            (inp / mult_o, cac / mult_o, out / mult_o, 100.0 - rem)
+                            _QuotaPair(inp / mult_o, cac / mult_o, out / mult_o, 100.0 - rem, {})
                         )
 
         p5 = pairs_by_win["5h"]
         p7 = pairs_by_win["7d"]
         total_pairs = len(p5) + len(p7)
 
-        # Regularized bounded optimization for (w_cache, w_out)
-        # w_in = 1.0 fixed; w_cache in [0.0, 1.0] (prior 0.027); w_out in [1.0, 15.0] (prior 1.0)
-        prior_c = self.PRIOR_W_CACHE
-        prior_o = self.PRIOR_W_OUT
-        lam_c = 0.02
-        lam_o = 0.02
+        anchor_family = max(fam_vol, key=fam_vol.get, default="")
+        tot_vol = max(sum(fam_vol.values()), 1.0)
+        active_fams = [
+            f for f in sorted(fam_vol, key=fam_vol.get, reverse=True)
+            if total_pairs >= 6 and f != anchor_family
+            and pair_count[f] >= 2 and fam_vol[f] / tot_vol >= 0.005
+        ]
+        prior_c, prior_o = self.PRIOR_W_CACHE, self.PRIOR_W_OUT
+        lam_c, lam_o, lam_m = 0.02, 0.02, 10.0
+
+        def pair_u(p: _QuotaPair, wc: float, wo: float, fm: dict[str, float]) -> float:
+            snap_u = p.inp + wc * p.cache + wo * p.out
+            if not fm:
+                return snap_u
+            raw = num = 0.0
+            for f, (di, dc, do) in p.fam_deltas.items():
+                u = di + wc * dc + wo * do
+                raw += u
+                num += fm.get(f, 1.0) * u
+            return snap_u * (num / raw) if raw > 0.0 else snap_u
 
         def _fit_alpha(
-            pairs: list[tuple[float, float, float, float]], wc: float, wo: float
+            pairs: list[_QuotaPair], wc: float, wo: float, fm: dict[str, float]
         ) -> float:
-            num = 0.0
-            den = 0.0
-            for di, dc, do, dp in pairs:
-                u = di + wc * dc + wo * do
-                num += u * dp
+            num = den = 0.0
+            for p in pairs:
+                u = pair_u(p, wc, wo, fm)
+                num += u * p.dpct
                 den += u * u
-            return (num / den) if den > 0.0 else 0.0
+            return num / den if den > 0.0 else 0.0
 
-        def _loss(wc: float, wo: float) -> float:
-            total_err = lam_c * (wc - prior_c) ** 2 + lam_o * ((wo - prior_o) / 5.0) ** 2
-            for pairs in (p5, p7):
-                if not pairs:
-                    continue
-                alpha = _fit_alpha(pairs, wc, wo)
-                for di, dc, do, dp in pairs:
-                    u = di + wc * dc + wo * do
-                    diff = alpha * u - dp
-                    total_err += diff * diff
-            return total_err
+        # At the least-squares slope, SSE = sum(dpct²) - sum(u * dpct)² / sum(u²).
+        # Evaluate each pair only once per trial, with separate slopes per window.
+        windows = [(ps, sum(p.dpct ** 2 for p in ps)) for ps in (p5, p7) if ps]
 
-        best_wc = prior_c
-        best_wo = prior_o
+        def _loss(wc: float, wo: float, log_f: list[float]) -> float:
+            err = lam_c * (wc - prior_c) ** 2 + lam_o * ((wo - prior_o) / 5.0) ** 2
+            fm = {}
+            if log_f:
+                err += lam_m * sum(lf * lf for lf in log_f)
+                fm = {f: math.exp(lf) for f, lf in zip(active_fams, log_f)}
+            for pairs, sum_sq in windows:
+                num = den = 0.0
+                for p in pairs:
+                    u = pair_u(p, wc, wo, fm)
+                    num += u * p.dpct
+                    den += u * u
+                err += sum_sq - num * num / den if den > 0.0 else sum_sq
+            return err
+
+        best_wc, best_wo = prior_c, prior_o
+        log_f = [0.0] * len(active_fams)
         if total_pairs >= 2:
-            # Coarse 2D grid search to guarantee global basin
+            # Empty multiplier map is exactly the all-zero log multiplier grid.
             grid_c = (0.0, 0.015, 0.027, 0.05, 0.10, 0.15, 0.25, 0.40, 0.60, 0.80, 1.0)
             grid_o = (1.0, 2.0, 3.0, 4.0, 5.0, 6.5, 8.0, 10.0, 12.5, 15.0)
-            best_loss = _loss(best_wc, best_wo)
+            best_loss = _loss(best_wc, best_wo, [])
             for gc in grid_c:
                 for go in grid_o:
-                    lv = _loss(gc, go)
+                    lv = _loss(gc, go, [])
                     if lv < best_loss:
                         best_loss = lv
                         best_wc, best_wo = gc, go
 
-            # 2D Nelder-Mead simplex refinement (adapts to arbitrary diagonal valleys)
-            def _clamp_eval(wc: float, wo: float) -> tuple[float, float, float]:
-                c = max(0.0, min(1.0, wc))
-                o = max(1.0, min(15.0, wo))
-                return (_loss(c, o), c, o)
+            weight_bounds = [(0.0, 1.0, 0.05), (1.0, 15.0, 0.8)]
+            log_bounds = [(math.log(0.25), math.log(10.0), 0.15)] * len(active_fams)
+            # With no learnable families this reduces to the v1 2D refinement.
+            n_alt = 4 if active_fams else 1
+            for _ in range(n_alt):
+                if active_fams:
+                    log_f = _nelder_mead(
+                        lambda x: _loss(best_wc, best_wo, x), log_f, log_bounds, 100,
+                    )
+                best_wc, best_wo = _nelder_mead(
+                    lambda x: _loss(x[0], x[1], log_f),
+                    [best_wc, best_wo], weight_bounds, 80,
+                )
+            if 0 < len(active_fams) <= 6:
+                best_wc, best_wo, *log_f = _nelder_mead(
+                    lambda x: _loss(x[0], x[1], x[2:]),
+                    [best_wc, best_wo] + log_f, weight_bounds + log_bounds, 200,
+                )
 
-            simplex = [
-                (best_loss, best_wc, best_wo),
-                _clamp_eval(best_wc + (0.05 if best_wc <= 0.9 else -0.05), best_wo),
-                _clamp_eval(best_wc, best_wo + (0.8 if best_wo <= 13.5 else -0.8)),
-            ]
-            for _ in range(80):
-                simplex.sort(key=lambda v: v[0])
-                f0, c0, o0 = simplex[0]
-                f1, c1, o1 = simplex[1]
-                f2, c2, o2 = simplex[2]
-                if (
-                    abs(c2 - c0) < 1e-5
-                    and abs(o2 - o0) < 1e-4
-                    and abs(f2 - f0) < 1e-9
-                ):
-                    break
-                # Centroid of best two vertices
-                mc = 0.5 * (c0 + c1)
-                mo = 0.5 * (o0 + o1)
-                # Reflection
-                fr, cr, or_ = _clamp_eval(mc + (mc - c2), mo + (mo - o2))
-                if f0 <= fr < f1:
-                    simplex[2] = (fr, cr, or_)
-                    continue
-                if fr < f0:
-                    # Expansion
-                    fe, ce, oe = _clamp_eval(mc + 2.0 * (cr - mc), mo + 2.0 * (or_ - mo))
-                    simplex[2] = (fe, ce, oe) if fe < fr else (fr, cr, or_)
-                    continue
-                # Contraction
-                fc, cc, oc = _clamp_eval(mc + 0.5 * (c2 - mc), mo + 0.5 * (o2 - mo))
-                if fc < f2:
-                    simplex[2] = (fc, cc, oc)
-                    continue
-                # Shrink toward best vertex
-                simplex[1] = _clamp_eval(c0 + 0.5 * (c1 - c0), o0 + 0.5 * (o1 - o0))
-                simplex[2] = _clamp_eval(c0 + 0.5 * (c2 - c0), o0 + 0.5 * (o2 - o0))
-            simplex.sort(key=lambda v: v[0])
-            best_loss, best_wc, best_wo = simplex[0]
+        best_wc = round(best_wc, 3)
+        best_wo = round(best_wo, 2)
+        model_multipliers = {anchor_family: 1.0} if anchor_family else {}
+        model_multipliers.update(
+            (f, round(math.exp(lf), 2)) for f, lf in zip(active_fams, log_f)
+        )
 
-        best_wc = round(max(0.0, min(1.0, best_wc)), 3)
-        best_wo = round(max(1.0, min(15.0, best_wo)), 2)
-
-        def _estimate_limit(
-            pairs: list[tuple[float, float, float, float]],
-            singles: list[tuple[float, float, float, float]],
-        ) -> int:
-            if pairs:
-                alpha = _fit_alpha(pairs, best_wc, best_wo)
-                if alpha > 0.0:
-                    return max(100_000, int(round(100.0 / alpha)))
-            if singles:
-                alpha = _fit_alpha(singles, best_wc, best_wo)
-                if alpha > 0.0:
-                    return max(100_000, int(round(100.0 / alpha)))
-            return 0
+        def _estimate_limit(pairs: list[_QuotaPair], singles: list[_QuotaPair]) -> int:
+            alpha = _fit_alpha(pairs or singles, best_wc, best_wo, model_multipliers if pairs else {})
+            return max(100_000, int(round(100.0 / alpha))) if alpha > 0.0 else 0
 
         limit5h = _estimate_limit(p5, singles_by_win["5h"])
         limit7d = _estimate_limit(p7, singles_by_win["7d"])
@@ -1812,8 +2088,9 @@ class MonitorEngine:
         redundant_errs: list[float] = []
         for pairs, lim in ((p5, limit5h), (p7, limit7d)):
             if len(pairs) >= 2 and lim > 0:
-                for di, dc, do, dp in pairs:
-                    u = di + best_wc * dc + best_wo * do
+                for p in pairs:
+                    dp = p.dpct
+                    u = pair_u(p, best_wc, best_wo, model_multipliers)
                     pred_dp = (u / lim) * 100.0
                     redundant_errs.append(abs(pred_dp - dp) / max(dp, 1.0))
 
@@ -1863,9 +2140,18 @@ class MonitorEngine:
             lim_str = (" | Pro 1×: " + " · ".join(lim_parts)) if lim_parts else ""
             obs_info = f"{obs_count} gözlem" + (f" · {total_pairs} çift" if total_pairs > 0 else "")
             cons_str = f" • uyum %{round(consistency_pct)}" if consistency_pct > 0 else ""
-            status_text = f"Otomatik ağırlık ({obs_info}): {w_part}{lim_str}{cons_str}"
+            if any(abs(model_multipliers[f] - 1.0) >= 0.02 for f in active_fams):
+                models = [f"{_short_family_label(anchor_family)} 1.0x"]
+                models.extend(f"{_short_family_label(f)} {model_multipliers[f]:.2f}x" for f in active_fams)
+                models_str = " · ".join(models)
+                status_text = f"Otomatik ağırlık ({obs_info}): {w_part} | Modeller: {models_str}{lim_str}{cons_str}"
+            else:
+                status_text = f"Otomatik ağırlık ({obs_info}): {w_part}{lim_str}{cons_str}"
 
         return {
+            "quotaModel": "weighted-v2",
+            "modelMultipliers": model_multipliers,
+            "anchorFamily": anchor_family,
             "weights": {
                 "input": 1.0,
                 "cache": best_wc,
@@ -1883,9 +2169,112 @@ class MonitorEngine:
             "recent": recent_obs,
         }
 
+    def _reconstruct_window_by_family(
+        self, aid: str, win: str, anchor_at: float, reset_ep: float, snap: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Recover a legacy snapshot's family mix without rewriting the observation."""
+        times, rows = self._turns_by_account().get(aid, ([], []))
+        # Start with the same seven-day lookback used to find live fixed sessions.
+        cutoff = anchor_at - 7 * 86400
+        if reset_ep <= anchor_at:
+            cutoff = max(cutoff, reset_ep)
+        for obs in self._accounts_cfg.get("observations") or []:
+            if obs.get("isReset") and obs.get("accountId") == aid and obs.get("window") == win:
+                at = float(obs.get("at") or 0.0)
+                if at <= anchor_at:
+                    cutoff = max(cutoff, at)
+        turns = rows[bisect_left(times, cutoff):bisect_right(times, anchor_at)]
+        if win == "5h":
+            turns = _active_5h_session(turns, anchor_at)
+        if not turns:
+            return {}
+
+        by_fam: dict[str, Any] = {}
+        for _, fam, inp, cache, out in turns:
+            _add_family_turn(by_fam, fam, inp, cache, out)
+        # Historical logging may be incomplete. Preserve each observed component
+        # independently, including components entirely missing from the ledger.
+        for field in ("inputTokens", "cacheReadTokens", "outputTokens"):
+            target = int(snap.get(field) or 0)
+            total = sum(bucket[field] for bucket in by_fam.values())
+            if total == target:
+                continue
+            if total > 0:
+                # Assign the residual to the last contributing family so the
+                # sum stays at the snapshot total even after float rounding.
+                contributors = [b for b in by_fam.values() if b[field]]
+                allocated = 0.0
+                for bucket in contributors[:-1]:
+                    bucket[field] = bucket[field] * target / total
+                    allocated += bucket[field]
+                contributors[-1][field] = target - allocated
+            elif target:
+                by_fam.setdefault("unknown", {
+                    "inputTokens": 0, "cacheReadTokens": 0, "outputTokens": 0, "turns": 0,
+                })[field] = target
+        return by_fam
+
+    def _reanchor_active_offsets(self) -> None:
+        """
+        Recompute active manual sync offsets for all accounts/windows whenever
+        global weights or learned limits change, so previously synced accounts
+        keep their exact anchored remainPct when no new usage occurred.
+        """
+        obs_list = self._accounts_cfg.get("observations") or []
+        if not obs_list:
+            return
+        w_tuple = self._get_weights()
+        model_mults = self._get_model_multipliers()
+        for a in self._accounts_cfg.get("accounts") or []:
+            aid = a.get("id")
+            if not aid:
+                continue
+            for win, lim_field, off_field, off_at_field, reset_field in (
+                ("5h", "limit5h", "offset5h", "offset5hAt", "reset5hEpoch"),
+                ("7d", "limit7d", "offset7d", "offset7dAt", "reset7dEpoch"),
+            ):
+                raw_off = int(a.get(off_field) or 0)
+                off_at = float(a.get(off_at_field) or 0.0)
+                if raw_off == 0 and off_at <= 0.0:
+                    continue
+                reset_ep = float(a.get(reset_field) or 0.0)
+                anchor_obs = None
+                for o in reversed(obs_list):
+                    if o.get("accountId") != aid or o.get("window") != win:
+                        continue
+                    o_at = float(o.get("at") or 0.0)
+                    if o_at < reset_ep:
+                        break
+                    if o.get("isReset"):
+                        break
+                    if isinstance(o.get("snap"), dict):
+                        anchor_obs = o
+                        break
+                if anchor_obs is None:
+                    continue
+                snap = anchor_obs["snap"]
+                try:
+                    pct = max(0.0, min(100.0, float(anchor_obs.get("remainPct", 0.0))))
+                except (TypeError, ValueError):
+                    continue
+                by_fam = self._valid_by_family(snap.get("byFamily"))
+                if not by_fam:
+                    by_fam = self._reconstruct_window_by_family(
+                        aid, win, float(anchor_obs.get("at") or 0.0), reset_ep, snap,
+                    )
+                    snap = {**snap, "byFamily": by_fam}
+                logged_w = self._weighted_snapshot(snap, w_tuple, model_mults)
+                limit = max(1, int(a.get(lim_field) or 1))
+                desired_used = int(round(limit * ((100.0 - pct) / 100.0)))
+                a[off_field] = desired_used - logged_w
+                if off_at <= 0.0:
+                    a[off_at_field] = float(anchor_obs.get("at") or 0.0)
+
     def _apply_learned_to_cfg(self, learned: dict[str, Any]) -> None:
-        self._accounts_cfg["quotaModel"] = "weighted-v1"
+        self._accounts_cfg["quotaModel"] = "weighted-v2"
         self._accounts_cfg["weights"] = dict(learned["weights"])
+        self._accounts_cfg["modelMultipliers"] = dict(learned.get("modelMultipliers") or {})
+        self._accounts_cfg["anchorFamily"] = learned.get("anchorFamily") or ""
         base_5h = int(learned.get("baseLimit5h") or learned.get("limit5h") or 0)
         base_7d = int(learned.get("baseLimit7d") or learned.get("limit7d") or 0)
         for a in self._accounts_cfg["accounts"]:
@@ -1898,6 +2287,7 @@ class MonitorEngine:
                 a["limit5h"] = max(100_000, int(round(base_5h * mult_f)))
             if base_7d > 0:
                 a["limit7d"] = max(100_000, int(round(base_7d * mult_f)))
+        self._reanchor_active_offsets()
 
     def sync_quota(self, payload: dict[str, Any]) -> dict[str, Any]:
         """
@@ -1933,7 +2323,7 @@ class MonitorEngine:
 
             self._invalidate_caches()
             acc_windows = self._compute_account_windows(now)
-            snaps: dict[str, dict[str, int]] = {}
+            snaps: dict[str, dict[str, Any]] = {}
             updated_wins: list[str] = []
 
             for idx, (win, pct) in enumerate(parsed_vals):
@@ -1946,6 +2336,7 @@ class MonitorEngine:
                     "totalTokens": int(w.get("totalTokens", 0)),
                     "nonCacheTokens": int(w.get("nonCacheTokens", 0)),
                     "turns": int(w.get("turns", 0)),
+                    "byFamily": w.get("byFamily") or {},
                 }
                 snaps[win] = snap
                 obs = {
@@ -1972,21 +2363,13 @@ class MonitorEngine:
 
             # Anchor account offset(s) in weighted units so displayed % matches input immediately
             w_tuple = self._get_weights()
+            model_mults = self._get_model_multipliers()
             for win, pct in parsed_vals:
                 lim_field = "limit5h" if win == "5h" else "limit7d"
                 off_field = "offset5h" if win == "5h" else "offset7d"
                 off_at_field = "offset5hAt" if win == "5h" else "offset7dAt"
                 snap = snaps[win]
-                logged_w = int(
-                    round(
-                        self._weighted_tokens(
-                            snap["inputTokens"],
-                            snap["cacheReadTokens"],
-                            snap["outputTokens"],
-                            w_tuple,
-                        )
-                    )
-                )
+                logged_w = self._weighted_snapshot(snap, w_tuple, model_mults)
                 limit = max(1, int(acc_obj.get(lim_field) or 1))
                 desired_used = int(round(limit * ((100.0 - pct) / 100.0)))
                 acc_obj[off_field] = desired_used - logged_w
@@ -2025,6 +2408,7 @@ class MonitorEngine:
                 return {"error": "Account not found"}
 
             zero_snap = {
+                "byFamily": {},
                 "inputTokens": 0,
                 "cacheReadTokens": 0,
                 "outputTokens": 0,
@@ -2290,16 +2674,17 @@ class MonitorEngine:
         accounts = self._accounts_cfg.get("accounts") or []
         acc_by_id = {a["id"]: a for a in accounts}
 
-        is_weighted_cfg = self._accounts_cfg.get("quotaModel") == "weighted-v1"
-        if learned and isinstance(learned.get("weights"), dict):
-            lw = learned["weights"]
-            w_tuple = (
-                1.0,
-                float(lw.get("cache", self.PRIOR_W_CACHE)),
-                float(lw.get("output", self.PRIOR_W_OUT)),
-            )
+        # Saved limits and offsets must stay in their applied units until the next apply.
+        quota_model = self._accounts_cfg.get("quotaModel")
+        is_weighted_cfg = quota_model in ("weighted-v1", "weighted-v2")
+        w_tuple = self._get_weights()
+        if is_weighted_cfg:
+            mult_map = self._get_model_multipliers() if quota_model == "weighted-v2" else {}
         else:
-            w_tuple = self._get_weights()
+            lw = (learned or {}).get("weights")
+            if isinstance(lw, dict):
+                w_tuple = (1.0, float(lw.get("cache", w_tuple[1])), float(lw.get("output", w_tuple[2])))
+            mult_map = (learned or {}).get("modelMultipliers") or {}
 
         def _empty() -> dict[str, Any]:
             return {
@@ -2309,6 +2694,7 @@ class MonitorEngine:
                 "totalTokens": 0,
                 "nonCacheTokens": 0,
                 "weightedTokens": 0,
+                "byFamily": {},
                 "turns": 0,
                 "oldestEpoch": 0.0,
             }
@@ -2316,7 +2702,7 @@ class MonitorEngine:
         per_acc: dict[str, dict[str, Any]] = {
             a["id"]: {"last5h": _empty(), "last7d": _empty()} for a in accounts
         }
-        turns_for_5h: dict[str, list[tuple[float, int, int, int]]] = {
+        turns_for_5h: dict[str, list[_Turn]] = {
             a["id"]: [] for a in accounts
         }
 
@@ -2327,13 +2713,14 @@ class MonitorEngine:
                 if _is_claude_model(h.get("model")):
                     continue
                 ep = h.get("epoch") or _iso_to_epoch(h.get("at"))
-                if ep < cutoff_7d:
+                if ep < cutoff_7d or ep > now:
                     continue
                 aid = self._account_for_epoch(ep)
                 acc = acc_by_id.get(aid)
                 if not acc:
                     continue
                 bucket = per_acc[aid]
+                fam = _extract_model_family(h.get("model"))
                 inp = h["input"]
                 cache = h["cache"]
                 out = h["output"]
@@ -2343,6 +2730,7 @@ class MonitorEngine:
                 reset_7d = float(acc.get("reset7dEpoch") or 0.0)
                 if ep >= max(cutoff_7d, reset_7d):
                     w7 = bucket["last7d"]
+                    _add_family_turn(w7["byFamily"], fam, inp, cache, out)
                     w7["inputTokens"] += inp
                     w7["cacheReadTokens"] += cache
                     w7["outputTokens"] += out
@@ -2354,7 +2742,7 @@ class MonitorEngine:
 
                 reset_5h = float(acc.get("reset5hEpoch") or 0.0)
                 if ep >= max(cutoff_7d, reset_5h):
-                    turns_for_5h[aid].append((ep, inp, cache, out))
+                    turns_for_5h[aid].append((ep, fam, inp, cache, out))
 
         cfg_dirty = False
         result: dict[str, Any] = {}
@@ -2367,23 +2755,20 @@ class MonitorEngine:
             # Fixed 5-hour session window: starts at first turn, auto-resets 5h later
             t5 = turns_for_5h[aid]
             t5.sort(key=lambda x: x[0])
-            session_start = 0.0
-            for ep, _, _, _ in t5:
-                if session_start == 0.0 or ep >= session_start + FIVE_H:
-                    session_start = ep
-
+            session = _active_5h_session(t5, now)
             w5 = b["last5h"]
-            if session_start > 0.0 and now < session_start + FIVE_H:
+            if session:
+                session_start = session[0][0]
                 session_end = session_start + FIVE_H
                 w5["oldestEpoch"] = session_start
-                for ep, inp, cache, out in t5:
-                    if ep >= session_start:
-                        w5["inputTokens"] += inp
-                        w5["cacheReadTokens"] += cache
-                        w5["outputTokens"] += out
-                        w5["totalTokens"] += inp + cache + out
-                        w5["nonCacheTokens"] += inp + out
-                        w5["turns"] += 1
+                for _, fam, inp, cache, out in session:
+                    _add_family_turn(w5["byFamily"], fam, inp, cache, out)
+                    w5["inputTokens"] += inp
+                    w5["cacheReadTokens"] += cache
+                    w5["outputTokens"] += out
+                    w5["totalTokens"] += inp + cache + out
+                    w5["nonCacheTokens"] += inp + out
+                    w5["turns"] += 1
             else:
                 session_start = 0.0
                 session_end = 0.0
@@ -2433,16 +2818,7 @@ class MonitorEngine:
                 ("last7d", "limit7d", eff_off7, SEVEN_D, self.DEFAULT_LIMIT_7D),
             ):
                 w = b[win_key]
-                weighted_used = int(
-                    round(
-                        self._weighted_tokens(
-                            w["inputTokens"],
-                            w["cacheReadTokens"],
-                            w["outputTokens"],
-                            w_tuple,
-                        )
-                    )
-                )
+                weighted_used = self._weighted_snapshot(w, w_tuple, mult_map)
                 if is_weighted_cfg:
                     limit = max(1, int(acc.get(lim_key) or default_lim))
                     offset = eff_off
@@ -3543,6 +3919,8 @@ def make_handler(engine: MonitorEngine):
                                 for a in (wu.get("accounts") or [])
                             ],
                             "learn": (
+                                lr.get("quotaModel"),
+                                sorted((lr.get("modelMultipliers") or {}).items()),
                                 lr.get("observationCount"),
                                 lr.get("pairCount"),
                                 lr.get("limit5h"),

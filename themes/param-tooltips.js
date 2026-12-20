@@ -188,10 +188,10 @@
       }
     },
     ols_weights: {
-      title: { tr: "Öğrenilen Token Ağırlıkları", en: "Learned Token Weights" },
+      title: { tr: "Öğrenilen Token & Model Ağırlıkları", en: "Learned Token & Model Weights" },
       body: {
-        tr: "Girdi (In 1.0×), önbellek okuması (Cache ~0.03×) ve çıktı (Out ~1.0×) tokenlarının kota tüketimine göreli katkı katsayılarıdır; OLS regresyonuyla gözlemlerden öğrenilir.",
-        en: "Relative quota-cost weights for Input (1.0×), Cache Read (~0.03×), and Output (~1.0×) tokens learned via OLS regression from your observations."
+        tr: "Gözlemlerinizden otomatik olarak hem token ağırlıklarını (In 1.0×, Cache, Out) hem de model ailesi bazlı kota çarpanlarını öğrenir. Yeni veya gelecekteki modeller yeterli gözlem birikene kadar nötr olarak 1.0× çarpanıyla başlar.",
+        en: "Automatically learns both token weights (In 1.0×, Cache, Out) and per-model-family quota multipliers from your observations. New or future models start neutrally at 1.0× until enough observations accumulate."
       }
     },
     ols_pro_base: {
@@ -705,7 +705,12 @@
     ) {
       return "data_source_mode";
     }
-    if (id === "learnStatus" || id === "olsStatus" || id === "olsReadout") {
+    if (
+      id === "learnStatus" ||
+      id === "olsStatus" ||
+      id === "olsReadout" ||
+      id === "modelStatusText"
+    ) {
       return "ols_weights";
     }
     if (id === "obsToggleBtn" || id === "obsHistoryBtn") {

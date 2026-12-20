@@ -1339,6 +1339,8 @@
           .replace(/Pro 1× baz/gi, "Pro 1× base");
         var rEn = rest
           .replace(/Gözlem bekleniyor/gi, "Awaiting observations")
+          .replace(/\bModeller:\s*/gi, "Models: ")
+          .replace(/\bModel çarpanları:\s*/gi, "Model multipliers: ")
           .replace(/\b5s\s*([≈~])/gi, "5h $1")
           .replace(/\b7g\s*([≈~])/gi, "7d $1")
           .replace(/uyum\s*%(\d+(?:\.\d+)?)/gi, "fit $1%")
