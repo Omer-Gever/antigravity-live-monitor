@@ -51,6 +51,7 @@
 
     ensureScript("i18n.js", "AG_I18N");
     ensureScript("param-tooltips.js", "AG_TOOLTIPS");
+    ensureScript("provider-tabs.js", "TM_PROVIDER_TABS");
   }
 
   autoLoadSiblingScripts();
@@ -740,6 +741,7 @@
       ".ag-ts-swatch i{flex:1 1 50%;height:100%;display:block;}",
       ".ag-ts-caret{width:9px;height:9px;flex:0 0 auto;opacity:0.8;}",
       ".ag-lang-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:2px;height:26px;padding:0 4px;cursor:pointer;white-space:nowrap;font-size:10.5px;font-weight:700;line-height:1;letter-spacing:0.03em;user-select:none;flex:0 0 auto;box-sizing:border-box;}",
+      ".ag-ts-host .ag-sources-btn{height:26px;width:26px;min-width:0;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer;appearance:none;box-sizing:border-box;}",
       ".ag-lang-opt{display:inline-flex;align-items:center;justify-content:center;height:18px;padding:0 4px;line-height:1;opacity:0.62;transition:opacity 110ms ease,background 110ms ease,color 110ms ease;}",
       ".ag-lang-opt.is-active{opacity:1;}",
       ".ag-lang-sep{opacity:0.32;font-weight:400;font-size:10px;line-height:1;pointer-events:none;}",
@@ -749,8 +751,15 @@
       ".ag-ts-host.is-narrow{display:flex;flex-wrap:wrap;width:100%;gap:4px;}",
       ".ag-ts-host.is-narrow .ag-ts-btn{flex:1 1 100%;width:100%;justify-content:space-between;height:24px;padding:0 6px;gap:4px;font-size:10.5px;}",
       ".ag-ts-host.is-narrow .ag-ts-btn-txt{flex:1 1 auto;text-align:left;}",
-      ".ag-ts-host.is-narrow .ag-lang-btn{flex:1 1 100%;width:100%;height:22px;padding:0 4px;font-size:10px;}",
+      ".ag-ts-host.is-narrow .ag-lang-btn{flex:1 1 auto;width:auto;min-width:0;max-width:calc(100% - 28px);height:22px;padding:0 4px;font-size:10px;}",
+      ".ag-ts-host.is-narrow .ag-sources-btn{height:22px;width:24px;flex:0 0 auto;}",
       ".ag-ts-host.is-narrow .ag-lang-opt{flex:1 1 0;height:15px;}",
+      // Some toolbar groups otherwise shrink the switcher to zero on phone-sized screens.
+      "@media(max-width:760px){",
+      ":is(.cmd-bar,.title-toolbar,.wm-menubar,.transport-bar):has(.ag-ts-host){height:auto;flex-wrap:wrap;padding-block:5px;flex-shrink:0;}",
+      ":is(.cmd-left,.unit-brand-group,.toolbar-left,.brand-top-line,.bezel-left,.topbar-left,.wm-left,.tb-right,.tr-right,.switcher-slot,.switcher-host-slot):has(.ag-ts-host){flex-wrap:wrap;max-width:100%;min-width:0;}",
+      ".reader-bezel:has(.ag-ts-host),.title-toolbar:has(.ag-ts-host) .toolbar-right{flex-wrap:wrap;max-width:100%;}",
+      "}",
       ".ag-ts-menu{position:fixed;z-index:2147483000;width:304px;max-width:calc(100vw - 16px);max-height:min(78vh,580px);overflow-y:auto;padding:5px;display:none;flex-direction:column;gap:2px;font-size:12px;line-height:1.3;box-sizing:border-box;}",
       ".ag-ts-menu.is-open{display:flex;}",
       ".ag-ts-head{display:flex;align-items:center;justify-content:space-between;padding:4px 7px 6px;font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;border-bottom:1px solid rgba(128,128,128,0.22);margin-bottom:2px;}",
@@ -773,7 +782,7 @@
     document.head.appendChild(st);
   }
 
-  function applySkinToElements(themeId, btn, langBtn, menu) {
+  function applySkinToElements(themeId, btn, langBtn, sourcesBtn, menu) {
     var s = SKINS[themeId] || SKINS["02-linear-graphite"];
     var fontStack = s.mono
       ? '"SF Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, monospace'
@@ -788,22 +797,15 @@
       menuBorder = "1px solid #D1D1D6";
     }
 
-    btn.style.background = s.bg;
-    btn.style.color = s.fg;
-    btn.style.border = s.border;
-    btn.style.borderRadius = s.radius;
-    btn.style.boxShadow = s.shadow;
-    btn.style.fontFamily = fontStack;
+    [btn, langBtn, sourcesBtn].forEach(function (control) {
+      control.style.background = s.bg;
+      control.style.color = s.fg;
+      control.style.border = s.border;
+      control.style.borderRadius = s.radius;
+      control.style.boxShadow = s.shadow;
+      control.style.fontFamily = fontStack;
+    });
     btn.style.textTransform = s.upper ? "uppercase" : "none";
-
-    if (langBtn) {
-      langBtn.style.background = s.bg;
-      langBtn.style.color = s.fg;
-      langBtn.style.border = s.border;
-      langBtn.style.borderRadius = s.radius;
-      langBtn.style.boxShadow = s.shadow;
-      langBtn.style.fontFamily = fontStack;
-    }
 
     menu.style.background = menuBg;
     menu.style.color = menuFg;
@@ -829,7 +831,7 @@
     if (!head.querySelector('link[rel="manifest"]')) {
       var mf = document.createElement("link");
       mf.rel = "manifest";
-      mf.href = "/manifest.json";
+      mf.href = "/manifest.json?v=3";
       head.appendChild(mf);
     }
     var iconEl = head.querySelector('link[rel="icon"]');
@@ -837,8 +839,11 @@
       iconEl = document.createElement("link");
       iconEl.rel = "icon";
       iconEl.type = "image/svg+xml";
-      iconEl.href = "/favicon.svg";
+      iconEl.href = "/favicon.svg?v=3";
       head.appendChild(iconEl);
+    } else if ((iconEl.getAttribute("href") || "").indexOf("data:") === 0) {
+      iconEl.type = "image/svg+xml";
+      iconEl.href = "/favicon.svg?v=3";
     }
   }
 
@@ -912,8 +917,22 @@
     langBtn.appendChild(langSep);
     langBtn.appendChild(langEn);
 
+    var sourcesBtn = document.createElement("button");
+    sourcesBtn.type = "button";
+    sourcesBtn.id = "tmSourcesBtn";
+    sourcesBtn.className = "ag-sources-btn";
+    sourcesBtn.setAttribute("data-no-drag", "1");
+    sourcesBtn.setAttribute("aria-haspopup", "dialog");
+    sourcesBtn.setAttribute("aria-controls", "tmSourcesModal");
+    sourcesBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/>' +
+      '<circle cx="15.5" cy="17" r="2.5"/></svg>';
+
     host.appendChild(btn);
     host.appendChild(langBtn);
+    host.appendChild(sourcesBtn);
 
     var menu = document.createElement("div");
     menu.className = "ag-ts-menu";
@@ -1066,6 +1085,8 @@
     function renderLocalizedMenu() {
       var lang = getLang();
       var isEn = lang === "en";
+      sourcesBtn.title = isEn ? "AI Sources & Folders" : "AI Kaynakları & Klasörler";
+      sourcesBtn.setAttribute("aria-label", sourcesBtn.title);
       hLeft.textContent = isEn
         ? "Interface Theme (" + THEMES.length + " Themes)"
         : "Arayüz Görünümü (" + THEMES.length + " Tema)";
@@ -1212,7 +1233,7 @@
     document.body.appendChild(menu);
 
     function syncMenuSkin() {
-      applySkinToElements(currentId, btn, langBtn, menu);
+      applySkinToElements(currentId, btn, langBtn, sourcesBtn, menu);
       var cfg = menu._skinConfig;
       head.style.color = cfg.muted;
       for (var i = 0; i < itemRefs.length; i++) {
@@ -1341,14 +1362,15 @@
       }
     });
 
-    btn.addEventListener("mouseenter", function () {
-      var s = SKINS[currentId] || SKINS["02-linear-graphite"];
-      btn.style.background = s.hover;
-    });
-
-    btn.addEventListener("mouseleave", function () {
-      var s = SKINS[currentId] || SKINS["02-linear-graphite"];
-      btn.style.background = s.bg;
+    [btn, langBtn, sourcesBtn].forEach(function (control) {
+      control.addEventListener("mouseenter", function () {
+        var s = SKINS[currentId] || SKINS["02-linear-graphite"];
+        control.style.background = s.hover;
+      });
+      control.addEventListener("mouseleave", function () {
+        var s = SKINS[currentId] || SKINS["02-linear-graphite"];
+        control.style.background = s.bg;
+      });
     });
 
     langBtn.addEventListener("click", function (e) {
@@ -1359,14 +1381,10 @@
       updateCompactMode();
     });
 
-    langBtn.addEventListener("mouseenter", function () {
-      var s = SKINS[currentId] || SKINS["02-linear-graphite"];
-      langBtn.style.background = s.hover;
-    });
-
-    langBtn.addEventListener("mouseleave", function () {
-      var s = SKINS[currentId] || SKINS["02-linear-graphite"];
-      langBtn.style.background = s.bg;
+    sourcesBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeMenu();
+      window.dispatchEvent(new CustomEvent("tm:open-sources"));
     });
 
     menu.addEventListener("click", function (e) {

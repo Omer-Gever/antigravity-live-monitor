@@ -3,7 +3,7 @@
 
   if (window.AG_TOOLTIPS && window.AG_TOOLTIPS.__loaded) return;
 
-  // 36 Canonical Bilingual Parameter Tooltip Definitions (ui_audit_report.md §4.1–4.5)
+  // Canonical Bilingual Parameter Tooltip Definitions (ui_audit_report.md §4.1–4.5)
   var TIPS = {
     kpi_active_sessions: {
       title: { tr: "Aktif İşlenen Sohbet", en: "Active Sessions" },
@@ -34,10 +34,10 @@
       }
     },
     data_source_mode: {
-      title: { tr: "Veri Kaynağı Modu", en: "Data Source Mode" },
+      title: { tr: "Veri Kaynağı Modu (Yerel · 0 Token)", en: "Data Source Mode (Local · 0 Token)" },
       body: {
-        tr: "Verilerin yalnızca yerel transcript.jsonl dosyalarından mı (Disk Modu) yoksa Antigravity yerel ConversationService API + Disk hibritinden mi okunduğunu gösterir. Sıfır LLM tokenı harcar.",
-        en: "Shows whether telemetry reads local transcript.jsonl files only (Disk Mode) or hybrid ConversationService API + Disk. Consumes zero LLM tokens."
+        tr: "Ücretli dış API veya API anahtarı değildir — %100 yerel çalışır ve 0 LLM tokenı harcar. 'API', bilgisayarında açık olan Antigravity'nin kendi yerel language_server servisinden (127.0.0.1) canlı bağlam/kota okumasını; 'Disk' ise yerel oturum kayıtlarını (brain, ~/.codex/sessions, turns_history.jsonl) ifade eder. Antigravity kapalıyken otomatik Disk Modu'na düşer.",
+        en: "Not a paid external API or API key — runs 100% locally with 0 LLM tokens. 'API' reads live context/quota from Antigravity's own local language_server on 127.0.0.1; 'Disk' reads local session logs (brain, ~/.codex/sessions, turns_history.jsonl). Falls back to Disk Mode automatically when Antigravity is closed."
       }
     },
     time_range: {
@@ -256,6 +256,146 @@
         tr: "MET: sayfa açılışından beri geçen görev süresi; Veri-Mürekkep: Tufte kutusuz yoğunluk ilkesi; Fider/Bara/Şalter: aktif hesap güç hattı gösterimidir.",
         en: "MET: mission elapsed time since load; Data-Ink: Tufte's frameless density principle; Feeder/Busbar/Breaker: account power-line representation."
       }
+    },
+    codex_quota_5h: {
+      title: { tr: "Codex 5 Saatlik Kota Penceresi", en: "Codex 5-Hour Quota Window" },
+      body: {
+        tr: "Codex CLI yerel oturum loglarındaki rate_limits.primary verisinden doğrudan okunan gerçek kalan % ve canlı sıfırlama geri sayımıdır. Manuel kalibrasyon gerektirmez.",
+        en: "Exact remaining % and live reset countdown read directly from rate_limits.primary in local Codex CLI session logs. No manual calibration needed."
+      }
+    },
+    codex_quota_7d: {
+      title: { tr: "Codex 7 Günlük Kota Penceresi", en: "Codex 7-Day Quota Window" },
+      body: {
+        tr: "Codex CLI yerel oturum loglarındaki rate_limits.secondary verisinden doğrudan okunan haftalık kalan % ve sıfırlama geri sayımıdır.",
+        en: "Exact weekly remaining % and reset countdown read directly from rate_limits.secondary in local Codex CLI session logs."
+      }
+    },
+    codex_reasoning: {
+      title: { tr: "Akıl Yürütme (Reasoning) Tokenları", en: "Reasoning Tokens" },
+      body: {
+        tr: "Codex modellerinin (ör. gpt-6.3-astra) içsel düşünme adımlarında (reasoning effort) tükettiği token miktarıdır.",
+        en: "Tokens consumed by Codex models (e.g. gpt-6.3-astra) during internal reasoning steps according to the active effort level."
+      }
+    },
+    codex_subagents: {
+      title: { tr: "Codex Alt Ajanları (thread_spawn)", en: "Codex Subagents (thread_spawn)" },
+      body: {
+        tr: "Ana Codex oturumunun thread_spawn ile başlattığı alt iş parçacıklarıdır. Σ simgesi ana oturum + tüm alt ajanların kümülatif toplamını gösterir.",
+        en: "Child threads spawned via thread_spawn under this parent Codex session. The Σ badge denotes the combined parent + subagents rollup."
+      }
+    },
+    provider_overview: {
+      title: { tr: "Çoklu Sağlayıcı Canlı Kokpit", en: "Multi-Provider Live Cockpit" },
+      body: {
+        tr: "Antigravity, Codex ve Claude oturumlarını tek ekranda canlı olarak özetler; hiçbir LLM API çağrısı yapmaz (sıfır token).",
+        en: "Summarizes live Antigravity, Codex, and Claude sessions in one cockpit with zero LLM API calls (zero token cost)."
+      }
+    },
+    cross_runs: {
+      title: { tr: "Cross Çalışmalar (AG ↔ Codex ↔ Claude)", en: "Cross-Provider Runs (AG ↔ Codex ↔ Claude)" },
+      body: {
+        tr: "Bir Antigravity ana sohbeti veya swarm işçisi tarafından başlatılan Codex CLI ve Claude Code oturumlarını, alt ajanlarıyla birlikte tek uçtan uca çağrı ağacında birleştirir.",
+        en: "Links Antigravity root conversations and swarm workers with the Codex CLI and Claude Code sessions and subagents they spawned in one end-to-end call tree."
+      }
+    },
+    cross_split: {
+      title: { tr: "İş Bölümü Dengesi (AG ↔ Codex ↔ Claude)", en: "Workload Split Balance (AG ↔ Codex ↔ Claude)" },
+      body: {
+        tr: "Ortak görevde Antigravity (AG), Codex (CDX) ve Claude (CLD) arasındaki token payını seçili Net / Ağırlıklı / Ham moda göre gösterir.",
+        en: "Shows the token share between Antigravity (AG), Codex (CDX), and Claude (CLD) on a shared task using the selected Net / Weighted / Raw mode."
+      }
+    },
+    claude_quota_5h: {
+      title: { tr: "Claude 5 Saatlik Kota Penceresi", en: "Claude 5-Hour Quota Window" },
+      body: {
+        tr: "Son 5 saatin yerel kullanımı, API maliyetine göre Opus girdi eşdeğeri tokena çevrilip limite oranlanır. 'Tahmin (Kalibre Et)' plan varsayılanını kullanır ve sapabilir; 'Kalibre' girdiğiniz % değerinden devam eder. Kayıtta gerçek limit verisi varsa öncelik onundur.",
+        en: "Local usage from the last 5 hours is converted by API cost into Opus-input-equivalent tokens and compared with the limit. 'Est. (Calibrate)' uses the plan default and may be off; 'Calib.' continues from the % you entered. Actual limit data in the logs takes priority."
+      }
+    },
+    claude_quota_7d: {
+      title: { tr: "Claude 7 Günlük Kota Penceresi", en: "Claude 7-Day Quota Window" },
+      body: {
+        tr: "Son 7 günün maliyet ağırlıklı (Opus girdi eşdeğeri) yerel kullanımından hesaplanan kalan % değeridir. Tahmin, kalibrasyon, öğrenilen limit ve uyarı eşiği kuralları 5 saatlik pencereyle aynıdır; iki pencere ayrı kalibre edilir.",
+        en: "Remaining % calculated from the last 7 days of cost-weighted (Opus-input-equivalent) local usage. Estimates, calibration, learned limits, and the warning threshold work as in the 5-hour window; each window is calibrated separately."
+      }
+    },
+    claude_limits: {
+      title: { tr: "Claude Planı & Token Limitleri", en: "Claude Plan & Token Limits" },
+      body: {
+        tr: "Claude planını, uyarı eşiğini ve 5s/7g ağırlıklı limitleri belirler. Limitler brüt token değil, Opus girdi eşdeğeridir (250.000 = $1 API maliyeti). Plan seçmek varsayılanları doldurur, Özel plan değerlerinizi korur. Öğrenilen limit varsa hesaplamada onun yerine geçer.",
+        en: "Sets the Claude plan, warning threshold, and 5h/7d weighted limits. Limits are Opus-input-equivalent, not raw tokens (250,000 = $1 of API cost). Choosing a plan fills in defaults; Custom keeps your values. A learned limit, when available, is used instead."
+      }
+    },
+    claude_calibration: {
+      title: { tr: "Claude Kota Kalibrasyonu", en: "Claude Quota Calibration" },
+      body: {
+        tr: "Claude'da gördüğünüz kalan % değerini kaydeder; sonraki ağırlıklı kullanım bundan düşülür. Aynı döngüde aralarında en az %2 kullanım farkı olan 2+ gözlem limiti ve model ağırlıklarını otomatik öğretir. 5s/7g Sıfırla düğmeleri %100 yenilenmiş yeni döngü açar.",
+        en: "Records the remaining % you see in Claude and subtracts later weighted usage. Two or more observations in the same cycle, at least 2% of usage apart, learn limits and model weights automatically. Reset 5h/7d buttons open a fresh 100% cycle."
+      }
+    },
+    claude_weighted_quota: {
+      title: { tr: "Ağırlıklı Token & API Eşdeğeri", en: "Weighted Tokens & API Equivalent" },
+      body: {
+        tr: "Her turun API maliyeti, Opus girdi eşdeğeri tokena çevrilir ($4 = 1M ağırlıklı token). Kota yüzdesi bu değerden hesaplanır. Brüt toplam, ucuz cache okumalarını da bire bir saydığı için çok daha büyük görünebilir.",
+        en: "Each turn's API cost is converted into Opus-input-equivalent tokens ($4 = 1M weighted tokens). The quota percentage uses this value. The raw total can look much larger because it counts cheap cache reads one for one."
+      }
+    },
+    claude_learned_limit: {
+      title: { tr: "Öğrenilen Limit", en: "Learned Limit" },
+      body: {
+        tr: "Aynı döngüdeki en az iki kalibrasyon gözleminden (aralarında en az %2 kullanım farkı) hesaplanan %100 ağırlıklı token limitidir. Bulunduğunda plan varsayılanının yerine kullanılır.",
+        en: "The 100% weighted token limit calculated from at least two calibration observations in the same cycle, at least 2% of usage apart. When available, it replaces the plan default."
+      }
+    },
+    claude_peak_context: {
+      title: { tr: "Tepe Bağlam", en: "Peak Context" },
+      body: {
+        tr: "Oturumun tek bir turda ulaştığı en yüksek bağlam doluluğudur. Sıkıştırma (compaction) sonrasında anlık bağlam düştüğünde görünür.",
+        en: "The highest context usage the session reached in a single turn. Shown when current context has since dropped, for example after compaction."
+      }
+    },
+    claude_cost: {
+      title: { tr: "API Eşdeğeri Maliyet", en: "API-Equivalent Cost" },
+      body: {
+        tr: "Yerel token kayıtlarının model API fiyatlarıyla hesaplanan USD karşılığıdır. Aboneliğinizde faturalanan bir tutar değildir.",
+        en: "The USD value of locally logged tokens at the model's API prices. It is not an amount billed to your subscription."
+      }
+    },
+    claude_cache_write: {
+      title: { tr: "Cache Yazma (Cache Write)", en: "Cache Write" },
+      body: {
+        tr: "Sonraki turlarda yeniden okunmak üzere prompt önbelleğine yazılan tokenlardır (cache_creation_input_tokens). Önbellekten okunan tokenlardan ayrı sayılır.",
+        en: "Tokens written to the prompt cache for reuse in later turns (cache_creation_input_tokens). Counted separately from tokens read from the cache."
+      }
+    },
+    claude_thinking: {
+      title: { tr: "Düşünme (Thinking) Tokenları", en: "Thinking Tokens" },
+      body: {
+        tr: "Claude modelinin yanıt vermeden önce genişletilmiş düşünme (extended thinking) adımlarında kullandığı tokenlardır.",
+        en: "Tokens the Claude model used for extended thinking before it responded."
+      }
+    },
+    claude_subagents: {
+      title: { tr: "Claude Alt Ajanları (Sidechain) & Σ", en: "Claude Subagents (Sidechain) & Σ" },
+      body: {
+        tr: "Ana Claude Code oturumunun başlattığı alt ajan (sidechain) oturumlarıdır. Σ, ana oturum + tüm alt ajanların kümülatif toplamını gösterir.",
+        en: "Subagent (sidechain) sessions started by the parent Claude Code session. Σ shows the combined total for the parent and all its subagents."
+      }
+    },
+    ols_estimator: {
+      title: { tr: "Plan-Normalize OLS Tahmin Motoru", en: "Plan-Normalized OLS Estimator" },
+      body: {
+        tr: "Farklı Claude abonelik planlarındaki (Pro 1×, Team 3×, Max 5×, Enterprise 10×, Max 20×) kalibrasyon gözlemlerini ortak Pro 1× tabanına normalize ederek 5s/7g limitlerini, token ağırlıklarını ve model ailesi çarpanlarını otomatik öğrenir.",
+        en: "Normalizes calibration observations across Claude subscription tiers (Pro 1×, Team 3×, Max 5×, Enterprise 10×, Max 20×) onto a shared Pro 1× baseline to learn 5h/7d limits, token weights, and model-family multipliers."
+      }
+    },
+    provider_sources: {
+      title: { tr: "AI Kaynakları & Otomatik Algılama", en: "AI Sources & Auto-Discovery" },
+      body: {
+        tr: "Antigravity, Codex ve Claude veri klasörlerini 3 katmanlı olarak (özel yol, ortam değişkeni, standart/WSL/disk konumu) otomatik algılar. Yalnızca tek sağlayıcı görünürken sekme çubuğu gizlenir.",
+        en: "Automatically discovers Antigravity, Codex, and Claude data folders across 3 layers (custom path, environment variables, standard/WSL/drive locations). Hides the tab bar when only one provider is visible."
+      }
     }
   };
 
@@ -295,6 +435,7 @@
     quota_reset_7d: "calib_reset_window",
     ols_learning: "ols_pro_base",
     ols_engine: "ols_pro_base",
+    claude_ols: "ols_estimator",
     apply_learned: "ols_apply_learned",
     observations: "obs_history",
     turn_inspector: "drawer_turn_breakdown",
@@ -302,7 +443,23 @@
     inspector_instructions: "drawer_base_instructions",
     token_input: "drawer_turn_breakdown",
     token_cache: "drawer_turn_breakdown",
-    token_output: "drawer_turn_breakdown"
+    token_output: "drawer_turn_breakdown",
+    claude_quota_5h_window: "claude_quota_5h",
+    claude_quota_7d_window: "claude_quota_7d",
+    claude_plan: "claude_limits",
+    claude_observe: "claude_calibration",
+    claude_observations: "claude_calibration",
+    cache_creation: "claude_cache_write",
+    claude_cache_creation: "claude_cache_write",
+    claude_sidechain: "claude_subagents",
+    claude_weighted: "claude_weighted_quota",
+    claude_weighted_tokens: "claude_weighted_quota",
+    claude_quota_burn: "claude_weighted_quota",
+    claude_learned: "claude_learned_limit",
+    claude_effective_limit: "claude_learned_limit",
+    claude_peak: "claude_peak_context",
+    claude_cost_usd: "claude_cost",
+    claude_budget_usd: "claude_cost"
   };
 
   function resolveTipKey(raw) {
@@ -439,6 +596,29 @@
     "Son Model Turları (Token Dökümü)", "Model Turları & Araç Çağrıları",
     "Model Turları Dökümü", "Bağlam Penceresi Doluluğu", "Bağlam Penceresi Dağılımı",
     "Turn-by-Turn Context Growth", "Model Turns & Tool Calls", "Context Window Allocation"
+  ]);
+  addLabels("cross_runs", [
+    "Cross Çalışmalar", "Cross Çalışmalar (AG ↔ Codex)", "Cross-Provider Runs",
+    "Cross-Provider Runs (AG ↔ Codex)", "Cross Çalışmalar (AG ↔ Claude)", "Cross-Provider Runs (AG ↔ Claude)",
+    "Cross Çalışmalar (AG ↔ Codex ↔ Claude)", "Cross-Provider Runs (AG ↔ Codex ↔ Claude)"
+  ]);
+  // Claude labels name their provider so they never match generic Antigravity labels.
+  addLabels("claude_quota_5h", ["Claude 5s Kalan", "Claude 5h Remaining"]);
+  addLabels("claude_quota_7d", ["Claude 7g Kalan", "Claude 7d Remaining"]);
+  addLabels("claude_limits", ["Claude Limitleri", "Claude Limits"]);
+  addLabels("claude_calibration", ["Claude Kalibrasyonu", "Claude Calibration"]);
+  addLabels("claude_weighted_quota", ["Claude Ağırlıklı Token", "Claude Weighted Tokens"]);
+  addLabels("claude_learned_limit", ["Claude Öğrenilen Limit", "Claude Learned Limit"]);
+  addLabels("claude_peak_context", ["Claude Tepe Bağlam", "Claude Peak Context"]);
+  addLabels("claude_cost", ["Claude Maliyeti", "Claude Cost"]);
+  addLabels("claude_cache_write", ["Cache Yazma", "Cache Write", "C.Write"]);
+  addLabels("claude_thinking", ["Thinking Tokenları", "Thinking Tokens"]);
+  addLabels("claude_subagents", ["Claude Alt Ajanları", "Claude Subagents"]);
+  addLabels("cross_split", [
+    "İş Bölümü Dengesi", "Workload Split", "Dengeli", "Balanced"
+  ]);
+  addLabels("provider_sources", [
+    "AI Kaynakları & Klasörler", "AI Kaynakları", "AI Sources & Folders", "AI Sources"
   ]);
 
   function getLang() {

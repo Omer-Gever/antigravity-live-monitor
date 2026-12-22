@@ -1,0 +1,8 @@
+# Disposable state copies, browser profiles, and live telemetry artifacts
+.audit-*/
+output*/
+**/screens/
+**/report.json
+**/report.md
+**/contact_*.png
+__pycache__/

@@ -1067,7 +1067,7 @@
     <section class="account-deck">
       <div class="deck-header">
         <div class="deck-title-group">
-          <span class="deck-title">Hesap Kotaları (<span id="accTotalCount">0 Hesap</span>)</span>
+          <span class="deck-title"><span data-tm-accounts-title="1">Antigravity Hesapları</span> (<span id="accTotalCount">0 Hesap</span>)</span>
           <span class="deck-hint">Bir hesaba tıklayarak detaylarını açın veya <strong>Aktif Yap</strong> ile yeni Gemini turlarını yönlendirin.</span>
         </div>
         <div class="deck-controls">
@@ -1906,7 +1906,7 @@
               </div>
               <div class="linear-track"><div class="linear-fill ${cls5}" style="width:${p5.toFixed(1)}%"></div></div>
               <div class="gauge-sub mono">
-                <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                <span>${(w5.limit || acc.limit5h) > 0 ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                 <span>${fmtCountdown(w5.nextRollOffEpoch)}</span>
               </div>
             </div>
@@ -1918,7 +1918,7 @@
               </div>
               <div class="linear-track"><div class="linear-fill ${cls7}" style="width:${p7.toFixed(1)}%"></div></div>
               <div class="gauge-sub mono">
-                <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                <span>${(w7.limit || acc.limit7d) > 0 ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                 <span>${fmtExact(w7.turns || 0)} model turu</span>
               </div>
             </div>

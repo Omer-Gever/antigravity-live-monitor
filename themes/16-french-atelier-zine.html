@@ -1201,7 +1201,7 @@
         <div class="apothecary-header">
           <div class="section-rubric-dark">
             <span class="rubric-tag">PLANCHE I</span>
-            <h2 class="rubric-title-dark">Hesap Formülasyon Etiketleri</h2>
+            <h2 class="rubric-title-dark" data-tm-accounts-title="1">Antigravity Hesapları</h2>
             <span class="rubric-sub-dark">(<span id="accCountText">0</span> profil kayıtlı · 5 saatlik ve 7 günlük kota büretleri)</span>
           </div>
 
@@ -2124,7 +2124,9 @@
                 '<select class="bl-plan-select" data-plan-sel="' + esc(acc.id) + '" data-param="plan_tier" aria-label="Abonelik planı">' + planOpts + '</select>' +
                 (isCustom
                   ? '<button class="bl-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" data-param="account_manual_limits" type="button">' + (isEditingLimits ? "Kapat" : "Dozaj Limitleri") + '</button>'
-                  : '<span class="bl-dosage" data-param="plan_tier">5s: ' + fmtNum(w5.limit || acc.limit5h) + ' · 7g: ' + fmtNum(w7.limit || acc.limit7d) + '</span>') +
+                  : ((w5.limit || acc.limit5h || w7.limit || acc.limit7d)
+                    ? '<span class="bl-dosage" data-param="plan_tier">5s: ' + fmtNum(w5.limit || acc.limit5h) + ' · 7g: ' + fmtNum(w7.limit || acc.limit7d) + '</span>'
+                    : '<span class="bl-dosage">' + fmtNum(w5.effectiveUsed || 0) + ' token</span>')) +
               '</div>' +
               customHtml +
               '<div class="burette-group">' +
@@ -2234,13 +2236,18 @@
           }
         }
 
-        const learn = wu.learning || {};
-        const statusLine = learn.statusText ||
-          ("Pro 1× baz (" + (learn.observationCount || 0) + " gözlem): 5s ~ " + fmtNum(learn.limit5h || 0) + " · 7g ~ " + fmtNum(learn.limit7d || 0));
-        $("kpiLearnSub").textContent = statusLine;
-        $("learnDetailText").textContent = "5s: " + fmtNum(learn.limit5h || 0) + " · 7g: " + fmtNum(learn.limit7d || 0);
+        const learn = wu.learning;
+        if (learn) {
+          const statusLine = learn.statusText ||
+            ("Pro 1× baz (" + (learn.observationCount || 0) + " gözlem): 5s ~ " + fmtNum(learn.limit5h || 0) + " · 7g ~ " + fmtNum(learn.limit7d || 0));
+          $("kpiLearnSub").textContent = statusLine;
+          $("learnDetailText").textContent = "5s: " + fmtNum(learn.limit5h || 0) + " · 7g: " + fmtNum(learn.limit7d || 0);
+        } else {
+          $("kpiLearnSub").textContent = "";
+          $("learnDetailText").textContent = "";
+        }
 
-        const recents = learn.recent || [];
+        const recents = (learn && learn.recent) || [];
         $("obsCountText").textContent = String(recents.length);
         const obsEl = $("obsList");
         obsEl.innerHTML = recents.length

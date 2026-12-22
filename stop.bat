@@ -1,3 +1,5 @@
 @echo off
-powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }" >nul 2>&1
+rem Stops the supervisor first (otherwise it would revive the server), then the server.
+cd /d "%~dp0"
+python "%~dp0launch_app.pyw" --stop
 exit /b 0

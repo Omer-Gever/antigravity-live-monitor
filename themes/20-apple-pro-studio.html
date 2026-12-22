@@ -1276,7 +1276,7 @@
       <div class="channel-rack-pane">
         <div class="rack-head">
           <div class="rack-label">
-            <span data-i18n="accounts.title">HESAP KANALLARI</span>
+            <span data-tm-accounts-title="1">Antigravity Hesapları</span>
             <span id="accCountBadge" class="rack-pill">0 / 16</span>
             <span style="color:var(--label-ter);text-transform:none;letter-spacing:0;font-family:var(--font-ui)" data-i18n="accounts.dnd_hint" data-param="account_dnd">Sürükleyip sıralayın</span>
           </div>
@@ -2103,7 +2103,9 @@
                 <select class="pro-select" data-plan-sel="${esc(acc.id)}" data-param="plan_tier" aria-label="${esc(acc.name)}">${planOpts}</select>
                 ${isCustom
                   ? `<button class="micro-btn" data-act="toggle-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" type="button">${esc(isEditingLimits ? t("Kapat") : t("Limitler"))}</button>`
-                  : `<span class="ch-cap-lbl mono">${fmtNum(w5.limit || acc.limit5h)}/${isEn ? "5h" : "5s"}</span>`}
+                  : ((w5.limit || acc.limit5h)
+                    ? `<span class="ch-cap-lbl mono">${fmtNum(w5.limit || acc.limit5h)}/${isEn ? "5h" : "5s"}</span>`
+                    : `<span class="ch-cap-lbl mono">${fmtNum(w5.effectiveUsed || 0)} tok</span>`)}
               </div>
               ${limitHtml}
               <div class="led-meter-row mono">
@@ -2217,11 +2219,15 @@
           }
         }
 
-        const learn = wu.learning || {};
-        const fallbackOls = `Pro 1× (${learn.observationCount || 0}): 5s ~ ${fmtNum(learn.limit5h || 0)} · 7g ~ ${fmtNum(learn.limit7d || 0)}`;
-        $("modelStatusText").textContent = learn.statusText ? t(learn.statusText) : fallbackOls;
+        const learn = wu.learning;
+        if (learn) {
+          const fallbackOls = `Pro 1× (${learn.observationCount || 0}): 5s ~ ${fmtNum(learn.limit5h || 0)} · 7g ~ ${fmtNum(learn.limit7d || 0)}`;
+          $("modelStatusText").textContent = learn.statusText ? t(learn.statusText) : fallbackOls;
+        } else {
+          $("modelStatusText").textContent = "";
+        }
 
-        const recents = learn.recent || [];
+        const recents = (learn && learn.recent) || [];
         $("historyToggleBtn").textContent = `${t("Geçmiş")} (${recents.length})`;
         const obsEl = $("obsList");
         obsEl.classList.toggle("open", state.historyOpen);

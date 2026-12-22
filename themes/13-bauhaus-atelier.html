@@ -1283,7 +1283,7 @@
         <div class="band-body">
           <div class="band-subbar">
             <div class="subbar-title">
-              <span>Çoklu Hesap Kota Plakaları (1–16) &amp; Abonelik Katmanları</span>
+              <span data-tm-accounts-title="1">Antigravity Hesapları</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px">
               <button id="applyLearnedBtn" class="bh-btn" type="button" data-param="ols_apply_learned">Öğrenilen Limitleri Uygula</button>
@@ -2324,7 +2324,7 @@
                 </div>
                 ${renderGeoBar(p5)}
                 <div class="geo-meter-foot">
-                  <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                  <span>${(w5.limit || acc.limit5h) ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                   <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
                 </div>
               </div>
@@ -2336,7 +2336,7 @@
                 </div>
                 ${renderGeoBar(p7)}
                 <div class="geo-meter-foot">
-                  <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                  <span>${(w7.limit || acc.limit7d) ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                   <span>${fmtExact(w7.turns || 0)} tur</span>
                 </div>
               </div>

@@ -928,7 +928,7 @@
         <!-- § 2. Multi-Account Range-Frame & Dot-Dash Plots -->
         <section class="accounts-monograph">
           <div class="sec-head">
-            <h2><span class="sec-num">§ 2.</span>Hesap Profilleri ve Menzil-Çerçeveli (Range-Frame) Kota Dağılımı<span class="sup-mark">2</span></h2>
+            <h2><span class="sec-num">§ 2.</span><span data-tm-accounts-title="1">Antigravity Hesapları</span><span class="sup-mark">2</span></h2>
             <span style="font-size:12.5px;color:var(--graphite)">
               <span class="italic">0 · 50 · 100 medyan eksenli nokta-çizgi gösterimi</span> ·
               <button id="toggleAddAccBtn" class="txt-action" type="button">+ Hesap Ekle</button>
@@ -2017,7 +2017,7 @@
               </div>
               ${renderTufteDotDash(p5, crit5 || acc.isActive)}
               <div class="dotdash-sub mono">
-                <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                <span>${(w5.limit || acc.limit5h) ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                 <span>0·50·100</span>
               </div>
             </div>
@@ -2029,7 +2029,7 @@
               </div>
               ${renderTufteDotDash(p7, crit7 || acc.isActive)}
               <div class="dotdash-sub mono">
-                <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                <span>${(w7.limit || acc.limit7d) ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                 <span>0·50·100</span>
               </div>
             </div>

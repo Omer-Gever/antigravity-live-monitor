@@ -1,0 +1,1232 @@
+/* Token Monitor v3 · Theme 07 — Desktop System Monitor / macOS Native */
+/* Auto-tracks html[data-theme="dark"] and html[data-theme="light"] via native CSS variables. */
+
+/* Allow #tmProviderWorkspace to occupy remaining 100vh desktop height cleanly */
+html[data-tm-theme="07"] .app-window {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* 1. Native 34px macOS Segmented Toolbar Strip */
+[data-tm-theme="07"][data-tm-host="bar"] {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 12px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--toolbar-border);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  color: var(--text);
+  user-select: none;
+}
+
+[data-tm-theme="07"][data-tm-host="bar"] .tm-macos-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--seg-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+[data-tm-theme="07"][data-tm-host="bar"] .tm-tab {
+  height: 24px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-weight: 500;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+[data-tm-theme="07"][data-tm-host="bar"] .tm-tab:hover {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+[data-tm-theme="07"][data-tm-host="bar"] .tm-tab[aria-current="page"] {
+  background: var(--seg-active);
+  color: var(--text);
+  font-weight: 600;
+  border-color: var(--border-soft);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.16);
+}
+
+[data-tm-theme="07"][data-tm-host="bar"] .tm-tab-count {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-elev);
+  color: var(--text-sec);
+}
+
+[data-tm-theme="07"][data-tm-host="bar"] .tm-tab[aria-current="page"] .tm-tab-count {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+[data-tm-theme="07"][data-tm-host="bar"] .tm-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+/* 2. Locked 100vh Workspace Host */
+[data-tm-theme="07"][data-tm-host="workspace"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--win-bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.38;
+  container-type: inline-size;
+}
+
+[data-tm-theme="07"] .tm-notice {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--toolbar-bg);
+  color: var(--text-sec);
+  font-size: 11.5px;
+}
+
+[data-tm-theme="07"] .tm-number,
+[data-tm-theme="07"] .tm-mono,
+[data-tm-theme="07"] .tm-quota-val,
+[data-tm-theme="07"] [data-tm-countdown] {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-tm-theme="07"] .tm-dim {
+  color: var(--text-sec);
+}
+
+/* 3. Overview Tab: 100vh Locked 2-Pane Window (280px Source Sidebar + Main + Bottom Dock) */
+[data-tm-theme="07"] .tm-page[data-tm-view="overview"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--panel-bg);
+}
+
+[data-tm-theme="07"] .tm-macos-sidebar {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-tm-theme="07"] .tm-macos-sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-sec);
+}
+
+[data-tm-theme="07"] .tm-macos-sb-foot {
+  margin-top: auto;
+  padding: 8px 9px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 11px;
+  color: var(--text-sec);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+[data-tm-theme="07"] [data-tm-region="overview-providers"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-tm-theme="07"] [data-tm-region="overview-providers"] [data-tm-part="provider-grid"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+
+[data-tm-theme="07"] [data-tm-part="provider-card"] {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  color: var(--text);
+  box-shadow: none;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+[data-tm-theme="07"] [data-tm-part="provider-card"]:hover {
+  background: var(--row-hover);
+  border-color: var(--accent);
+}
+
+[data-tm-theme="07"] [data-tm-part="provider-card"] .tm-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Right Split Pane: Scrollable Process + Cross on top, Docked Recent Inspector on bottom */
+[data-tm-theme="07"] .tm-macos-main {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(175px, 32%);
+  overflow: hidden;
+  background: var(--panel-bg);
+}
+
+[data-tm-theme="07"] .tm-macos-stage {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+[data-tm-theme="07"] .tm-macos-dock {
+  min-width: 0;
+  min-height: 0;
+  background: var(--inspector-bg);
+  border-top: 1px solid var(--toolbar-border);
+  padding: 10px 14px 12px;
+  overflow-y: auto;
+}
+
+[data-tm-theme="07"] .tm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+[data-tm-theme="07"] .tm-section-head h2 {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-sec);
+}
+
+[data-tm-theme="07"] .tm-panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+/* Active rows in Overview: zebra Activity Monitor list */
+[data-tm-theme="07"] [data-tm-part="active-list"] .tm-row {
+  border-bottom: 1px solid var(--border-soft);
+  padding: 7px 10px;
+  min-height: 34px;
+  border-radius: 0;
+  background: var(--row-even);
+  color: var(--text);
+}
+
+[data-tm-theme="07"] [data-tm-part="active-list"] .tm-row:nth-child(even) {
+  background: var(--row-odd);
+}
+
+[data-tm-theme="07"] [data-tm-part="active-list"] .tm-row:hover {
+  background: var(--row-hover);
+}
+
+[data-tm-theme="07"] [data-tm-part="active-list"] .tm-row:last-child {
+  border-bottom: none;
+}
+
+/* Docked Recent Inspector Strip */
+[data-tm-theme="07"] [data-tm-region="overview-recent"] [data-tm-part="recent-grid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+[data-tm-theme="07"] [data-tm-region="overview-recent"] [data-tm-part="recent-provider"] {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0;
+}
+
+[data-tm-theme="07"] [data-tm-region="overview-recent"] [data-tm-part="recent-provider"] h3 {
+  padding: 6px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-sec);
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+[data-tm-theme="07"] [data-tm-part="recent-item"] {
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text);
+  font-size: 11.5px;
+  border-radius: 0;
+}
+
+[data-tm-theme="07"] [data-tm-part="recent-item"]:hover {
+  background: var(--row-hover);
+}
+
+[data-tm-theme="07"] [data-tm-part="recent-item"]:last-child {
+  border-bottom: none;
+}
+
+/* 4. Codex Tab: 100vh Locked 2-Pane Activity Monitor (272px Left Account Sidebar + Zebra Process Table) */
+[data-tm-theme="07"] .tm-page:is([data-tm-view="codex"], [data-tm-view="claude"]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "kpis kpis" "accounts sessions";
+  overflow: hidden;
+  background: var(--panel-bg);
+}
+
+[data-tm-theme="07"] :is([data-tm-region="codex-kpis"], [data-tm-region="claude-kpis"]) {
+  grid-area: kpis;
+}
+
+[data-tm-theme="07"] :is([data-tm-region="codex-accounts"], [data-tm-region="claude-accounts"]) {
+  grid-area: accounts;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-tm-theme="07"] :is([data-tm-region="codex-accounts"], [data-tm-region="claude-accounts"]) [data-tm-part="accounts-grid"] {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+[data-tm-theme="07"] [data-tm-part="account-card"] {
+  flex: 0 0 auto;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 9px;
+  gap: 6px;
+  color: var(--text);
+  box-shadow: none;
+}
+
+[data-tm-theme="07"] [data-tm-part="account-card"][data-tm-selected="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+[data-tm-theme="07"] .tm-acc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+[data-tm-theme="07"] .tm-acc-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+[data-tm-theme="07"] .tm-acc-idx {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--surface-elev);
+  color: var(--text-sec);
+  flex: none;
+}
+[data-tm-theme="07"] .tm-acc-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+[data-tm-theme="07"] .tm-btn-xs {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 5px;
+  font-size: 10px;
+  border-radius: 4px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  color: var(--text-sec);
+}
+[data-tm-theme="07"] .tm-btn-xs:hover { color: var(--text); background: var(--btn-hover); }
+[data-tm-theme="07"] .tm-acc-active-pill {
+  padding: 1px 5px;
+  font-size: 9.5px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--text);
+}
+[data-tm-theme="07"] .tm-btn-del { width: 20px; height: 20px; min-height: 20px; padding: 2px; }
+[data-tm-theme="07"] .tm-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+[data-tm-theme="07"] .tm-plan-select {
+  height: 21px;
+  min-height: 21px;
+  font-size: 10.5px;
+  padding: 0 4px;
+  background: var(--surface-input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-weight: 600;
+  max-width: 112px;
+}
+[data-tm-theme="07"] .tm-plan-mult {
+  font-size: 9.5px;
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-sec);
+}
+[data-tm-theme="07"] .tm-quota-foot {
+  font-size: 10px;
+  color: var(--text-sec);
+}
+[data-tm-theme="07"] .tm-quota-source {
+  font-size: 9.5px;
+  color: var(--text-sec);
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border-soft);
+}
+[data-tm-theme="07"] .tm-status-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  font-size: 10.5px;
+  color: var(--text-sec);
+  margin-right: auto;
+}
+[data-tm-theme="07"] .tm-legend-item[data-tm-legend="running"] .tm-legend-mark { color: var(--green); }
+[data-tm-theme="07"] .tm-legend-item[data-tm-legend="subagent"] .tm-legend-mark { color: var(--amber); }
+[data-tm-theme="07"] .tm-legend-item[data-tm-legend="idle"] .tm-legend-mark { color: var(--text-sec); }
+
+[data-tm-theme="07"] :is([data-tm-region="codex-sessions"], [data-tm-region="claude-sessions"]) {
+  grid-area: sessions;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  background: var(--panel-bg);
+}
+
+[data-tm-theme="07"] :is([data-tm-region="codex-controls"], [data-tm-region="claude-controls"]) {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--toolbar-border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-tm-theme="07"] [data-tm-part="filter-group"] {
+  display: inline-flex;
+  background: var(--seg-bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px;
+  gap: 1px;
+}
+
+[data-tm-theme="07"] [data-tm-part="filter-group"] .tm-btn {
+  height: 22px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+[data-tm-theme="07"] [data-tm-part="filter-group"] .tm-btn[aria-pressed="true"] {
+  background: var(--seg-active);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.14);
+}
+
+[data-tm-theme="07"] input.tm-search {
+  height: 26px;
+  padding: 0 8px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 11.5px;
+  min-width: 160px;
+  max-width: 260px;
+}
+
+[data-tm-theme="07"] input.tm-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+[data-tm-theme="07"] :is([data-tm-region="codex-table"], [data-tm-region="claude-table"]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: none;
+  border-radius: 0;
+  background: var(--panel-bg);
+}
+
+/* 5. Native macOS Activity Monitor Zebra Process Table */
+[data-tm-theme="07"] table.tm-sessions {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+[data-tm-theme="07"] table.tm-sessions thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 26px;
+  padding: 5px 6px;
+  background: var(--toolbar-bg);
+  color: var(--text-sec);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  border-bottom: 1px solid var(--toolbar-border);
+  border-right: 1px solid var(--border-soft);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+[data-tm-theme="07"] table.tm-sessions thead th:last-child {
+  border-right: none;
+}
+
+[data-tm-theme="07"] table.tm-sessions tbody tr {
+  background: var(--row-even);
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+}
+
+[data-tm-theme="07"] table.tm-sessions tbody tr:nth-child(even) {
+  background: var(--row-odd);
+}
+
+[data-tm-theme="07"] table.tm-sessions tbody tr.tm-child {
+  background: var(--row-child);
+}
+
+[data-tm-theme="07"] table.tm-sessions tbody tr:hover {
+  background: var(--row-hover);
+}
+
+[data-tm-theme="07"] table.tm-sessions tbody tr:focus-visible {
+  outline: none;
+  background: var(--row-selected);
+  color: var(--row-selected-text);
+}
+
+[data-tm-theme="07"] table.tm-sessions tbody td {
+  padding: 6px 8px;
+  vertical-align: middle;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 6. Native Controls, Tags, Meters & Cross-Runs */
+[data-tm-theme="07"] .tm-btn {
+  height: 25px;
+  padding: 0 8px;
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+[data-tm-theme="07"] .tm-btn:hover {
+  background: var(--btn-hover);
+}
+
+[data-tm-theme="07"] .tm-btn.tm-primary {
+  background: #005cc5;
+  border-color: #005cc5;
+  color: #ffffff;
+}
+
+[data-tm-theme="07"] .tm-btn.tm-primary:hover {
+  background: #004ea8;
+  border-color: #004ea8;
+}
+
+[data-tm-theme="07"] .tm-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-sec);
+}
+
+[data-tm-theme="07"] .tm-icon:hover {
+  background: var(--btn-hover);
+  color: var(--text);
+}
+
+[data-tm-theme="07"] .tm-tag,
+[data-tm-theme="07"] .tm-plan,
+[data-tm-theme="07"] .tm-project,
+[data-tm-theme="07"] .tm-cross-badge {
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  color: var(--text-sec);
+}
+
+[data-tm-theme="07"] .tm-live {
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--text);
+}
+
+/* Native 5px macOS Meter */
+[data-tm-theme="07"] .tm-meter[data-tm-part="meter"] {
+  height: 5px;
+  border-radius: 2px;
+  background: var(--bar-track);
+  overflow: hidden;
+}
+
+[data-tm-theme="07"] .tm-meter[data-tm-part="meter"] > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+[data-tm-theme="07"] .tm-meter[data-tm-level="ok"] > span { background: var(--green); }
+[data-tm-theme="07"] .tm-meter[data-tm-level="warn"] > span { background: var(--amber); }
+[data-tm-theme="07"] .tm-meter[data-tm-level="crit"] > span { background: var(--red); }
+
+[data-tm-theme="07"] .tm-cross-item {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+[data-tm-theme="07"] .tm-cross-item:last-child {
+  border-bottom: none;
+}
+
+[data-tm-theme="07"] .tm-cross-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bar-track);
+}
+
+[data-tm-theme="07"] .tm-ag-segment { background: var(--accent); }
+[data-tm-theme="07"] .tm-cdx-segment { background: var(--green); }
+[data-tm-theme="07"] .tm-cld-segment { background: var(--amber); }
+[data-tm-theme="07"] .tm-node[data-open-claude] .tm-tag { color: var(--text); border-color: var(--amber); }
+
+[data-tm-theme="07"] .tm-node {
+  border-radius: 5px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-input);
+  color: var(--text);
+}
+
+[data-tm-theme="07"] .tm-node:hover {
+  background: var(--row-hover);
+  border-color: var(--accent);
+}
+
+/* Claude sidebar: alert capsule and inspector forms, two fields per row inside 272px */
+[data-tm-theme="07"] .tm-quota-warn {
+  padding: 1px 6px;
+  color: var(--text);
+  background: var(--panel-bg);
+  border: 1px solid var(--red);
+  border-left-width: 3px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+[data-tm-theme="07"] .tm-quota-source {
+  font-size: 10.5px;
+}
+
+[data-tm-theme="07"] .tm-claude-tools {
+  gap: 7px;
+}
+
+[data-tm-theme="07"] .tm-claude-tools .tm-controls {
+  gap: 6px;
+}
+
+[data-tm-theme="07"] .tm-claude-tools .tm-btn {
+  height: 22px;
+  min-height: 22px;
+  font-size: 11px;
+}
+
+[data-tm-theme="07"] .tm-claude-tools .tm-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+[data-tm-theme="07"] form:is([data-edit="limits"], [data-edit="observe"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
+}
+
+[data-tm-theme="07"] form[data-edit] :is(input, select) {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+html[data-theme="dark"] [data-tm-theme="07"] form[data-edit] :is(input, select) {
+  color-scheme: dark;
+}
+
+[data-tm-theme="07"] form[data-edit] :is(input, select):focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+[data-tm-theme="07"] .tm-field {
+  font-size: 10.5px;
+  color: var(--text-sec);
+}
+
+[data-tm-theme="07"] .tm-obs-list {
+  font-size: 11px;
+}
+
+[data-tm-theme="07"] .tm-obs {
+  gap: 6px;
+  border-top-color: var(--border-soft);
+}
+
+/* Claude setup panel, shown only while there is no Claude data */
+[data-tm-theme="07"] .tm-page[data-tm-view="claude"]:has([data-tm-region="claude-status"]) {
+  display: block;
+  padding: 16px;
+  overflow-y: auto;
+  max-width: 820px;
+}
+
+/* 7. Drawer & Modal — Native macOS Inspector Sheet */
+[data-tm-theme="07"][data-tm-host="drawer"] .tm-drawer,
+[data-tm-theme="07"][data-tm-host="modal"] .tm-modal {
+  background: var(--inspector-bg);
+  color: var(--text);
+  border: 1px solid var(--toolbar-border);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+}
+
+[data-tm-theme="07"][data-tm-host="drawer"] .tm-drawer {
+  border-radius: 0;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+}
+
+[data-tm-theme="07"][data-tm-host="modal"] .tm-modal {
+  border-radius: 8px;
+}
+
+[data-tm-theme="07"] .tm-drawer-head,
+[data-tm-theme="07"] .tm-modal-head {
+  min-height: 36px;
+  padding: 6px 12px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--toolbar-border);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+[data-tm-theme="07"] .tm-modal-foot {
+  background: var(--toolbar-bg);
+  border-top: 1px solid var(--toolbar-border);
+  padding: 8px 12px;
+}
+
+[data-tm-theme="07"] .tm-stats > div {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+/* 8. Responsive Collapse (prevents 900x700 overflow or squeezing) */
+@container (max-width: 960px) {
+  [data-tm-theme="07"] .tm-page[data-tm-view="overview"],
+  [data-tm-theme="07"] .tm-page:is([data-tm-view="codex"], [data-tm-view="claude"]) {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  [data-tm-theme="07"] .tm-macos-sidebar,
+  [data-tm-theme="07"] :is([data-tm-region="codex-accounts"], [data-tm-region="claude-accounts"]) {
+    flex: 0 0 auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  [data-tm-theme="07"] [data-tm-region="overview-providers"] .tm-grid[data-tm-part="provider-grid"][data-cols] {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+  [data-tm-theme="07"] :is([data-tm-region="codex-accounts"], [data-tm-region="claude-accounts"]) [data-tm-part="accounts-grid"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 310px));
+    justify-content: center;
+  }
+  [data-tm-theme="07"] .tm-macos-main,
+  [data-tm-theme="07"] :is([data-tm-region="codex-sessions"], [data-tm-region="claude-sessions"]) {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  [data-tm-theme="07"] .tm-macos-stage,
+  [data-tm-theme="07"] .tm-macos-dock,
+  [data-tm-theme="07"] :is([data-tm-region="codex-table"], [data-tm-region="claude-table"]) {
+    flex: 0 0 auto;
+    max-height: none;
+    overflow: visible;
+  }
+  [data-tm-theme="07"] [data-tm-region="overview-recent"] [data-tm-part="recent-grid"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  html[data-tm-theme="07"],
+  html[data-tm-theme="07"] body {
+    height: auto;
+    overflow: auto;
+  }
+  html[data-tm-theme="07"] .app-window {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  [data-tm-theme="07"][data-tm-host="workspace"] {
+    overflow: visible;
+  }
+  [data-tm-theme="07"] .tm-page[data-tm-view="overview"],
+  [data-tm-theme="07"] .tm-page:is([data-tm-view="codex"], [data-tm-view="claude"]) {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+  [data-tm-theme="07"] .tm-macos-sidebar,
+  [data-tm-theme="07"] :is([data-tm-region="codex-accounts"], [data-tm-region="claude-accounts"]) {
+    flex: 0 0 auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  [data-tm-theme="07"] .tm-macos-main,
+  [data-tm-theme="07"] :is([data-tm-region="codex-sessions"], [data-tm-region="claude-sessions"]) {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  [data-tm-theme="07"] .tm-macos-stage,
+  [data-tm-theme="07"] .tm-macos-dock,
+  [data-tm-theme="07"] :is([data-tm-region="codex-table"], [data-tm-region="claude-table"]) {
+    flex: 0 0 auto;
+    max-height: none;
+    overflow: visible;
+  }
+  [data-tm-theme="07"] [data-tm-region="overview-recent"] [data-tm-part="recent-grid"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tm-theme="07"] * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+
+/* ── Parity Upgrade: Native macOS Activity Monitor KPI Strip, Sidebar OLS, Inspector Drawer ── */
+/* Uses theme semantic vars exclusively so BOTH dark and light modes look native. */
+[data-tm-theme="07"][data-tm-root] { --tm-chart-accent: var(--accent); }
+[data-tm-theme="07"] :is([data-tm-region="codex-kpis"], [data-tm-region="claude-kpis"], .tm-kpi-section) {
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--toolbar-border);
+}
+[data-tm-theme="07"] .tm-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+[data-tm-theme="07"] .tm-kpi-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 9px 11px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+[data-tm-theme="07"] .tm-kpi-card[data-tm-kpi="active"] {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft), var(--panel-bg) 60%);
+}
+[data-tm-theme="07"] .tm-kpi-card > :first-child {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+[data-tm-theme="07"] .tm-kpi-card :is(.tm-kpi-value, .tm-kpi-val, strong.tm-number) {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text);
+}
+[data-tm-theme="07"] .tm-kpi-card[data-tm-kpi="cache"] :is(.tm-kpi-value, .tm-kpi-val, strong.tm-number) {
+  color: var(--green);
+}
+[data-tm-theme="07"] .tm-kpi-card > :last-child {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--text-sec);
+}
+[data-tm-theme="07"] .tm-kpi-bar {
+  display: flex;
+  width: 100%;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--bar-track);
+  overflow: hidden;
+  gap: 1px;
+}
+[data-tm-theme="07"] .tm-kpi-seg-in { background: var(--accent); }
+[data-tm-theme="07"] .tm-kpi-seg-ca { background: var(--green); }
+[data-tm-theme="07"] .tm-kpi-seg-out { background: var(--amber); }
+
+/* Claude Calibration & OLS stacked cleanly inside 272px macOS sidebar */
+[data-tm-theme="07"] :is([data-tm-region="claude-ols"], .tm-claude-cal-bar) {
+  flex: 0 0 auto;
+  overflow: visible;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px 10px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-width: 0;
+}
+[data-tm-theme="07"] .tm-cal-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-sec);
+}
+[data-tm-theme="07"] .tm-cal-controls :is(select, input) {
+  height: 24px;
+  padding: 0 6px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font-size: 11px;
+  max-width: 100%;
+}
+[data-tm-theme="07"] .tm-cal-controls select { width: 100%; }
+[data-tm-theme="07"] .tm-cal-controls input { flex: 1 1 56px; width: 56px; min-width: 48px; }
+[data-tm-theme="07"] .tm-cal-controls .tm-btn { height: 22px; min-height: 22px; font-size: 10.5px; padding: 0 7px; }
+[data-tm-theme="07"] .tm-ols-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 0;
+  border-left: 0;
+  font-size: 10.5px;
+  color: var(--text-sec);
+  min-width: 0;
+}
+[data-tm-theme="07"] .tm-ols-summary { margin: 0; font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
+[data-tm-theme="07"] .tm-ols-panel :is(h3, strong) { color: var(--text); }
+[data-tm-theme="07"] .tm-ols-history {
+  padding-top: 7px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 10.5px;
+  overflow-x: auto;
+}
+
+/* Native segmented filter group wraps cleanly for 3 options */
+[data-tm-theme="07"] [data-tm-part="filter-group"] {
+  flex-wrap: wrap;
+}
+[data-tm-theme="07"] [data-tm-part="filter-group"] [data-filter="large"] { white-space: nowrap; }
+
+/* Native macOS Inspector Drawer */
+[data-tm-theme="07"][data-tm-host="drawer"] .tm-drawer {
+  box-sizing: border-box;
+  width: min(100%, 860px);
+  max-width: 100vw;
+  background: var(--inspector-bg);
+  color: var(--text);
+  border-left: 1px solid var(--toolbar-border);
+  overflow-x: hidden;
+}
+[data-tm-theme="07"][data-tm-host="drawer"] .tm-drawer * { box-sizing: border-box; }
+[data-tm-theme="07"][data-tm-host="drawer"] .tm-drawer-head {
+  padding: 12px 18px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--toolbar-border);
+}
+[data-tm-theme="07"][data-tm-host="drawer"] .tm-drawer .tm-page {
+  padding: 16px 18px 28px;
+  gap: 12px;
+  max-width: 100%;
+}
+[data-tm-theme="07"] .tm-drawer-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+[data-tm-theme="07"] .tm-drawer-stat-card {
+  min-width: 0;
+  padding: 9px 11px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+[data-tm-theme="07"] .tm-drawer-stat-card .tm-dim {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-sec);
+}
+[data-tm-theme="07"] .tm-drawer-stat-card .tm-number {
+  display: block;
+  margin-top: 3px;
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+[data-tm-theme="07"] :is(.tm-ctx-card, .tm-chart-card, .tm-turns-card) {
+  min-width: 0;
+  padding: 11px 13px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+[data-tm-theme="07"] .tm-turns-card { padding: 0; overflow: hidden; }
+[data-tm-theme="07"] .tm-turns-card > :first-child {
+  padding: 8px 13px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--toolbar-border);
+}
+[data-tm-theme="07"] .tm-ctx-segments {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bar-track);
+  overflow: hidden;
+  gap: 1px;
+}
+[data-tm-theme="07"] .tm-seg-cache-read { background: var(--green); }
+[data-tm-theme="07"] .tm-seg-cache-write { background: var(--amber); }
+[data-tm-theme="07"] .tm-seg-input { background: var(--accent); }
+[data-tm-theme="07"] .tm-seg-free { background: var(--bar-track); }
+[data-tm-theme="07"] .tm-ctx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--text-sec);
+}
+[data-tm-theme="07"] svg.tm-ctx-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 165px;
+  margin-top: 6px;
+}
+[data-tm-theme="07"] .tm-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+[data-tm-theme="07"] .tm-table-scroll table.tm-turns {
+  min-width: 600px;
+  width: 100%;
+}
+
+@container (max-width: 960px) {
+  [data-tm-theme="07"] .tm-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  [data-tm-theme="07"] .tm-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  [data-tm-theme="07"] .tm-drawer-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Round 3: Codex-only calibration hide + read-only plan select (dark & light) */
+html[data-tm-active-provider="codex"] .sidebar-dock {
+  display: none !important;
+}
+html[data-tm-active-provider="codex"] select[data-plan-sel] {
+  pointer-events: none;
+  opacity: 0.9;
+  appearance: none;
+  background-image: none !important;
+}
+/* Round 3/4: Overview equal full-width stacked cards inside 280px sidebar */
+[data-tm-theme="07"] [data-tm-region="overview-providers"] .tm-grid[data-tm-part="provider-grid"][data-cols],
+[data-tm-theme="07"] [data-tm-region="overview-providers"] [data-tm-part="provider-grid"][data-cols] {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+@media (max-width: 960px) {
+  [data-tm-theme="07"] [data-tm-region="overview-providers"] .tm-grid[data-tm-part="provider-grid"][data-cols],
+  [data-tm-theme="07"] [data-tm-region="overview-providers"] [data-tm-part="provider-grid"][data-cols] {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+[data-tm-theme="07"] [data-tm-part="provider-card"] {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+[data-tm-theme="07"] .tm-quota-warn { display: none !important; }

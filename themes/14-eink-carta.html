@@ -1388,7 +1388,7 @@
     <section class="account-folio-section" aria-label="Hesap Kotaları ve Kalibrasyon">
       <div class="account-bezel-bar">
         <div class="sec-heading">
-          <h2>Hesap Bataryaları &amp; Kota Pencereleri (<span id="accCountText">4 HESAP</span>)</h2>
+          <h2><span data-tm-accounts-title="1">Antigravity Hesapları</span> (<span id="accCountText">4 HESAP</span>)</h2>
           <span class="sec-caption">— Sekmeden aktif hesap seçin veya 2×2 e-kağıt ızgarasında tüm pencereleri karşılaştırın</span>
         </div>
         <div class="cal-cluster">
@@ -2420,13 +2420,13 @@
               <span class="eink-meter-lbl" data-param="quota_5h_window">5S</span>
               ${renderSegmentedDitherBar(p5)}
               <span class="eink-meter-pct ${p5 <= 15 ? "crit-invert" : ""}">${p5.toFixed(1)}%</span>
-              <span class="eink-meter-meta" title="${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}">${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)} · ${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
+              <span class="eink-meter-meta" title="${(w5.limit || acc.limit5h) ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}">${(w5.limit || acc.limit5h) ? `${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`} · ${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
             </div>
             <div class="eink-meter-row">
               <span class="eink-meter-lbl" data-param="quota_7d_window">7G</span>
               ${renderSegmentedDitherBar(p7)}
               <span class="eink-meter-pct ${p7 <= 15 ? "crit-invert" : ""}">${p7.toFixed(1)}%</span>
-              <span class="eink-meter-meta" title="${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}">${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)} · ${fmtExact(w7.turns || 0)} tur</span>
+              <span class="eink-meter-meta" title="${(w7.limit || acc.limit7d) ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}">${(w7.limit || acc.limit7d) ? `${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`} · ${fmtExact(w7.turns || 0)} tur</span>
             </div>
           </div>`;
         }).join("");

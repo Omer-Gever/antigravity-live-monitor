@@ -1284,7 +1284,7 @@
       <section class="module-bay">
         <div class="bay-header">
           <div class="mod-code-group">
-            <span class="mod-code">MOD-02 // KOTA BANKASI</span>
+            <span class="mod-code">MOD-02 // <span data-tm-accounts-title="1">Antigravity Hesapları</span></span>
             <span class="mod-desc" data-param="claude_exclusion"><strong id="accCountText">4 Hesap</strong> · Hesap geçişinde ilgili modülden <strong>AKTİF YAP</strong> seçilir (Claude turları hariç)</span>
           </div>
           <button id="toggleAddAccBtn" class="key-btn orange" type="button">+ HESAP EKLE</button>
@@ -2229,7 +2229,7 @@
               </div>
               <div class="seg-lcd-frame">${renderLcdSegments(p5, 20, false)}</div>
               <div class="lcd-meter-sub">
-                <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                <span>${(w5.limit || acc.limit5h) > 0 ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                 <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
               </div>
             </div>
@@ -2241,7 +2241,7 @@
               </div>
               <div class="seg-lcd-frame">${renderLcdSegments(p7, 20, false)}</div>
               <div class="lcd-meter-sub">
-                <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                <span>${(w7.limit || acc.limit7d) > 0 ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                 <span>${fmtExact(w7.turns || 0)} tur</span>
               </div>
             </div>

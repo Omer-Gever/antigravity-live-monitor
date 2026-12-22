@@ -1,50 +1,85 @@
-# <img src="assets/logo.svg" alt="Antigravity Live Monitor" width="32" height="32" align="absmiddle" /> Antigravity Live Monitor
+# <img src="assets/logo.svg" alt="Token Monitor" width="32" height="32" align="absmiddle" /> Token Monitor (`v3.0.0`)
 
-A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity** conversations, Swarm workers, subagents, token usage, context growth, and **multi-profile / multi-tier (Pro 1×, Ultra 5×, Ultra 20×)** quota windows in real time — featuring **20 radically distinct built-in UI architectures** (including Apple Liquid Glass Light & Dark and Apple Pro Studio), live **Turkish / English (`TR | EN`)** language switching, zero-lag **`ⓘ` parameter tooltips**, and 60fps drag-and-drop profile card reordering (`Görünüm` / `View` menu & `Alt+1`..`Alt+9`).
+A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity**, **OpenAI Codex CLI**, and **Claude Code** side by side — tracking live sessions, Swarm workers, subagents, token usage, context growth, cross-provider call trees, and 5-hour / 7-day quota windows in real time.
 
-![Antigravity Live Monitor — 20 Live UI Themes Demo](docs/demo.gif)
+All three providers render inside the **exact same 20 built-in native UI architectures** (including macOS Tahoe Apple Liquid Glass Light & Dark and Apple Pro Studio), with live **Turkish / English (`TR | EN`)** language switching, zero-lag **`ⓘ` parameter tooltips**, 60fps drag-and-drop profile card reordering, and an equal 1:1:1 **Overview** tab (`Görünüm` / `View` menu & `Alt+1`..`Alt+9`).
 
-> **Bilingual UI (`TR | EN`):** The dashboard defaults to **Turkish (`tr`)** and switches instantaneously to **English (`en`)** without reloading via the top-bar **`TR | EN`** toggle (persisted in `accounts.json` as `uiLang`, `ag_lang` cookie, and `localStorage`). All backend logic, APIs, theme switching, and cross-platform launchers work out of the box on **Windows, macOS, and Linux**.
+![Token Monitor — 20 Live UI Themes Demo](docs/demo.gif)
+
+> **Bilingual UI (`TR | EN`):** The dashboard defaults to **Turkish (`tr`)** and switches instantaneously to **English (`en`)** without reloading via the top-bar **`TR | EN`** toggle (persisted in `accounts.json` as `uiLang`, `ag_lang` cookie, and `localStorage`). Backend, APIs, theme switching, and launchers run natively on **Windows, macOS, and Linux**.
 
 ---
 
-## Features
+## What It Monitors (Multi-Provider, Zero Token Consumption)
 
-- **Zero Token Consumption:** Never calls any LLM API. Reads only local `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` files via incremental byte-offset tailing (and optionally the local Antigravity `ConversationService` when `ANTIGRAVITY_LS_ADDRESS` & `ANTIGRAVITY_CSRF_TOKEN` are set).
-- **Zero External Dependencies:** Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required). All 20 frontend themes (`themes/01-*.html` .. `20-apple-pro-studio.html`) and shared frontend engines (`themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`) are 100% offline-ready without external CDNs or build steps.
-- **20 Built-in Live UI Themes & Instant Architecture Switcher:**
-  - Ships with **20 purpose-built UI architectures** — not mere CSS color swaps, each with its own spatial layout (archival Swiss editorial ledger, matte-graphite split engineering rail, `0px` monospace Bloomberg telemetry desk, tactile Dieter Rams / Teenage Engineering hardware bays, Nordic daylight tabbed SaaS, high-contrast brutalist blueprint, `100vh` 3-pane desktop OS Activity Monitor, warm obsidian & copper night cockpit, Classic Dark, Japanese Washi & Hanko ledger, 1969 Apollo FIDO CRT console, Edward Tufte academic monograph, 1926 Dessau Bauhaus poster grid, 1-bit E-Ink Carta display, industrial SCADA busbar HMI, Paris atelier two-tone folio, 1991 NeXTSTEP multi-window workstation, **macOS Tahoe Apple Liquid Glass (Light & Dark)**, and **Xcode Instruments Apple Pro Studio**).
-  - Switch live at any moment via the chameleon top-bar **`Görünüm` / `View`** menu, **`Alt+1`..`Alt+9`** keyboard hotkeys, or `/?theme=<id>`. Your choice persists automatically across restarts via `POST /api/ui/theme` (`accounts.json` + cookie + `localStorage`).
-- **Instant Bilingual UI (`TR | EN`, `themes/i18n.js`):**
-  - Click the chameleon **`TR | EN`** toggle right beside the theme switcher to translate all static and live SSE-updated labels, status pills, relative times, calibration/OLS messages, and theme names instantaneously with zero page reload.
-  - Persists via `GET/POST /api/ui/lang` (`uiLang` in `accounts.json`), `ag_lang` cookie, and `localStorage` (works on both `http://` and offline `file://`).
-- **Zero-Lag 60fps `ⓘ` Parameter Tooltips (`themes/param-tooltips.js`):**
-  - Refined `ⓘ` info badges appear beside KPIs, table headers, 5h/7d quota windows, plan multipliers, calibration/OLS controls, `Σ` subagent rollups, and turn inspector metrics across all 20 themes.
-  - Powered by a single GPU-positioned (`translate3d`) viewport-clamped popover portal with zero `backdrop-filter` overhead, instant hide on scroll/drag, and live bilingual updates on `ag:langchange`.
-- **Zero-Lag 60fps Drag-and-Drop Profile Card Reordering (`themes/account-dnd.js` v2.0):**
-  - Grab anywhere on a profile card (`3px` threshold, immediate `translate3d` lift with `transition: none`, cached slot geometry with 0 layout reads per drag frame, top-layer `popover="manual"` overlay, and full SSE refresh immunity) or use `Alt+Arrow` keys; order persists atomically via `POST /api/accounts/reorder`.
-- **Live Conversation, Swarm & Subagent Tree:**
-  - Detects active states (`Düşünüyor…`, `Araç çalışıyor…`, `ALT AJAN (N)`).
-  - Groups Swarm workers (`@role`) and subagents under their parent conversation with cumulative token stats (`Σ`) and expandable per-agent breakdown rows.
-  - Turn-by-turn token inspection drawer / docked split inspector with context growth sparklines.
-- **Multi-Profile / Multi-Tier (Pro 1×, Ultra 5×, Ultra 20×) Local Telemetry & Swarm Monitor:**
-  - Track 5-hour and 7-day rolling usage windows across **1 to 16 local workspace/subscription profiles** (4 cards by default; add/remove anytime).
-  - Assign each profile its own subscription tier (**Google AI Pro 1×**, **Google AI Ultra 5×**, **Google AI Ultra 20×**, or **Custom**).
-  - One-click active profile switching (`Aktif Yap`), inline renaming, inline tier switching, and quick window resets.
-  - All local profile settings, theme preference, and observations are stored locally in `accounts.json` (git-ignored, auto-created on first run).
-- **Plan-Normalized Adaptive Quota Learning Engine:**
-  - Record remaining `%` observations whenever you check your quota in Antigravity — from any profile on any tier.
-  - Normalizes token deltas by each profile's plan multiplier to learn a shared **Google AI Pro (`1×`)** baseline, fits input/cache/output weights, and scales discovered 5h / 7d limits automatically for **Ultra `5×`** and **Ultra `20×`** profiles (leaving `Custom` profiles untouched).
-- **Desktop App Mode & Login Autostart (Default On):**
-  - Run `install-desktop-app.bat` (Windows) to add **Antigravity Live Monitor** as a standalone desktop app shortcut (`launch_app.pyw` opens a clean chromeless Edge/Chrome `--app=` window with the custom vector/ICO logo).
-  - System login autostart is **enabled by default** (`autoStart: true` in `accounts.json`) for Windows Startup, macOS LaunchAgents, and Linux XDG Autostart, and can be toggled on/off anytime from the top-bar **`Görünüm`** menu (`Otomatik Başlat`), via `POST /api/settings/autostart`, or via `python server.py --autostart on|off`.
-- **Localhost Only:** Binds to `127.0.0.1` by default — nothing leaves your machine.
+Token Monitor never calls any LLM API. Every provider is tailed locally from disk with zero external Python packages (Python 3 standard library only):
+
+- **Google Antigravity (`~/.gemini/antigravity/brain`):**
+  - Incremental byte-offset tailing of local `transcript.jsonl` files (plus optional local `ConversationService` when `ANTIGRAVITY_LS_ADDRESS` & `ANTIGRAVITY_CSRF_TOKEN` are present).
+  - Live Swarm worker (`@role`) and subagent hierarchy with cumulative token rollups (`Σ`), context growth sparklines, and Turn Inspector Drawer.
+  - Multi-profile tracking (**1–16 profiles**, **Pro `1×`**, **Ultra `5×`**, **Ultra `20×`**, **Custom**) with Plan-Normalized OLS quota learning (`weighted-v2`).
+- **OpenAI Codex CLI (`~/.codex/sessions`):**
+  - Incrementally parses rollout `.jsonl` (and `.zst` when `zstd` is available) session logs and `thread_spawn` subagent trees.
+  - Displays **exact server-reported 5h and 7d remaining `%`** and live reset countdowns directly from OpenAI `rate_limits` telemetry (no manual calibration required, so Codex tabs hide Calibration/OLS cleanly).
+  - Supports multi-account profiles, per-turn token & cache breakdown, tool calls, and native Turn Inspector Drawer.
+- **Claude Code (`~/.claude/projects`):**
+  - Incrementally parses append-only Claude Code project transcripts, subagent/sidechain sessions, 5-minute & 1-hour prompt cache writes, cache reads, thinking tokens, and tool calls.
+  - Reads local `~/.claude.json` (`additionalModelCostsCache` and safe scalar account metadata) to price turns accurately across Opus, Sonnet, and Haiku families without sending anything over the network.
+  - Includes a dedicated **Claude Plan-Normalized OLS Engine** supporting **Pro (`1×`)**, **Team (`3×`)**, **Max `5×`**, **Enterprise (`10×`)**, **Max `20×`**, and **Custom** plans, normalizing calibration observations to a shared `Pro 1×` base and learning token component weights + model-family multipliers.
+
+---
+
+## Core Architecture Highlights (`v3.0.0`)
+
+- **Unified Native 20-Theme Architecture (`themes/provider-bridge.js`):**
+  - Antigravity, Codex, and Claude do not use separate fallback pages. Every provider renders inside the **exact same native HTML/CSS DOM** of whichever of the 20 themes you choose — matching card sizing, typography, KPI strips, session tables, and Turn Inspector Drawers pixel for pixel.
+  - The only intentional difference is that Codex omits the manual Calibration/OLS strip because OpenAI provides exact remaining quota percentages directly in local telemetry.
+- **Equal 1:1:1 Overview Tab & Cross-Provider Runs (`themes/provider-tabs.js`):**
+  - The **Overview (`Genel Bakış`)** tab displays Antigravity, Codex, and Claude on strictly equal 1:1:1 provider cards alongside live running processes, recent activity, and **Cross-Provider Runs** — automatically linking Antigravity parent sessions to spawned Codex CLI and Claude Code sub-runs with **Net / Weighted / Raw** token share metrics.
+  - Clicking any session in Overview switches cleanly to that provider and opens the active theme's native Turn Inspector Drawer.
+- **Zero External Dependencies & Fully Local:**
+  - Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required).
+  - All 20 frontend themes, provider skins, i18n dictionary, tooltips, and drag-and-drop modules run 100% offline with zero external CDNs or build steps.
+  - Binds to `127.0.0.1` by default with localhost Origin/Host CSRF protection on state-mutating `POST` routes — nothing leaves your machine.
+- **Instant Bilingual UI (`TR | EN`), 60fps `ⓘ` Tooltips & Drag-and-Drop:**
+  - Live `TR | EN` switching (`themes/i18n.js`) without page reload.
+  - Single-portal GPU-positioned `ⓘ` parameter tooltips (`themes/param-tooltips.js`) across KPIs, quota windows, OLS readouts, and turn inspectors.
+  - Zero-lag 60fps drag-and-drop profile card reordering (`themes/account-dnd.js` v2.0) and `Alt+Arrow` keyboard reordering, persisted atomically per provider.
+- **Self-Healing Background Supervisor (`launch_app.pyw`) & Login Autostart:**
+  - `install-desktop-app.bat` (Windows) creates a standalone Desktop app shortcut (chromeless Edge/Chrome `--app=` window with custom icon) and enables login autostart (`autoStart: true` by default on Windows Startup, macOS LaunchAgents, and Linux XDG Autostart; toggleable anytime in **`Görünüm` → `Otomatik Başlat`** or `python server.py --autostart on|off`).
+  - `launch_app.pyw --supervise` keeps a lightweight watchdog running that restarts `server.py` automatically if it crashes or stops responding and hot-restarts on valid backend edits (checking syntax before swapping). Open windows reconnect automatically.
+
+---
+
+## Auto-Detection & Manual Fallback (What If a Provider Isn't Detected?)
+
+Token Monitor automatically discovers installed providers across Windows, macOS, Linux, and Windows WSL. If a provider is installed in a non-standard directory, on another drive, or inside a WSL distribution, **4 resolution layers** are supported (evaluated in priority order):
+
+1. **In-UI `⚙` Sources Modal (`AI Sources & Folders` / `AI Kaynakları ve Klasörler`):**
+   - Click the **`⚙`** icon next to **`TR | EN`** in the top bar.
+   - Paste any local folder path for Antigravity, Codex, or Claude Code — including Windows WSL paths such as `\\wsl.localhost\<distro>\home\<user>\.codex\sessions` or `\\wsl.localhost\<distro>\home\<user>\.claude\projects`.
+   - Set each provider's visibility to **`Auto`**, **`Show`**, or **`Hide`**. Changes persist in `accounts.json` and take effect immediately without restarting.
+   - For security, remote SMB/UNC network shares (including symlinks/junctions resolving to network shares) are blocked; only local drives and local WSL (`\\wsl.localhost\...` / `\\wsl$\...`) are accepted.
+   - If only one provider is visible, the top provider tab bar hides automatically to keep the interface clean.
+2. **CLI Flags (`server.py`):**
+   ```bash
+   python3 server.py \
+     --brain-dir "/path/to/.gemini/antigravity/brain" \
+     --codex-dir "/path/to/.codex/sessions" \
+     --claude-dir "/path/to/.claude/projects"
+   ```
+3. **Environment Variables:**
+   - **Antigravity:** `ANTIGRAVITY_BRAIN_DIR`, `ANTIGRAVITY_DATA_DIR`, or `GEMINI_CONFIG_DIR`
+   - **Codex CLI:** `CODEX_HOME`
+   - **Claude Code:** `CLAUDE_CONFIG_DIR` or `XDG_CONFIG_HOME`
+4. **Automatic Standard & WSL Discovery:**
+   - Automatically checks default user home paths (`~/.gemini/antigravity/brain`, `~/.codex/sessions`, `~/.claude/projects`) across Windows, macOS, and Linux, plus local WSL home directories (`\\wsl.localhost\<distro>\home\*`) on Windows when standard Windows folders are empty.
 
 ---
 
 ## 20 Built-in Live UI Themes & Architecture Switcher
 
-Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE stream, expandable `ANA` / `SWARM` / `ALT AJAN` process tree, multi-profile calibration engine, and turn inspector — while offering a completely different spatial workflow and typographic craft:
+Every theme connects to the same provider-projected `/api/snapshot` + `/api/events` SSE stream, expandable process tree, multi-profile quota deck, and native Turn Inspector — while offering a completely distinct spatial architecture and typographic system:
 
 | # | Theme ID | UI Label | Mode | Hotkey | Spatial Architecture & Aesthetic |
 | :-: | --- | --- | :-: | :-: | --- |
@@ -86,16 +121,18 @@ Every theme connects to the exact same live `/api/snapshot` + `/api/events` SSE 
 | ![16 Paris Atelier](docs/screenshots/16-french-atelier-zine.png) | ![17 NeXTSTEP Workstation](docs/screenshots/17-amiga-workstation.png) | ![Comparison Gallery](docs/screenshots/gallery-comparison.png) |
 
 ### Switching & Persisting Themes & Language
-- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** (or **`View: <Theme> ▾`**) in the header of any theme to pick from all **20** themes directly, and click **`TR | EN`** beside it to switch language live without reloading.
+- **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** (or **`View: <Theme> ▾`**) to pick from all 20 themes directly, click **`TR | EN`** to switch language live without reloading, and click **`⚙`** to configure provider folders and visibility.
 - **Keyboard Shortcuts:** Press **`Alt+1`** through **`Alt+9`** for quick switching across themes `01`..`09`.
 - **Direct URL / Query Override:** Open `http://127.0.0.1:8765/?theme=19-apple-liquid-glass-dark` (or `?theme=1` .. `?theme=20`, plus optional `&lang=en|tr`).
 - **REST API:** `POST /api/ui/theme` with `{"theme": "20-apple-pro-studio"}` and `POST /api/ui/lang` with `{"lang": "en"}` (persists `"uiTheme"` and `"uiLang"` in `accounts.json` without touching accounts or observations).
 
 ---
 
-## Subscription Plan Tiers (v1.1)
+## Subscription Plan Tiers & Plan-Normalized OLS Learning
 
-Each telemetry profile (1–16 profiles, 4 by default) can independently be assigned a different Google AI subscription tier — for example, **Profile 1 on Ultra `5×`**, **Profile 2 on Ultra `20×`**, **Profile 3 on Pro `1×`**, and **Profile 4 on Custom** — all tracked side by side.
+Both **Google Antigravity** and **Claude Code** include Plan-Normalized OLS quota learning engines (`weighted-v2`), while **OpenAI Codex CLI** reads exact remaining 5h / 7d percentages directly from local `rate_limits` events.
+
+### Antigravity Plans
 
 | Plan | Plan ID | Multiplier | Description |
 | --- | --- | --- | --- |
@@ -104,25 +141,33 @@ Each telemetry profile (1–16 profiles, 4 by default) can independently be assi
 | **Google AI Ultra 20×** | `ultra-20x` | `20×` | Google AI Ultra — 30 TB tier (`20×` Pro limit) |
 | **Custom** | `custom` | Manual | Custom manual 5-hour and 7-day token limits |
 
-### How Plan-Normalized Quota Learning Works (`weighted-v2`)
-1. Whenever you record a remaining `%` observation on any profile, the learning engine divides the observed token usage delta by that profile's plan multiplier (`1`, `5`, or `20`).
-2. All observations across your profiles contribute to a shared **Google AI Pro (`1×`) baseline** estimate (5h & 7d limits + fitted `Input / Cache / Output` token weights).
-3. **Zero-Hardcode Dynamic Model-Family Multipliers:** The optimizer automatically strips effort suffixes (`-low`, `-medium`, `-high`, `-xhigh`, `-tiered`, etc.) to group turns by model family while preserving distinct model variants (`-lite`, `-mini`, `-nano`), learning per-family quota multipliers with log-L2 regularization from direct `(t_a, t_b]` intervals. Unseen or newly released models automatically start at a neutral `1.0×` prior and self-calibrate once enough observations accumulate (`≥ 2` pairs and `≥ 0.5%` share).
-4. **Cross-Account Anchor Preservation:** Whenever learned weights, limits, or model multipliers update, active sync offsets on every other profile are automatically re-anchored in the new weighted units so idle profiles never drift.
-5. When learned limits are applied, each non-custom profile's 5h and 7d limits are automatically scaled to `Pro baseline × plan multiplier`, while **Custom** profiles keep their manual limits untouched. Switching a profile's plan immediately rescales its 5h / 7d limits proportionally to the new tier.
+### Claude Code Plans
+
+| Plan | Plan ID | Multiplier | Description |
+| --- | --- | --- | --- |
+| **Claude Pro** | `pro` | `1×` | Shared OLS reference baseline (`1×`) |
+| **Claude Team** | `team` | `3×` | Team workspace tier (`3×` Pro base) |
+| **Claude Max 5×** | `max-5x` | `5×` | Max `5×` tier (`5×` Pro base) |
+| **Claude Enterprise** | `enterprise` | `10×` | Enterprise tier (`10×` Pro base) |
+| **Claude Max 20×** | `max-20x` | `20×` | Max `20×` tier (`20×` Pro base) |
+| **Custom** | `custom` | Manual | Custom manual 5-hour and 7-day limits (never overwritten by Apply Learned) |
+
+### How Plan-Normalized Quota Learning Works
+1. Whenever you record a remaining `%` observation on any Antigravity or Claude profile, the learner divides the observed token delta by that profile's plan multiplier.
+2. Observations across all profiles pool into a shared **`Pro 1×` reference baseline** (`5h` & `7d` limits) while fitting regularized token component weights (`Input`, `Cache Write`, `Cache Read`, `Output`) and model-family multipliers (anchored to `~/.claude.json` cost ratios on Claude so scarce observations never produce wild or negative coefficients).
+3. Reset markers (`isReset`) and expired reset windows cleanly partition observation cycles so pre-reset delta pairs keep contributing to learning without corrupting post-reset deltas.
+4. Clicking **`Apply Learned Limits`** scales the learned `Pro 1×` base automatically across every non-custom account by its plan multiplier while keeping `Custom` profiles untouched.
 
 > [!NOTE]
-> **Empirical Starting Estimates — Step-by-Step Sync Required:**
-> The built-in starting weights (`In 1.0×`, `Cache 0.027×`, `Out 1.0×`) and default Pro (`1×`) limits (`5h ≈ 10.1M`, `7d ≈ 29.5M`) are **empirical test estimates** derived from our own telemetry (37 observations / 16 delta pairs), **not official or guaranteed Google quota numbers**. Actual limits can vary by model mix, cache ratio, and Google's dynamic quota policies.
->
-> For accurate tracking on your own machine, **sync step by step**: enter the actual remaining `5h` / `7d` `%` you see in Antigravity into the dashboard's **Sync / Calibration** panel over a few sessions (and mark `100%` resets when a window refreshes). After several delta pairs, the OLS learner automatically calibrates the weights and limits to your real usage.
+> **Empirical Starting Estimates — Step-by-Step Sync Recommended:**
+> Built-in starting weights and default `Pro 1×` limits are empirical starting estimates, **not official or guaranteed provider quota caps**. For accurate tracking on Antigravity or Claude Code, enter the real remaining `5h` / `7d` `%` you observe in the provider's UI into the dashboard's **Calibration / Sync** bar over a few sessions (and record `100%` resets when a window refreshes). Once delta pairs accumulate, the OLS estimator calibrates to your actual usage.
 
 ---
 
 ## Requirements
 
 - **Python 3.10+**
-- **Google Antigravity** installed locally (so `~/.gemini/antigravity/brain/` exists)
+- At least one supported local AI tool installed (**Google Antigravity**, **OpenAI Codex CLI**, and/or **Claude Code**)
 
 ---
 
@@ -134,9 +179,10 @@ cd antigravity-live-monitor
 ```
 
 ### Windows
-- **Desktop App (Recommended):** Double-click `install-desktop-app.bat` once to create the **Antigravity Live Monitor** Desktop shortcut (with custom icon, launches as a standalone app window via `launch_app.pyw`) and enable login autostart.
-- **Browser Tab:** Double-click `start.bat` (starts the server in the background and opens `http://127.0.0.1:8765`).
+- **Desktop App (Recommended):** Double-click `install-desktop-app.bat` once to create the Desktop shortcut (with custom icon, launched as a standalone app window via `launch_app.pyw`) and enable login autostart.
+- **Browser Tab:** Double-click `start.bat` (starts the supervised server in the background and opens `http://127.0.0.1:8765`).
 - To stop the server, double-click `stop.bat`.
+- **Self-healing supervisor:** The shortcut, `start.bat`, and the login Startup entry all run `launch_app.pyw`, which keeps a lightweight watchdog (`launch_app.pyw --supervise`) alive. It restarts `server.py` automatically if it crashes or stops responding, and hot-restarts on valid backend `*.py` changes (keeping the previous process alive if new code fails compilation). Check state with `python launch_app.pyw --status`, force a restart with `--restart`, or stop everything with `--stop`. Logs: `logs/supervisor.log`, `logs/server.log`.
 
 ### macOS / Linux
 ```bash
@@ -158,12 +204,10 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 ## Offline / Reboot Catch-Up & Profile-Switch Caveat
 
-- **Automatic Startup After Reboot (Default On):** Login autostart (`autoStart: true`) is enabled by default so `server.py` starts silently in the background when you sign in to Windows, macOS, or Linux. You can turn it off or back on anytime from the top-bar **`Görünüm`** menu (`Otomatik Başlat`) or via `python server.py --autostart off|on`. If you disable autostart and reboot, simply launch the Desktop app shortcut, `start.bat`, or `./start.sh` to reconnect.
-- **Closing the tab:** `start.bat` / `start.sh` runs `server.py` silently in the background, so closing the browser tab does not stop monitoring until your machine shuts down or you run `stop.bat` / `stop.sh`.
-- **Reboots & closed server (retroactive catch-up):** No token data is lost even if the monitor server is not running. Antigravity writes every turn's timestamp and token counts to local `transcript.jsonl` files. The next time you launch the dashboard, `server.py` automatically scans historical transcripts and reconstructs all conversation totals, 5-hour sessions, and 7-day quota windows retroactively (while preserving your profiles, plans, active `uiTheme`, switches, and observations from `accounts.json`).
-- **Important Exception — Switching Profiles While Closed:** Antigravity's local `transcript.jsonl` logs do **not** record which workspace/subscription profile was active. The monitor attributes each turn to whichever profile was marked active (`Aktif Yap`) at that turn's timestamp:
-  - If you stay on the **same profile** while the monitor is closed, everything catches up accurately when you reopen it.
-  - If you **switch to a different profile** without clicking **`Aktif Yap`** in the dashboard at the time of the switch, usage during that gap will be attributed to the previously active profile. Click **`Aktif Yap`** when switching profiles (or use remaining `%` calibration afterward to adjust).
+- **Automatic Startup After Reboot (Default On):** Login autostart (`autoStart: true`) starts the monitor silently when you sign in to Windows, macOS, or Linux. Toggle it anytime via **`Görünüm` → `Otomatik Başlat`** or `python3 server.py --autostart off|on`.
+- **Closing the Browser Tab:** `start.bat` / `start.sh` keeps `server.py` running in the background until shutdown or `stop.bat` / `stop.sh`.
+- **Retroactive Catch-Up:** Antigravity, Codex CLI, and Claude Code write timestamps and token telemetry directly to local log files. Even if Token Monitor was closed or the machine rebooted, reopening it reconstructs conversation histories and rolling 5h / 7d windows automatically while preserving `accounts.json`.
+- **Profile Switching While Closed:** Antigravity and Codex local logs do not always record which user profile was active (Claude Code logs carry `accountUuid` when present). If you switch profiles on Antigravity or Codex while the dashboard is closed without clicking **`Aktif Yap`**, usage during that gap is attributed to the previously active profile. Click **`Aktif Yap`** when switching profiles or re-sync remaining `%` afterward.
 
 ---
 
@@ -171,37 +215,41 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 | File / Folder | Description |
 | --- | --- |
-| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental `transcript.jsonl` reader, persistent 20-theme & `uiLang` router, multi-profile telemetry tracker & quota learning engine |
+| `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) server, incremental Antigravity / Codex / Claude readers, provider-projected snapshot & conversation APIs, multiplexed POST routes, 4-layer provider discovery, and Antigravity + Claude Plan-Normalized OLS engines |
 | `index.html` | Root offline-capable entry UI (`02-linear-graphite` + `./themes/theme-switcher.js` for direct `file://` usage) |
-| `themes/` | All 20 built-in production UI architectures (`01-swiss-editorial.html` .. `20-apple-pro-studio.html`), chameleon theme/language switcher (`themes/theme-switcher.js`), bilingual `TR | EN` engine (`themes/i18n.js`), 60fps `ⓘ` parameter tooltips (`themes/param-tooltips.js`), and v2.0 zero-lag drag-and-drop (`themes/account-dnd.js`) |
-| `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
+| `themes/` | All 20 built-in native UI architectures (`01-swiss-editorial.html` .. `20-apple-pro-studio.html`), synchronous native-theme provider bridge (`themes/provider-bridge.js`), Overview & tab/sources controller (`themes/provider-tabs.js`), chameleon switcher (`themes/theme-switcher.js`), bilingual `TR | EN` engine (`themes/i18n.js`), 60fps `ⓘ` tooltips (`themes/param-tooltips.js`), and zero-lag drag-and-drop (`themes/account-dnd.js`) |
+| `themes/provider-skins/` | Theme-native CSS & JS skins (`01`..`20`) styling the Overview tab, provider tabs, and Codex-only calibration layout rules across all 20 architectures |
+| `docs/provider-skins-spec.md` | Design and architectural specification for the 20 theme skins and multi-provider parity rules |
 | `docs/screenshots/` | Anonymized `1440×900` screenshots of built-in themes and the comparison gallery |
+| `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
+| `tests/` | Automated Python unit & HTTP integration tests (`tests/test_claude_ols_and_parity.py`) and visual verification tooling (`tests/visual/`) using isolated temporary directories |
 | `assets/` | Custom vector/raster brand icons (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
-| `launch_app.pyw` | Standalone desktop app launcher (starts `server.py` silently and opens a chromeless Edge/Chrome `--app=` window) |
-| `install-desktop-app.bat` | One-click Windows installer that creates the Desktop app shortcut with `assets/logo.ico` and enables login autostart |
+| `launch_app.pyw` | Standalone desktop app launcher and self-healing background supervisor (`--supervise`, `--status`, `--restart`, `--stop`) |
+| `install-desktop-app.bat` | One-click Windows installer creating the Desktop app shortcut with `assets/logo.ico` and enabling login autostart |
 | `start.bat` / `stop.bat` | Windows background launcher and stopper |
 | `start.sh` / `stop.sh` | macOS / Linux background launcher and stopper |
-| `accounts.json` | Auto-generated locally on first run (git-ignored) to store workspace/subscription profiles, active `uiTheme` & `uiLang`, `autoStart`, switch history, and quota observations |
+| `accounts.json` | Auto-generated locally on first run (git-ignored) storing profiles, plans, provider custom paths/visibility, active `uiTheme` & `uiLang`, `autoStart`, switch history, and observations |
 | `AGENTS.md` | Architecture notes, API reference, and project guidelines (Turkish) |
 
 ---
 
 ## Türkçe Özet
 
-**Antigravity Live Monitor**, Antigravity üzerinde çalışan tüm sohbetleri, Swarm işçilerini, alt ajanları ve **1–16 yerel profil/katmanın (Pro 1×, Ultra 5×, Ultra 20×, Özel) 5 saatlik / 7 günlük kota durumunu** sıfır token tüketimiyle canlı izleyen yerel telemetri ve Swarm monitörüdür.
+**Token Monitor (`v3.0.0`)**, **Google Antigravity**, **OpenAI Codex CLI** ve **Claude Code** oturumlarını, Swarm işçilerini, alt ajanları, çapraz sağlayıcı (cross-run) ağaçlarını ve 5 saatlik / 7 günlük kota durumlarını sıfır token tüketimiyle tek yerel panelde izleyen açık kaynak telemetri aracıdır.
 
-- **20 Yerleşik Canlı Arayüz Teması ve Tek Liste Seçici:** Yalnızca renkleri değil **yerleşim mimarileri de tamamen farklı** 20 yerleşik arayüzle gelir: `01` İsviçre Editoryal (Kağıt), `02` Grafit Mühendislik *(Varsayılan)*, `03` Borsa & Telemetri Terminali, `04` Endüstriyel Donanım (TE), `05` İskandinav Gün Işığı, `06` Brutalist Teknik Katalog, `07` Masaüstü Sistem Monitörü, `08` Sıcak Obsidyen & Bakır, `09` Klasik Koyu, `10` Japon Washi & Hanko, `11` 1969 Apollo FIDO Konsolu, `12` Edward Tufte Monografi, `13` 1926 Dessau Bauhaus, `14` E-Ink Carta 1300, `15` Endüstriyel SCADA HMI, `16` Paris Mimarlık Atölyesi, `17` 1991 NeXTSTEP İş İstasyonu, `18` **Apple Liquid Glass (Tahoe)**, `19` **Apple Liquid Glass Dark (Tahoe)** ve `20` **Apple Pro Studio (Instruments)**. Üst çubuktaki **`Görünüm`** menüsünden (veya `Alt+1`..`Alt+9` kısayollarıyla) anında geçiş yapabilirsiniz; seçiminiz `accounts.json` içinde kalıcı olarak saklanır.
-- **Anlık Çift Dil (`TR | EN`), 60fps `ⓘ` Bilgi İpuçları ve Sıfır Gecikmeli Sürükle-Bırak:** Üst çubuktaki **`TR | EN`** düğmesiyle sayfa yenilemeden Türkçe/İngilizce geçişi (`themes/i18n.js`, `GET/POST /api/ui/lang`, `uiLang`), her metrik ve kalibrasyon parametresi yanında 60fps tekil portal `ⓘ` açıklamaları (`themes/param-tooltips.js`) ve `3px` eşikli sıfır gecikmeli profil kartı sürükle-bırak sıralaması (`themes/account-dnd.js` v2.0) tüm 20 temada yerleşiktir.
-- **Çok Katmanlı Abonelik Planları & Model-Bazlı Kota Motoru (`weighted-v2`):** Her profil kartı bağımsız olarak **Google AI Pro (`1×`)**, **Google AI Ultra `5×` (20 TB)**, **Google AI Ultra `20×` (30 TB)** veya **Özel Limit** seçebilir; öğrenen motor tüm gözlemleri Pro (`1×`) temeline normalize ederken sabit model listesi olmadan her model ailesinin kota çarpanını otomatik öğrenir (yeni çıkan modeller `1.0×` nötr öncülle başlar). Başka bir hesapta kota güncellendiğinde yeni iş yapılmamış diğer hesapların çıpaları otomatik uyarlanarak `%0.0` kayma ile korunur.
-- **Başlangıç Değerleri & Adım Adım Senkronizasyon Notu:** Varsayılan başlangıç ağırlıkları (`In 1.0×`, `Cache 0.027×`, `Out 1.0×`) ve Pro (`1×`) başlangıç limitleri (`5s ≈ 10.1M`, `7g ≈ 29.5M`) kesin/resmî Google kota değerleri değil, kendi test telemetrilerimizden (37 gözlem / 16 çift) çıkarılan **tahmini başlangıç değerleridir**. Model dağılımı ve Google'ın dinamik kotaları değişebileceği için, en doğru takip adına Antigravity'de gördüğünüz gerçek kalan `5s`/`7g` yüzdelerini paneldeki **Kalibrasyon / Senkronize Et** alanından **adım adım** girmeniz gerekir; birkaç senkronizasyon sonrası motor kendi kullanımınıza özel katsayı ve limitleri otomatik öğrenir.
-- **Masaüstü Uygulaması & Otomatik Başlatma (Varsayılan Açık):** Windows'ta `install-desktop-app.bat` dosyasını bir kez çalıştırarak masaüstüne özel logolu **Antigravity Live Monitor** uygulama kısayolunu ekleyebilirsiniz (`launch_app.pyw` üzerinden tarayıcı sekme çubuğu olmadan bağımsız pencere olarak açılır). Sistem açılışında otomatik başlatma **varsayılan olarak açıktır** ve üst çubuktaki **`Görünüm`** menüsündeki **`Otomatik Başlat`** anahtarından (veya `python server.py --autostart on|off` komutuyla) dilediğiniz zaman açılıp kapatılabilir.
-- **Kurulum:** `pip install` gerekmez; yalnızca Python 3 yeterlidir.
-- **Çalıştırma (Windows):** `start.bat` dosyasına çift tıklayın (durdurmak için `stop.bat`).
-- **Çalıştırma (macOS/Linux):** `./start.sh` veya `python3 server.py --port 8765`.
-- **Tarayıcı Adresi:** [http://127.0.0.1:8765](http://127.0.0.1:8765) (Karşılaştırma Galerisi: [http://127.0.0.1:8765/drafts](http://127.0.0.1:8765/drafts))
-- **Bilgisayar Açılınca "Unable to connect (127.0.0.1:8765)" Hatası:** Bilgisayarı kapatıp açtığınızda tarayıcınız eski sekmeleri geri yüklüyorsa `127.0.0.1:8765` sekmesinde bağlantı hatası görmeniz normaldir; yerel sunucu bilgisayar kapanınca durur. **Çözüm:** `start.bat` (macOS/Linux için `./start.sh`) dosyasını yeniden çalıştırmanız yeterlidir.
-- **Kapalıyken Takip & Profil Geçişi İstisnası:** Panel kapalıyken hiçbir token verisi kaybolmaz; Antigravity logları diske yazmaya devam ettiği için paneli tekrar açtığınızda geçmiş konuşmalar ve kota pencereleri otomatik toparlanır. **Tek istisna:** Antigravity yerel loglarında hangi çalışma profilinin aktif olduğu tutulmadığından, kapalıyken başka bir profile geçip panelden **`Aktif Yap`** demezseniz aradaki kullanımlar önceki aktif profile yazılır. Profil değiştirirken **`Aktif Yap`** demeniz (veya sonradan kalan `%` kalibrasyonu yapmanız) yeterlidir.
-- **Gizlilik:** Tüm veriler yalnızca kendi bilgisayarınızda okunur; `accounts.json` ve `turns_history.jsonl` `.gitignore` ile korunur ve dışarıya hiçbir kişisel veri gönderilmez.
+- **Üç Sağlayıcı, Tek Yerel Motor (0 Token, 0 Bağımlılık):**
+  - **Google Antigravity (`~/.gemini/antigravity/brain`):** `transcript.jsonl` takibi, Swarm/alt ajan ağacı (`Σ`), 1–16 profil (**Pro `1×`**, **Ultra `5×`**, **Ultra `20×`**, **Özel**) ve Plan-Normalize OLS kota öğrenme motoru (`weighted-v2`).
+  - **OpenAI Codex CLI (`~/.codex/sessions`):** Rollout `.jsonl` (ve `.zst`) oturumları, `thread_spawn` alt ajanları ve OpenAI sunucusundan gelen **kesin 5s / 7g kalan `%` + sıfırlama geri sayımı** (kesin telemetri olduğu için Codex sekmesinde manuel kalibrasyon gizlenir).
+  - **Claude Code (`~/.claude/projects`):** Oturumlar, alt ajan/sidechain kayıtları, 5dk/1s önbellek yazma, okuma ve düşünme token'ları, yerel `~/.claude.json` fiyat önbelleği ve **Pro (`1×`), Team (`3×`), Max `5×`, Enterprise (`10×`), Max `20×`, Özel** planları destekleyen **Claude Plan-Normalize OLS Tahmin Motoru**.
+- **20 Yerleşik Tema ile Piksel Birebir Birleşik Mimari:** Antigravity, Codex ve Claude ayrı taslaklarda değil, seçtiğiniz temanın (`01`..`20`, Apple Liquid Glass Açık/Koyu ve Apple Pro Studio dahil) **aynı yerel HTML/CSS arayüzünde** piksel birebir açılır. **Genel Bakış (`Overview`)** sekmesinde üç sağlayıcı eşit 1:1:1 kartlarla, çalışan süreçlerle ve otomatik **Antigravity ↔ Codex ↔ Claude** çapraz çalışma ağaçlarıyla (`Net / Ağırlıklı / Ham`) listelenir.
+- **Otomatik Algılama ve Manuel Klasör Desteği (Sağlayıcı Görünmezse Ne Yapmalı?):**
+  1. **Arayüzden `⚙` Kaynaklar Penceresi:** Üst çubukta `TR | EN` yanındaki **`⚙`** simgesine tıklayın; yerel klasör veya Windows WSL yolu (`\\wsl.localhost\<distro>\home\...`) yapıştırın ve görünürlüğü **`Otomatik` / `Göster` / `Gizle`** olarak ayarlayın (`accounts.json` içine kaydedilir; ağ SMB/UNC yolları güvenlik için engellenir). Tek sağlayıcı görünürse sekme çubuğu otomatik gizlenir.
+  2. **Komut Satırı Bayrakları:** `--brain-dir`, `--codex-dir`, `--claude-dir`.
+  3. **Ortam Değişkenleri:** `ANTIGRAVITY_BRAIN_DIR` / `ANTIGRAVITY_DATA_DIR` / `GEMINI_CONFIG_DIR`, `CODEX_HOME`, `CLAUDE_CONFIG_DIR` / `XDG_CONFIG_HOME`.
+  4. **Otomatik Standart ve WSL Taraması:** Windows, macOS, Linux ve Windows WSL dizinleri açılışta otomatik taranır.
+- **Kendi Kendini Onaran Gözetmen (`launch_app.pyw`) ve Masaüstü Uygulaması:** Windows'ta `install-desktop-app.bat` ile bağımsız masaüstü uygulaması kurulur; `launch_app.pyw --supervise` sunucuyu canlı tutar ve geçerli kod değişikliklerinde otomatik yeniden başlatır. Otomatik başlatma varsayılan açıktır ve **`Görünüm` → `Otomatik Başlat`** menüsünden kapatılıp açılabilir.
+- **Kurulum ve Çalıştırma:** `pip install` gerekmez (yalnız Python 3.10+). Windows'ta `start.bat` (`stop.bat`), macOS/Linux'ta `./start.sh` (`./stop.sh`) veya `python3 server.py --port 8765` ile çalıştırıp [http://127.0.0.1:8765](http://127.0.0.1:8765) adresini açın.
+- **Gizlilik:** Tüm okumalar yalnızca yerel diskinizde yapılır; `accounts.json` ve `turns_history.jsonl` `.gitignore` ile korunur.
 
 ---
 

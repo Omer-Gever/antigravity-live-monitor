@@ -1169,7 +1169,7 @@
           <div class="nx-win-inner">
             <div class="nx-titlebar">
               <button id="hideAccountsBtn" class="nx-tb-btn" type="button" title="Pencereyi gizle">x</button>
-              <div class="nx-tb-label">[ Hesap Kota Yöneticisi ]</div>
+              <div class="nx-tb-label">[ <span data-tm-accounts-title="1">Antigravity Hesapları</span> ]</div>
               <span id="accWinCount" class="nx-tb-meta">0/16</span>
             </div>
 
@@ -2110,7 +2110,9 @@
                 '<select class="nx-select" style="height:19px;font-size:10.5px" data-plan-sel="' + esc(acc.id) + '" data-param="plan_tier" aria-label="Abonelik planı">' + planOpts + '</select>' +
                 (isCustom
                   ? '<button class="nx-btn nx-mini-btn" data-act="toggle-limits" data-acc="' + esc(acc.id) + '" data-param="account_manual_limits" type="button">' + (isEditingLimits ? "Kapat" : "Limitler") + '</button>'
-                  : '<span class="mono" data-param="plan_tier" style="font-size:10px;color:var(--ink-sec)">' + fmtNum(w5.limit || acc.limit5h) + ' / 5s</span>') +
+                  : ((w5.limit || acc.limit5h)
+                    ? '<span class="mono" data-param="plan_tier" style="font-size:10px;color:var(--ink-sec)">' + fmtNum(w5.limit || acc.limit5h) + ' / 5s</span>'
+                    : '<span class="mono" style="font-size:10px;color:var(--ink-sec)">' + fmtNum(w5.effectiveUsed || 0) + ' token</span>')) +
               '</div>' +
               customHtml +
               '<div class="nx-led-well">' +
@@ -2220,13 +2222,18 @@
           }
         }
 
-        const learn = wu.learning || {};
-        const statusStr = learn.statusText ||
-          ("Pro 1× baz (" + (learn.observationCount || 0) + " gözlem): 5s ~ " + fmtNum(learn.limit5h || 0) + " · 7g ~ " + fmtNum(learn.limit7d || 0));
-        $("olsReadoutText").textContent = statusStr;
-        $("kpiCacheSub").textContent = statusStr;
+        const learn = wu.learning;
+        if (learn) {
+          const statusStr = learn.statusText ||
+            ("Pro 1× baz (" + (learn.observationCount || 0) + " gözlem): 5s ~ " + fmtNum(learn.limit5h || 0) + " · 7g ~ " + fmtNum(learn.limit7d || 0));
+          $("olsReadoutText").textContent = statusStr;
+          $("kpiCacheSub").textContent = statusStr;
+        } else {
+          $("olsReadoutText").textContent = "";
+          $("kpiCacheSub").textContent = "";
+        }
 
-        const recents = learn.recent || [];
+        const recents = (learn && learn.recent) || [];
         $("obsToggleBtn").textContent = "Kayıtlar (" + recents.length + ")";
         const obsWell = $("obsListWell");
         obsWell.classList.toggle("open", state.obsOpen);

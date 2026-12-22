@@ -1211,7 +1211,7 @@
     <section class="faceplate-deck" aria-label="Hesap Kesici Fiderleri ve Kalibrasyon Ünitesi">
       <div class="deck-bar">
         <div>
-          <span class="deck-bar-title">FİDER ŞALTER PANOSU // <span id="accCountText">4 HESAP</span> (5S &amp; 7G YÜK KOTALARI)</span>
+          <span class="deck-bar-title"><span data-tm-accounts-title="1">Antigravity Hesapları</span> // <span id="accCountText">4 HESAP</span> (5S &amp; 7G YÜK KOTALARI)</span>
           <span class="c-muted"> — Yukarıdaki baradan veya fider kartından kesiciyi kapatarak aktif hesabı değiştirin</span>
         </div>
         <div>
@@ -2383,13 +2383,13 @@
               <strong class="c-muted" data-param="quota_5h_window">5S</strong>
               ${renderIsaBar(p5, false)}
               <strong class="${c5}" style="text-align:right">${p5.toFixed(1)}%</strong>
-              <span class="c-muted" style="text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}">${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)} · ${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
+              <span class="c-muted" style="text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${(w5.limit || acc.limit5h) ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}">${(w5.limit || acc.limit5h) ? `${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`} · ${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
             </div>
             <div class="isa-bar-row">
               <strong class="c-muted" data-param="quota_7d_window">7G</strong>
               ${renderIsaBar(p7, false)}
               <strong class="${c7}" style="text-align:right">${p7.toFixed(1)}%</strong>
-              <span class="c-muted" style="text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}">${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)} · ${fmtExact(w7.turns || 0)}t</span>
+              <span class="c-muted" style="text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${(w7.limit || acc.limit7d) ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}">${(w7.limit || acc.limit7d) ? `${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`} · ${fmtExact(w7.turns || 0)}t</span>
             </div>
           </div>`;
         }).join("");

@@ -1482,7 +1482,7 @@
       <div class="section-rule-head">
         <div class="section-title-group">
           <span class="section-num">01 / KOTA DEFTERİ</span>
-          <h2 class="section-title">Hesap Kota Biletleri (<span id="accCountText">4 Hesap</span> · 5 Saatlik ve Haftalık)</h2>
+          <h2 class="section-title"><span data-tm-accounts-title="1">Antigravity Hesapları</span> (<span id="accCountText">4 Hesap</span> · 5 Saatlik ve Haftalık)</h2>
           <span class="section-note">Yeni Gemini turları seçili <strong>Aktif</strong> hesaba işlenir.</span>
         </div>
         <div>
@@ -2498,7 +2498,7 @@
               </div>
               ${renderTicks(p5, cls5)}
               <div class="meter-sub">
-                <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                <span>${(w5.limit || acc.limit5h) > 0 ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                 <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
               </div>
             </div>
@@ -2510,7 +2510,7 @@
               </div>
               ${renderTicks(p7, cls7)}
               <div class="meter-sub">
-                <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                <span>${(w7.limit || acc.limit7d) > 0 ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                 <span>${fmtExact(w7.turns || 0)} tur</span>
               </div>
             </div>

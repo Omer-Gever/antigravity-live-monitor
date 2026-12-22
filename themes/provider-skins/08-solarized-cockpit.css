@@ -1,0 +1,1088 @@
+/* Token Monitor v3 · Theme 08 — Warm Obsidian & Copper Cockpit */
+/* Zero cold blue/cyan; warm obsidian/espresso/walnut + burnt copper & sage + Georgia serif headings. */
+
+/* 1. Warm Espresso Instrument Tab Bar inside .shell */
+[data-tm-theme="08"][data-tm-host="bar"] {
+  background: var(--espresso);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--sans);
+  color: var(--parchment);
+}
+
+[data-tm-theme="08"][data-tm-host="bar"] .tm-tab {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sand);
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 7px;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+[data-tm-theme="08"][data-tm-host="bar"] .tm-tab:hover {
+  background: var(--walnut);
+  color: var(--parchment);
+  border-color: var(--border-strong);
+}
+
+[data-tm-theme="08"][data-tm-host="bar"] .tm-tab[aria-current="page"] {
+  background: var(--copper-tint);
+  color: var(--copper);
+  border-color: var(--copper-border);
+  font-weight: 600;
+}
+
+[data-tm-theme="08"][data-tm-host="bar"] .tm-tab-count {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--stone-bg);
+  border: 1px solid var(--border);
+  color: var(--sand);
+}
+
+[data-tm-theme="08"][data-tm-host="bar"] .tm-tab[aria-current="page"] .tm-tab-count {
+  border-color: var(--copper-border);
+  color: var(--parchment);
+}
+
+/* 2. Workspace Container */
+[data-tm-theme="08"][data-tm-host="workspace"] {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--parchment);
+  background: transparent;
+  container-type: inline-size;
+}
+
+[data-tm-theme="08"] .tm-page {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 0 0 40px;
+  gap: 18px;
+}
+
+[data-tm-theme="08"] .tm-number,
+[data-tm-theme="08"] .tm-mono,
+[data-tm-theme="08"] .tm-quota-val,
+[data-tm-theme="08"] [data-tm-countdown] {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensure AA contrast on dark espresso/walnut: never drop below --sand (#9E9386 ~5.5:1) */
+[data-tm-theme="08"] .tm-dim {
+  color: var(--sand);
+}
+
+[data-tm-theme="08"] .tm-section-head h2,
+[data-tm-theme="08"] .tm-cockpit-title {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--parchment);
+  letter-spacing: 0.005em;
+}
+
+[data-tm-theme="08"] .tm-panel {
+  background: var(--espresso);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+/* 3. Overview Tab: Unified Top Espresso Ribbon + 1.55fr / 0.85fr Editorial Cockpit Split */
+[data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-grid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0;
+  background: var(--espresso);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+[data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-card"] {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  padding: 15px 17px;
+  color: var(--parchment);
+  box-shadow: none;
+  gap: 9px;
+}
+
+[data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-card"]:last-child {
+  border-right: none;
+}
+
+[data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-card"]:hover {
+  background: var(--walnut);
+}
+
+[data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-card"] .tm-name {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--parchment);
+}
+
+[data-tm-theme="08"] .tm-cockpit-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+[data-tm-theme="08"] .tm-cockpit-left,
+[data-tm-theme="08"] .tm-cockpit-right {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+[data-tm-theme="08"] [data-tm-region="overview-recent"] [data-tm-part="recent-grid"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+[data-tm-theme="08"] [data-tm-region="overview-recent"] [data-tm-part="recent-provider"] h3 {
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--parchment);
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--border-soft);
+  background: #1b1816;
+}
+
+[data-tm-theme="08"] [data-tm-part="recent-item"] {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--parchment);
+  border-radius: 0;
+}
+
+[data-tm-theme="08"] [data-tm-part="recent-item"]:hover {
+  background: var(--walnut);
+}
+
+[data-tm-theme="08"] [data-tm-part="recent-item"]:last-child {
+  border-bottom: none;
+}
+
+[data-tm-theme="08"] [data-tm-part="active-list"] .tm-row {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--parchment);
+  border-radius: 0;
+}
+
+[data-tm-theme="08"] [data-tm-part="active-list"] .tm-row:hover {
+  background: var(--walnut);
+}
+
+[data-tm-theme="08"] [data-tm-part="active-list"] .tm-row:last-child {
+  border-bottom: none;
+}
+
+/* 4. Codex Tab: Signature Horizontal Accordion Account Deck */
+[data-tm-theme="08"] .tm-cockpit-deck {
+  background: var(--espresso);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-tm-theme="08"] .tm-cockpit-deck-head {
+  padding: 11px 16px;
+  background: #1b1816;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+[data-tm-theme="08"] .tm-cockpit-addbar {
+  padding: 10px 16px;
+  background: var(--walnut);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Horizontal Quick-Switch Accordion Pill Strip */
+[data-tm-theme="08"] .tm-cockpit-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  background: var(--stone-bg);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+[data-tm-theme="08"] .tm-cockpit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--espresso);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--parchment);
+  min-width: 0;
+  max-width: 100%;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+[data-tm-theme="08"] .tm-cockpit-pill:hover {
+  background: var(--walnut);
+  border-color: var(--border-strong);
+}
+
+[data-tm-theme="08"] .tm-cockpit-pill[data-tm-selected="true"] {
+  background: var(--copper-tint);
+  border-color: var(--copper);
+  box-shadow: inset 3px 0 0 var(--sage);
+}
+
+[data-tm-theme="08"] .tm-cockpit-pill-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--parchment);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  min-width: 0;
+}
+
+[data-tm-theme="08"] .tm-cockpit-pill-metrics {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--sand);
+  white-space: nowrap;
+}
+
+[data-tm-theme="08"] .tm-cockpit-pill-active {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sage);
+}
+
+/* Expanded Featured Cockpit Bay */
+[data-tm-theme="08"] .tm-cockpit-bay {
+  padding: 15px 16px;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  background: var(--espresso);
+}
+
+[data-tm-theme="08"] .tm-cockpit-bay-id {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 16px;
+  border-right: 1px solid var(--border-soft);
+  min-width: 0;
+}
+[data-tm-theme="08"] .tm-cockpit-bay .tm-acc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+[data-tm-theme="08"] .tm-cockpit-bay .tm-acc-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+[data-tm-theme="08"] .tm-cockpit-bay .tm-acc-idx {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--stone-bg);
+  border: 1px solid var(--border-strong);
+  color: var(--copper);
+  flex: none;
+}
+[data-tm-theme="08"] .tm-cockpit-bay .tm-acc-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+[data-tm-theme="08"] .tm-btn-xs {
+  height: 23px;
+  min-height: 23px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+[data-tm-theme="08"] .tm-acc-active-pill {
+  font-size: 10px;
+  padding: 2px 6px;
+}
+[data-tm-theme="08"] .tm-btn-del { width: 23px; height: 23px; min-height: 23px; padding: 2px; }
+[data-tm-theme="08"] .tm-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+[data-tm-theme="08"] .tm-plan-select {
+  color-scheme: dark;
+  height: 26px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--parchment);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 0 7px;
+}
+[data-tm-theme="08"] .tm-plan-mult {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--sand);
+}
+[data-tm-theme="08"] .tm-cockpit-limits-wrap {
+  grid-column: 1 / -1;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+[data-tm-theme="08"] .tm-quota-foot { font-size: 11px; color: var(--sand); }
+[data-tm-theme="08"] .tm-quota-source {
+  font-size: 10px;
+  color: var(--copper);
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--copper-border);
+  background: var(--copper-tint);
+}
+
+[data-tm-theme="08"] .tm-cockpit-bay-name {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--parchment);
+  background: transparent;
+  border: none;
+  border-bottom: 1px dashed transparent;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-tm-theme="08"] .tm-cockpit-bay-name:hover {
+  border-bottom-color: var(--copper);
+}
+
+[data-tm-theme="08"] .tm-cockpit-gauges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+[data-tm-theme="08"] .tm-cockpit-gauge-card {
+  background: var(--stone-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+[data-tm-theme="08"] .tm-cockpit-bay-foot {
+  padding: 8px 16px;
+  border-top: 1px solid var(--border-soft);
+  background: #191614;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--sand);
+}
+
+/* Claude Service Drawer: spans the full bay below the identity and gauge columns */
+[data-tm-theme="08"] .tm-claude-tools {
+  gap: 12px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border-soft);
+}
+
+[data-tm-theme="08"] .tm-claude-tools .tm-btn[aria-expanded="true"] {
+  background: var(--copper-tint);
+  border-color: var(--copper-border);
+}
+
+[data-tm-theme="08"] form:is([data-edit="limits"], [data-edit="observe"]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 11px 14px;
+  padding: 12px 13px;
+  background: var(--stone-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+[data-tm-theme="08"] .tm-field {
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--sand);
+}
+
+[data-tm-theme="08"] .tm-field > input[type="number"] {
+  font-family: var(--mono);
+}
+
+[data-tm-theme="08"] .tm-obs-list strong {
+  font-family: var(--serif);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+[data-tm-theme="08"] .tm-obs {
+  border-top-color: var(--border-soft);
+}
+
+[data-tm-theme="08"] .tm-quota-warn {
+  padding: 1px 7px;
+  color: var(--parchment);
+  background: var(--brick-tint);
+  border: 1px solid var(--brick);
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+[data-tm-theme="08"] .tm-quota-source {
+  font-family: var(--serif);
+  font-size: 11.5px;
+  font-style: italic;
+}
+
+/* 5. Meters, Cross Track, Controls & Tags */
+[data-tm-theme="08"] .tm-meter[data-tm-part="meter"] {
+  height: 7px;
+  border-radius: 2px;
+  background: var(--walnut);
+  overflow: hidden;
+}
+
+[data-tm-theme="08"] .tm-meter[data-tm-part="meter"] > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--copper);
+}
+
+[data-tm-theme="08"] .tm-meter[data-tm-level="ok"] > span { background: var(--sage); }
+[data-tm-theme="08"] .tm-meter[data-tm-level="warn"] > span { background: var(--ochre); }
+[data-tm-theme="08"] .tm-meter[data-tm-level="crit"] > span { background: var(--brick); }
+[data-tm-theme="08"] .tm-meter[data-tm-kind="context"][data-tm-level="ok"] > span { background: var(--copper); }
+
+[data-tm-theme="08"] .tm-cross-track {
+  height: 7px;
+  border-radius: 2px;
+  background: var(--walnut);
+}
+
+[data-tm-theme="08"] .tm-ag-segment { background: var(--copper); }
+[data-tm-theme="08"] .tm-cdx-segment { background: var(--sage); }
+[data-tm-theme="08"] .tm-cld-segment { background: var(--ochre); }
+[data-tm-theme="08"] .tm-node[data-open-claude] .tm-tag { color: var(--ochre); background: var(--ochre-tint); }
+
+[data-tm-theme="08"] .tm-cross-item {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+[data-tm-theme="08"] .tm-cross-item:last-child {
+  border-bottom: none;
+}
+
+[data-tm-theme="08"] .tm-node {
+  background: var(--stone-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--parchment);
+}
+
+[data-tm-theme="08"] .tm-node:hover {
+  background: var(--walnut);
+  border-color: var(--copper-border);
+}
+
+[data-tm-theme="08"] .tm-btn {
+  height: 29px;
+  padding: 0 10px;
+  background: var(--walnut);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--parchment);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+[data-tm-theme="08"] .tm-btn:hover {
+  background: var(--walnut-hover);
+  border-color: var(--sand);
+}
+
+[data-tm-theme="08"] .tm-btn.tm-primary,
+[data-tm-theme="08"] [data-action="add"].tm-btn {
+  background: var(--copper-tint);
+  border-color: var(--copper);
+  color: var(--parchment);
+}
+
+[data-tm-theme="08"] .tm-btn.tm-primary:hover,
+[data-tm-theme="08"] [data-action="add"].tm-btn:hover {
+  background: var(--copper);
+  color: #161412;
+  font-weight: 600;
+}
+
+[data-tm-theme="08"] [data-tm-part="filter-group"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+[data-tm-theme="08"] [data-tm-part="filter-group"] .tm-btn {
+  height: auto;
+  padding: 6px 9px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--sand);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+[data-tm-theme="08"] [data-tm-part="filter-group"] .tm-btn:hover {
+  background: transparent;
+  color: var(--parchment);
+}
+[data-tm-theme="08"] [data-tm-part="filter-group"] .tm-btn[aria-pressed="true"] {
+  background: transparent;
+  border-bottom-color: var(--copper);
+  color: var(--parchment);
+  font-weight: 600;
+}
+[data-tm-theme="08"] .tm-status-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11px;
+  color: var(--sand);
+  margin-right: auto;
+}
+[data-tm-theme="08"] .tm-legend-item[data-tm-legend="running"] .tm-legend-mark { color: var(--sage); }
+[data-tm-theme="08"] .tm-legend-item[data-tm-legend="subagent"] .tm-legend-mark { color: var(--copper); }
+[data-tm-theme="08"] .tm-legend-item[data-tm-legend="idle"] .tm-legend-mark { color: var(--sand); }
+
+[data-tm-theme="08"] input.tm-search,
+[data-tm-theme="08"] form[data-edit] :is(input, select) {
+  color-scheme: dark;
+  height: 29px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--parchment);
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+[data-tm-theme="08"] input.tm-search:focus,
+[data-tm-theme="08"] form[data-edit] :is(input, select):focus {
+  outline: none;
+  border-color: var(--copper);
+}
+
+[data-tm-theme="08"] .tm-tag,
+[data-tm-theme="08"] .tm-plan,
+[data-tm-theme="08"] .tm-project,
+[data-tm-theme="08"] .tm-cross-badge {
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  background: var(--walnut);
+  border: 1px solid var(--border-strong);
+  color: var(--sand);
+}
+
+[data-tm-theme="08"] .tm-live {
+  border-radius: 3px;
+  padding: 1px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--sage-tint);
+  border: 1px solid var(--sage-border);
+  color: var(--sage);
+}
+
+[data-tm-theme="08"] .tm-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  color: var(--sand);
+}
+
+[data-tm-theme="08"] .tm-icon:hover {
+  background: var(--walnut);
+  color: var(--parchment);
+}
+
+/* 6. Breathing Espresso Ledger Table */
+[data-tm-theme="08"] :is([data-tm-region="codex-table"], [data-tm-region="claude-table"]) {
+  background: var(--espresso);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+[data-tm-theme="08"] table.tm-sessions {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+[data-tm-theme="08"] table.tm-sessions thead th {
+  background: #1a1715;
+  color: var(--sand);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+[data-tm-theme="08"] table.tm-sessions tbody tr {
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+}
+
+[data-tm-theme="08"] table.tm-sessions tbody tr:hover {
+  background: var(--walnut);
+}
+
+[data-tm-theme="08"] table.tm-sessions tbody tr.tm-child {
+  background: #1b1815;
+}
+
+[data-tm-theme="08"] table.tm-sessions tbody td {
+  padding: 11px 13px;
+  color: var(--parchment);
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 7. Drawer & Modal */
+[data-tm-theme="08"][data-tm-host="drawer"] .tm-drawer,
+[data-tm-theme="08"][data-tm-host="modal"] .tm-modal {
+  background: var(--espresso);
+  color: var(--parchment);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.52);
+}
+
+[data-tm-theme="08"][data-tm-host="drawer"] .tm-drawer {
+  border-radius: 0;
+  border-right: none;
+  border-top: none;
+  border-bottom: none;
+}
+
+[data-tm-theme="08"][data-tm-host="modal"] .tm-modal {
+  border-radius: 6px;
+}
+
+[data-tm-theme="08"] .tm-drawer-head,
+[data-tm-theme="08"] .tm-modal-head {
+  background: #1b1816;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--parchment);
+}
+
+[data-tm-theme="08"] .tm-stats > div {
+  background: var(--stone-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+/* 8. Responsive Collapse for 900x700 */
+@container (max-width: 960px) {
+  [data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-grid"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-card"] {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  [data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-card"]:last-child {
+    border-bottom: none;
+  }
+  [data-tm-theme="08"] .tm-cockpit-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-tm-theme="08"] .tm-cockpit-bay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-tm-theme="08"] .tm-cockpit-bay-id {
+    padding-right: 0;
+    padding-bottom: 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  [data-tm-theme="08"] .tm-cockpit-gauges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  [data-tm-theme="08"] .tm-cockpit-split,
+  [data-tm-theme="08"] .tm-cockpit-bay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-tm-theme="08"] .tm-cockpit-bay-id {
+    padding-right: 0;
+    padding-bottom: 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tm-theme="08"] * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+
+/* ── Parity Upgrade: Warm Obsidian & Copper Cockpit KPI Ribbon, OLS Bar, Instrument Drawer ── */
+[data-tm-theme="08"][data-tm-root] { --tm-chart-accent: var(--copper); }
+[data-tm-theme="08"] :is([data-tm-region="codex-kpis"], [data-tm-region="claude-kpis"], .tm-kpi-section) {
+  width: 100%;
+  min-width: 0;
+}
+[data-tm-theme="08"] .tm-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  background: var(--espresso);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+[data-tm-theme="08"] .tm-kpi-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 13px 16px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+[data-tm-theme="08"] .tm-kpi-card + .tm-kpi-card { border-left: 1px solid var(--border); }
+[data-tm-theme="08"] .tm-kpi-card[data-tm-kpi="active"] {
+  background: linear-gradient(180deg, var(--copper-tint), transparent 65%);
+}
+[data-tm-theme="08"] .tm-kpi-card > :first-child {
+  font-family: var(--serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sand);
+}
+[data-tm-theme="08"] .tm-kpi-card :is(.tm-kpi-value, .tm-kpi-val, strong.tm-number) {
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--parchment);
+}
+[data-tm-theme="08"] .tm-kpi-card[data-tm-kpi="active"] :is(.tm-kpi-value, .tm-kpi-val, strong.tm-number) {
+  color: var(--copper);
+}
+[data-tm-theme="08"] .tm-kpi-card[data-tm-kpi="cache"] :is(.tm-kpi-value, .tm-kpi-val, strong.tm-number) {
+  color: var(--sage);
+}
+[data-tm-theme="08"] .tm-kpi-card > :last-child {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--sand);
+}
+[data-tm-theme="08"] .tm-kpi-bar {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--walnut);
+  overflow: hidden;
+  gap: 1px;
+}
+[data-tm-theme="08"] .tm-kpi-seg-in { background: var(--copper); }
+[data-tm-theme="08"] .tm-kpi-seg-ca { background: var(--sage); }
+[data-tm-theme="08"] .tm-kpi-seg-out { background: var(--ochre); }
+
+/* Warm Cockpit Calibration & OLS Deck Strip */
+[data-tm-theme="08"] :is([data-tm-region="claude-ols"], .tm-claude-cal-bar) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 0;
+  border-top: 1px solid var(--border);
+  background: var(--stone-bg);
+  min-width: 0;
+}
+[data-tm-theme="08"] .tm-cal-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 16px;
+  border-right: 1px solid var(--border-soft);
+  font-size: 11.5px;
+  color: var(--sand);
+}
+[data-tm-theme="08"] .tm-cal-controls :is(select, input) {
+  color-scheme: dark;
+  height: 27px;
+  padding: 0 7px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--parchment);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+[data-tm-theme="08"] .tm-cal-controls input { width: 66px; }
+[data-tm-theme="08"] .tm-ols-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 16px;
+  border-left: 0;
+  font-size: 11.5px;
+  color: var(--sand);
+  min-width: 0;
+}
+[data-tm-theme="08"] .tm-ols-panel :is(h3, strong) {
+  font-family: var(--serif);
+  color: var(--parchment);
+}
+[data-tm-theme="08"] .tm-ols-history {
+  grid-column: 1 / -1;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--espresso);
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow-x: auto;
+}
+
+/* Warm Obsidian Cockpit Instrument Drawer */
+[data-tm-theme="08"][data-tm-host="drawer"] .tm-drawer {
+  box-sizing: border-box;
+  width: min(100%, 860px);
+  max-width: 100vw;
+  background: var(--espresso);
+  color: var(--parchment);
+  border-left: 1px solid var(--border-strong);
+  overflow-x: hidden;
+}
+[data-tm-theme="08"][data-tm-host="drawer"] .tm-drawer * { box-sizing: border-box; }
+[data-tm-theme="08"][data-tm-host="drawer"] .tm-drawer-head {
+  padding: 14px 20px;
+  background: #1b1816;
+  border-bottom: 1px solid var(--border);
+}
+[data-tm-theme="08"][data-tm-host="drawer"] .tm-drawer .tm-page {
+  padding: 18px 20px 32px;
+  gap: 14px;
+  max-width: 100%;
+}
+[data-tm-theme="08"] .tm-drawer-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+[data-tm-theme="08"] .tm-drawer-stat-card {
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--stone-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+[data-tm-theme="08"] .tm-drawer-stat-card .tm-dim {
+  font-family: var(--serif);
+  font-size: 11.5px;
+  color: var(--sand);
+}
+[data-tm-theme="08"] .tm-drawer-stat-card .tm-number {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--parchment);
+}
+[data-tm-theme="08"] :is(.tm-ctx-card, .tm-chart-card, .tm-turns-card) {
+  min-width: 0;
+  padding: 13px 15px;
+  background: var(--stone-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+[data-tm-theme="08"] .tm-turns-card { padding: 0; overflow: hidden; }
+[data-tm-theme="08"] .tm-turns-card > :first-child {
+  padding: 9px 14px;
+  background: #1a1715;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--serif);
+}
+[data-tm-theme="08"] .tm-ctx-segments {
+  display: flex;
+  width: 100%;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--walnut);
+  overflow: hidden;
+  gap: 1px;
+}
+[data-tm-theme="08"] .tm-seg-cache-read { background: var(--sage); }
+[data-tm-theme="08"] .tm-seg-cache-write { background: var(--ochre); }
+[data-tm-theme="08"] .tm-seg-input { background: var(--copper); }
+[data-tm-theme="08"] .tm-seg-free { background: var(--walnut); }
+[data-tm-theme="08"] .tm-ctx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 13px;
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--sand);
+}
+[data-tm-theme="08"] svg.tm-ctx-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 170px;
+  margin-top: 8px;
+}
+[data-tm-theme="08"] .tm-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+[data-tm-theme="08"] .tm-table-scroll table.tm-turns {
+  min-width: 600px;
+  width: 100%;
+}
+
+@container (max-width: 960px) {
+  [data-tm-theme="08"] .tm-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-tm-theme="08"] .tm-kpi-card:nth-child(3) { border-left: 0; }
+  [data-tm-theme="08"] .tm-kpi-card:nth-child(n+3) { border-top: 1px solid var(--border); }
+  [data-tm-theme="08"] :is([data-tm-region="claude-ols"], .tm-claude-cal-bar) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-tm-theme="08"] .tm-cal-controls { border-right: 0; border-bottom: 1px solid var(--border-soft); }
+}
+@media (max-width: 720px) {
+  [data-tm-theme="08"] .tm-drawer-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Round 3: Codex-only calibration hide + collapse featured-bay to 2 columns */
+html[data-tm-active-provider="codex"] .bay-calibrate,
+html[data-tm-active-provider="codex"] .learning-footer,
+html[data-tm-active-provider="codex"] .obs-strip {
+  display: none !important;
+}
+html[data-tm-active-provider="codex"] .featured-bay {
+  grid-template-columns: 280px minmax(0, 1fr) !important;
+}
+html[data-tm-active-provider="codex"] #bayPlanSel {
+  pointer-events: none;
+  opacity: 0.9;
+  appearance: none;
+  background-image: none !important;
+}
+/* Round 3/4: Overview 3-card strict 1:1:1 equality */
+[data-tm-theme="08"] [data-tm-region="overview-providers"] .tm-grid[data-tm-part="provider-grid"][data-cols],
+[data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-grid"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+@media (max-width: 960px) {
+  [data-tm-theme="08"] [data-tm-region="overview-providers"] .tm-grid[data-tm-part="provider-grid"][data-cols],
+  [data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-grid"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+[data-tm-theme="08"] [data-tm-region="overview-providers"] [data-tm-part="provider-card"] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+[data-tm-theme="08"] .tm-quota-warn { display: none !important; }

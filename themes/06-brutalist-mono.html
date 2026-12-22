@@ -1049,7 +1049,7 @@
     <div class="sec-bar">
       <div class="sec-bar-title">
         <span class="sec-idx">BÖLÜM 02</span>
-        <span>HESAP KOTA MATRİSİ (<span id="accCountText">0 HESAP</span> · 5S &amp; 7G PENCERESİ)</span>
+        <span><span data-tm-accounts-title="1">Antigravity Hesapları</span> (<span id="accCountText">0 HESAP</span> · 5S &amp; 7G PENCERESİ)</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <button id="toggleQuotaMatrixBtn" type="button" class="b-btn sm">MATRİSİ DARALT</button>
@@ -1860,6 +1860,8 @@
           const planMeta = planById[planId] || DEFAULT_PLANS[0];
           const mult = acc.planMultiplier != null ? acc.planMultiplier : planMeta.multiplier;
           const isCustom = planId === "custom";
+          const lim5 = w5.limit || acc.limit5h || 0;
+          const lim7 = w7.limit || acc.limit7d || 0;
           const isEditingLimits = isCustom && state.editingLimitAccId === acc.id;
           const isConfirmingDel = canDelete && state.confirmDeleteAccId === acc.id;
 
@@ -1924,7 +1926,7 @@
                 </div>
                 <div class="stripe-track"><div class="stripe-fill ${bar5}" style="width:${p5.toFixed(1)}%"></div></div>
                 <div class="sm-foot">
-                  <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                  <span>${lim5 > 0 ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(lim5)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                   <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "HAZIR"}</span>
                 </div>
               </div>
@@ -1935,7 +1937,7 @@
                 </div>
                 <div class="stripe-track"><div class="stripe-fill ${bar7}" style="width:${p7.toFixed(1)}%"></div></div>
                 <div class="sm-foot">
-                  <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                  <span>${lim7 > 0 ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(lim7)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                   <span>${fmtExact(w7.turns || 0)} TUR</span>
                 </div>
               </div>

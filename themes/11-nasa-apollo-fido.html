@@ -1346,7 +1346,7 @@
       <div class="bay-header">
         <div class="bay-title-group">
           <span class="bay-code">BÖLÜM A // ÇOK KANALLI KOTA ŞERİDİ</span>
-          <h2 class="bay-title">Çift Ölçekli Retikül Göstergeleri (<span id="accCountText">4 Hesap</span>)</h2>
+          <h2 class="bay-title"><span data-tm-accounts-title="1">Antigravity Hesapları</span> (<span id="accCountText">4 Hesap</span>)</h2>
           <span class="bay-note">Mandalı kilitli kanal aktif model turlarını kaydeder (Ölçek: 0..25..50..75..100).</span>
         </div>
         <button id="toggleAddAccBtn" class="fido-btn" type="button">+ Hesap Ekle</button>
@@ -2447,11 +2447,11 @@
               <div class="reticle-readouts">
                 <div class="ret-col">
                   <div class="ret-col-head"><span data-param="quota_5h_window">5 SAATLİK</span><span class="${cls5}">${p5.toFixed(1)}%</span></div>
-                  <div class="ret-col-sub"><span>${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)}</span><span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span></div>
+                  <div class="ret-col-sub"><span>${(w5.limit || acc.limit5h) ? `${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span><span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span></div>
                 </div>
                 <div class="ret-col">
                   <div class="ret-col-head"><span data-param="quota_7d_window">HAFTALIK</span><span class="${cls7}">${p7.toFixed(1)}%</span></div>
-                  <div class="ret-col-sub"><span>${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)}</span><span>${fmtExact(w7.turns || 0)}t</span></div>
+                  <div class="ret-col-sub"><span>${(w7.limit || acc.limit7d) ? `${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span><span>${fmtExact(w7.turns || 0)}t</span></div>
                 </div>
               </div>
             </div>

@@ -1119,7 +1119,7 @@
     <section>
       <div class="section-bar">
         <div>
-          <span class="section-title">KOTA MASASI // <span id="accCountText">4 HESAP</span> (5 SAATLİK &amp; 7 GÜNLÜK PENCERE)</span>
+          <span class="section-title"><span data-tm-accounts-title="1">Antigravity Hesapları</span> // <span id="accCountText">4 HESAP</span> (5 SAATLİK &amp; 7 GÜNLÜK PENCERE)</span>
           <span class="section-note" data-param="claude_exclusion"> — Yeni Gemini turları seçili [AKTİF] hesaba yazılır (Claude hariç)</span>
         </div>
         <div>
@@ -2058,13 +2058,13 @@
               <span class="meter-lbl" data-param="quota_5h_window">5S</span>
               ${renderAsciiBar(p5, 8, false)}
               <span class="meter-pct ${c5}">${p5.toFixed(1)}%</span>
-              <span class="meter-meta" title="${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}">${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)} · ${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
+              <span class="meter-meta" title="${(w5.limit || acc.limit5h) > 0 ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}">${(w5.limit || acc.limit5h) > 0 ? `${fmtNum(w5.effectiveUsed || 0)}/${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} tok`} · ${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
             </div>
             <div class="meter-line">
               <span class="meter-lbl" data-param="quota_7d_window">7G</span>
               ${renderAsciiBar(p7, 8, false)}
               <span class="meter-pct ${c7}">${p7.toFixed(1)}%</span>
-              <span class="meter-meta" title="${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}">${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)} · ${fmtExact(w7.turns || 0)}t</span>
+              <span class="meter-meta" title="${(w7.limit || acc.limit7d) > 0 ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}">${(w7.limit || acc.limit7d) > 0 ? `${fmtNum(w7.effectiveUsed || 0)}/${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} tok`} · ${fmtExact(w7.turns || 0)}t</span>
             </div>
           </div>`;
         }).join("");

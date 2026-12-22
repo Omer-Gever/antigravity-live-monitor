@@ -1,6 +1,6 @@
-# Antigravity Live Monitor — Proje Kuralları ve Mimari Rehberi
+# Token Monitor — Proje Kuralları ve Mimari Rehberi
 
-Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. Tüm kodlar, yerleşik arayüz temaları, kalıcı hesap/gözlem verileri ve dokümantasyon bu klasörden yönetilir.
+Bu klasör, **Token Monitor (`v3.0.0`)** (Google Antigravity + OpenAI Codex CLI + Claude Code çoklu sağlayıcı yerel izleme aracı) uygulamasının ana proje dizinidir. Tüm kodlar, yerleşik arayüz temaları, kalıcı hesap/gözlem verileri ve dokümantasyon bu klasörden yönetilir.
 
 ---
 
@@ -8,13 +8,15 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 
 1. **Sıfır Token Tüketimi (Zero-Token):**
    - İzleme sunucusu ve arayüzü **asla** herhangi bir LLM/model API çağrısı yapmaz.
-   - Tüm veriler yalnızca iki yerel, belgelenmiş kaynaktan okunur:
+   - Tüm veriler yalnızca yerel, belgelenmiş kaynaklardan okunur:
      - Antigravity yerel `ConversationService` HTTP+JSON API'si (`ANTIGRAVITY_LS_ADDRESS` + `ANTIGRAVITY_CSRF_TOKEN`)
-     - Yerel disk logları: `%USERPROFILE%\.gemini\antigravity\brain\<id>\.system_generated\logs\transcript.jsonl`
+     - Antigravity yerel disk logları: `%USERPROFILE%\.gemini\antigravity\brain\<id>\.system_generated\logs\transcript.jsonl`
+     - Codex CLI yerel oturum logları: `%USERPROFILE%\.codex\sessions\**\*.jsonl` (artımlı byte-offset + `size` + `mtime_ns`)
+     - Claude Code yerel oturum logları: `%USERPROFILE%\.claude\projects\**\*.jsonl` (artımlı byte-offset + `size` + `mtime_ns`, yan-zincir/alt-ajan `Σ` gruplama ve `.claude.json` PII-dışı abonelik katmanı)
    - Belgelenmemiş dahili servisler veya erişim kontrolleri zorlanmaz / kurcalanmaz.
 2. **Sıfır Harici Bağımlılık:**
    - Backend (`server.py`) yalnızca **Python 3 standart kütüphanesi** kullanır (`http.server`, `threading`, `urllib.request`, `json`, `pathlib`). `pip install` gerektirmez.
-   - Frontend (`index.html`, `themes/*.html`, `themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`, `drafts/*.html`) bağımlılıksızdır; build adımı ve harici CDN bağımlılığı yoktur (çevrimdışı ve `file://` üzerinden de çalışır).
+   - Frontend (`index.html`, `themes/*.html`, `themes/provider-bridge.js`, `themes/provider-tabs.js`, `themes/provider-skins/*`, `themes/theme-switcher.js`, `themes/i18n.js`, `themes/param-tooltips.js`, `themes/account-dnd.js`, `drafts/*.html`) bağımlılıksızdır; build adımı ve harici CDN bağımlılığı yoktur (çevrimdışı ve `file://` üzerinden de çalışır).
 3. **Performans & Artımlı Okuma (Incremental Tail):**
    - `transcript.jsonl` dosyaları byte-offset (`offset`, `size`, `mtime_ns`) ile artımlı okunur; değişmemiş dosyalar tekrar okunmaz.
    - Büyük `GENERIC` araç çıktılarında ağır `json.loads` çağrısı hızlı ön-filtre ile atlanır.
@@ -30,6 +32,10 @@ Bu klasör, **Antigravity Live Monitor** uygulamasının ana proje dizinidir. T�
 6. **Sohbete Bağlı Arka Plan Sunucusu Bırakmama:**
    - Ajanlar `server.py`'yi **asla** sohbete bağlı kalıcı arka plan görevi (`IsDaemon: true`) olarak açık bırakmaz; aksi hâlde Antigravity her yeniden başladığında sohbet kendi kendine uyanır ve gereksiz token harcar.
    - Doğrulama/test veya izole ekran görüntüsü alımı için geçici olarak başlatıldıysa aynı komutun `finally` bloğunda mutlaka sonlandırılır; normal kullanım için kullanıcı her zaman bağımsız çalışan `start.bat` / `start.sh` dosyalarını kullanır.
+7. **Canlı Sunucu Yaşam Döngüsü (Self-Healing Supervisor — 2026-12-21 kalıcı çözüm):**
+   - **Kök neden:** Ajan/IDE terminalinden başlatılan her süreç (DETACHED olsa bile) Windows'ta `KILL_ON_JOB_CLOSE` Job nesnesinin içinde kalır ve o terminal oturumu kapanınca ölür. Ayrıca eski launcher yalnız "port açık mı?" baktığı için eski kodla çalışan bayat sunucuyu da kabul ediyordu. Sonuç: her geliştirmeden sonra uygulama açılmıyor ya da eski sürüm görünüyordu.
+   - **Çözüm:** Canlı `8765` sunucusunun sahibi yalnızca kullanıcı oturumunda (masaüstü kısayolu / giriş Startup kaydı) başlayan `launch_app.pyw --supervise` gözcüsüdür. Gözcü: sunucu çökerse/öldürülürse/yanıt vermezse yeniden başlatır; herhangi bir `*.py` değişince (kod derleniyorsa) sıcak yeniden başlatır; derlenmeyen yarım kodda eski sunucuyu korur; `launch_app.pyw` değişince kendini yeniler. Sayfaya enjekte edilen `/__live.js` sunucu/asset parmak izi değişince açık pencereyi otomatik yeniler, bağlantı kopunca uyarı şeridi gösterir. Kayıtlar: `logs/supervisor.log`, `logs/server.log`.
+   - **Ajan kuralları:** (a) Kod değişikliğinden sonra canlı sunucuyu **elle yeniden başlatma** (`stop.bat`, `taskkill`, `start.bat`, `python server.py --port 8765` YASAK) — gözcü ~2–6 sn içinde yeni kodu kendisi yükler. Durumu yalnız `python launch_app.pyw --status` ile oku (`upToDate: true` beklenir). (b) Test/QA sunucuları **asla 8765'te** açılmaz; ayrı port + `--accounts-file`/`--turns-file` geçici kopyaları + `--no-autostart-sync` ile açılır ve aynı komutta kapatılır (gerçek `accounts.json`'a eşzamanlı yazım olmasın). (c) `--status` `supervisor: false` dönerse gözcüyü ajan terminalinden başlatmaya çalışma (Job ile birlikte ölür); kullanıcıdan masaüstü **Token Monitor** kısayoluna bir kez tıklamasını iste. (d) Windows'ta sunucu `SO_EXCLUSIVEADDRUSE` ile bağlanır; aynı portta ikinci (bayat) örnek oluşamaz.
 
 ---
 
@@ -82,7 +88,12 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 19. **`19-apple-liquid-glass-dark` (`19 · Apple Liquid Glass Dark (Tahoe)`, koyu):** Tema 18'in aynı macOS Tahoe Liquid Glass mimarisi, eşmerkezli köşe yarıçapları (`22→14→9px`) ve Apple HIG Dark semantik renkleri (`#0A84FF`/`#32D74B`/`#FF9F0A`/`#FF453A`) ile nötr uzay-siyah (`#0C0D10`→`#16181E`) koyu optik cam sürümü.
 20. **`20-apple-pro-studio` (`20 · Apple Pro Studio (Instruments)`, koyu):** `100vh` kilitli Xcode Instruments / Final Cut Pro koyu eloksallı stüdyo konsolu (`#0E0F12`/`#16181D`/`#1E2027`), gömülü LCD zaman kodu çubuğu, 16-segmentli LED kota rafları ve sağa kenetli canlı dalga formu denetçisi.
 
-- **Bukalemun Tema & Dil Seçici (`themes/theme-switcher.js`):** 20 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾` / `View: 02 Graphite ▾` + bukalemun **`TR | EN`** dil hapı). Dar kapsayıcılarda (`ResizeObserver`) otomatik kompakt/dar kipe geçerek taşmayı önler; `themes/i18n.js` ve `themes/param-tooltips.js` betiklerini otomatik yükler, seçimleri `POST /api/ui/theme`, `POST /api/ui/lang`, çerez ve `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
+- **Bukalemun Çoklu Sağlayıcı & Akıllı Otomatik Algılama Motoru (`themes/provider-tabs.js` — `window.TM_PROVIDER_TABS`):** `theme-switcher.js` tarafından 20 temanın tamamına otomatik yüklenir.
+  - **Tema-Özgü Tasarım Dili Kuralı:** `Genel Bakış`, `Codex` ve gelecekte eklenecek tüm yeni sekmeler/görünümler yalnızca renk örnekleyen tek bir ortak yerleşim ("recolor-only") olarak çizilemez; `provider-tabs.js` yalnızca veri/mantık ve semantik kancaları sağlar, her tema kendi özgün yerleşim, tipografi, bileşen geometrisi ve imza öğelerini kendi skin katmanından (`themes/provider-skins/NN-*.css|js`) uygular. `snapshot.providers` çıktısına göre 3 katmanlı otomatik algılamayı (özel klasör yolu → CLI bayrağı → resmi ortam değişkenleri `ANTIGRAVITY_BRAIN_DIR`/`CODEX_HOME`/`CLAUDE_CONFIG_DIR` → standart OS/alternatif disk/güvenli WSL/PATH ikilisi) uygular:
+  - **Sıfır Kalabalık Tek Sağlayıcı Kipi (`singleProviderMode: true`):** Makinede yalnızca 1 AI sağlayıcısı görünürse sekme çubuğu (`#tmProviderTabBar`) tamamen gizlenir ve doğrudan o sağlayıcının saf arayüzü gösterilir (`antigravity` için %100 dokunulmamış yerel Antigravity arayüzü, `codex` için doğrudan Codex görünümü).
+  - **Çoklu Sağlayıcı Kipi (`singleProviderMode: false`):** Sürüklenebilir sekme çubuğu yalnızca görünür sekmeleri (`visibleTabs`, ör. `Genel Bakış | Antigravity | Codex | Claude`; kurulu olmayan sağlayıcılar gizli kalır) gösterir. **Birleşik Yerel Tema Mimarisi (`themes/provider-bridge.js`):** Antigravity, Codex ve Claude sekmelerinin tamamı aktif temanın (`01`..`20`) birebir aynı yerel HTML/CSS DOM'u içinde `?provider=antigravity|codex|claude` projeksiyonuyla açılır (Codex kesin sunucu yüzdeleri kullandığından yalnızca kalibrasyon/OLS bloğunu gizler; Claude kendi Plan-Normalize OLS motorunu kullanır). `Genel Bakış` (`Overview`) sekmesi üç sağlayıcıyı eşit 1:1:1 kartlarla, canlı süreçlerle, son etkinlikle ve **Cross Çalışmalar (`AG ↔ Codex ↔ Claude`)** çağrı ağaçlarıyla (`Net / Ağırlıklı / Ham`) gösterir.
+  - **AI Kaynakları Modalı (`#tmSourcesModal`):** Üst çubuktaki `⚙` (`#tmSourcesBtn`) düğmesiyle her kipte (tek sağlayıcı kipi dâhil) açılır; algılama kaynağını, oturum sayısını, aktif dizini gösterir ve her sağlayıcı için **Özel Klasör Yolu (`customPath`)** ile 3 konumlu görünürlük (`Otomatik` | `Göster` | `Gizle`) ayarını `POST /api/settings/providers` üzerinden anında uygular.
+- **Bukalemun Tema, Dil & Kaynak Seçici (`themes/theme-switcher.js`):** 20 temanın tamamının üst çubuğuna sıfır bağımlılıkla yerleşir; her temanın kendi tipografisine ve renk yüzeyine uyum sağlar (`Görünüm: 02 Grafit ▾` / `View: 02 Graphite ▾`, bukalemun **`TR | EN`** dil hapı ve kompakt **`⚙`** `AI Kaynakları & Klasörler` düğmesi `#tmSourcesBtn`). Dar kapsayıcılarda (`ResizeObserver`) otomatik kompakt/dar kipe geçerek taşmayı önler; `themes/i18n.js`, `themes/param-tooltips.js` ve `themes/provider-tabs.js` betiklerini otomatik yükler, seçimleri `POST /api/ui/theme`, `POST /api/ui/lang`, çerez ve `localStorage` üzerinden kalıcılaştırır ve doğrudan `file://` kipinde de çalışır.
 - **Çift Dilli (`TR | EN`) Çeviri Motoru (`themes/i18n.js` — `window.AG_I18N`):** Açık `data-i18n*` niteliklerini ve `WeakMap` destekli kayıpsız otomatik DOM metin/nitelik/regex çevirisini destekler; `TR ↔ EN` geçişini sayfa yenilemeden anında uygular, `ag:langchange` olayını yayınlar ve sürükle-bırak sırasında (`window.__agDndDragging === true`) `MutationObserver` döngüsünü duraklatır.
 - **Sıfır Gecikmeli 60fps `ⓘ` Parametre İpuçları (`themes/param-tooltips.js` — `window.AG_TOOLTIPS`):** 36 kanonik `data-param` anahtarı ve otomatik TR/EN etiket eşleştirmesiyle her metrik/KPI/tablo sütunu/kalibrasyon kontrolüne tekil `ⓘ` rozeti ekler; `backdrop-filter` kullanmayan tek sabit GPU `translate3d` portalı ile ekran kenarlarından taşmadan anında açılır ve `scroll`/`pointerdown`/`ag:dndstart` anında gizlenir.
 - **60fps Sıfır Gecikmeli Hesap Sürükle-Bırak Motoru (`themes/account-dnd.js` v2.0):** `3px` eşikle anında kavrama, sürükleme süresince `transition: none`, önbellekli slot geometrisiyle sürükleme karelerinde `0` layout okuma, `popover="manual"` üst katman taşıyıcı, SSE yenilemelerine ve geciken `POST /api/accounts/reorder` yanıtlarına karşı kilit koruması (`window.__agDndDragging`, `ag:dndstart`/`ag:dndend`) ve `Alt+Ok` klavye sıralaması sunar.
@@ -95,15 +106,15 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 | --- | --- |
 | `server.py` | Python 3 stdlib HTTP + SSE (`/api/events`) sunucusu, artımlı `transcript.jsonl` okuyucu, `ConversationService` istemcisi, kalıcı 20-tema & `uiLang` yönlendiricisi, dinamik hesap yöneticisi ve öğrenen kota motoru |
 | `index.html` | Kök canlı web arayüzü girişi (`02-linear-graphite` + `./themes/theme-switcher.js`; doğrudan `file://` açılışında da 20 tema arası geçiş ve `TR | EN` desteği sağlar) |
-| `themes/` | 20 yerleşik üretim teması (`01-swiss-editorial.html` .. `20-apple-pro-studio.html`), bukalemun tema & dil seçici (`themes/theme-switcher.js`), çift dilli `TR | EN` motoru (`themes/i18n.js`), 60fps `ⓘ` parametre ipuçları (`themes/param-tooltips.js`) ve v2.0 sıfır gecikmeli sürükle-bırak sıralayıcı (`themes/account-dnd.js`) |
+| `themes/` | 20 yerleşik üretim teması (`01-swiss-editorial.html` .. `20-apple-pro-studio.html`), senkron yerel tema sağlayıcı köprüsü (`themes/provider-bridge.js`), çoklu sağlayıcı / Genel Bakış kontrolcüsü (`themes/provider-tabs.js`), 20 tema skin paketi (`themes/provider-skins/`), bukalemun tema & dil seçici (`themes/theme-switcher.js`), çift dilli `TR | EN` motoru (`themes/i18n.js`), 60fps `ⓘ` parametre ipuçları (`themes/param-tooltips.js`) ve v2.0 sıfır gecikmeli sürükle-bırak sıralayıcı (`themes/account-dnd.js`) |
 | `drafts/` | Yan yana canlı tasarım karşılaştırma galerisi (`drafts/index.html` ve referans şablonlar) |
 | `docs/screenshots/` | İzole/anonimleştirilmiş örnek verilerle üretilmiş `1440×900` tema ve galeri ekran görüntüleri |
 | `accounts.json` | Hesapların isimleri, abonelik planları, limitleri, aktif `uiTheme` ve `uiLang` tercihleri, `autoStart`, geçiş zaman damgaları ve kullanıcı gözlemleri (kalıcı kişisel veri — `.gitignore` ile korunur) |
 | `turns_history.jsonl` | Tur bazlı sayısal token defteri (kalıcı yerel veri — `.gitignore` ile korunur) |
 | `assets/` | Anti-AI-slop vektör/raster uygulama ikonları (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
-| `launch_app.pyw` | Bağımsız masaüstü uygulaması başlatıcısı (`server.py` kapalıysa sessizce açar, Edge/Chrome `--app=` penceresinde görüntüler) |
+| `launch_app.pyw` | Masaüstü başlatıcı + self-healing gözcü (`--supervise` / `--status` / `--restart` / `--stop`): sunucu sağlıklı ve güncel koddayken Edge/Chrome `--app=` penceresini açar |
 | `install-desktop-app.bat` | Windows masaüstüne özel logolu uygulama kısayolu ekleyen ve otomatik başlatmayı etkinleştiren tek tık kurulum betiği |
-| `start.bat` / `stop.bat` | Port `8765` açıksa doğrudan tarayıcıyı açan, kapalıysa sunucuyu arka planda başlatan / durduran Windows betikleri |
+| `start.bat` / `stop.bat` | Gözcüyü başlatıp pencereyi açan / önce gözcüyü sonra sunucuyu durduran Windows betikleri (`launch_app.pyw` sarmalayıcıları) |
 | `start.sh` / `stop.sh` | macOS ve Linux arka plan başlatıcı / durdurucu betikleri |
 | `AGENTS.md` | Proje kuralları ve mimari rehberi (bu dosya) |
 | `README.md` | İngilizce & Türkçe kullanım, tema vitrini ve kurulum kılavuzu |
@@ -114,14 +125,18 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 
 ### HTTP / SSE Uç Noktaları
 - `GET /` (veya `GET /?theme=<01..20|id>`) — Aktif veya sorguda belirtilen yerleşik temayı (`themes/<id>.html`, `X-UI-Theme` başlığıyla) sunar
-- `GET /themes/<id>.html`, `GET /themes/theme-switcher.js`, `GET /themes/i18n.js`, `GET /themes/param-tooltips.js` ve `GET /themes/account-dnd.js` (ve kök eşdeğerleri `/theme-switcher.js`, `/i18n.js`, `/param-tooltips.js`, `/account-dnd.js`) — Tema dosyalarını ve paylaşımlı ön yüz motorlarını güvenli `pathlib` doğrulamasıyla sunar
+- `GET /themes/<id>.html`, `GET /themes/provider-bridge.js`, `GET /themes/theme-switcher.js`, `GET /themes/provider-tabs.js`, `GET /themes/provider-skins/<dosya>`, `GET /themes/i18n.js`, `GET /themes/param-tooltips.js` ve `GET /themes/account-dnd.js` (ve kök eşdeğerleri) — Tema dosyalarını ve paylaşımlı ön yüz motorlarını güvenli `pathlib` doğrulamasıyla sunar (`provider-bridge.js` tüm HTML temalarının `</head>` öncesine senkron enjekte edilir)
+- `POST /api/ui/tabs` — Çoklu sağlayıcı sekme sırasını (`tabOrder`) ve aktif sekmeyi (`activeTab`) `accounts.json` içine kalıcılaştırır
+- `GET /api/codex/conversation/<id>` — Seçili Codex oturumunun tur bazlı (`input / cached / output / reasoning`) token dökümünü ve bağlam geçmişini döndürür
+- `POST /api/codex/accounts/switch`, `/add`, `/update`, `/delete`, `/reorder` — Antigravity'den tamamen izole Codex çoklu hesap (1–16) yönetimi (`codexAccounts`, `codexActiveAccountId`, `codexSwitches`)
 - `GET /drafts` — Tekli / 2'li yan yana canlı arayüz karşılaştırma galerisi (`drafts/index.html`)
+- `GET /api/settings/providers` & `POST /api/settings/providers` — 3 katmanlı sağlayıcı algılama durumunu (`visibleProviders`, `visibleTabs`, `singleProviderMode`, `primaryProvider`, `effectiveActiveTab`, `items`) okur veya her sağlayıcı (`antigravity`, `codex`, `claude`) için `customPath` (özel klasör yolu; NTLM/SSRF koruması için yerel WSL `\\wsl.localhost\...` dışındaki uzak SMB UNC yolları reddedilir ve dizin varlığı doğrulanır) ile `visibility` (`"auto"` | `"show"` | `"hide"`) tercihlerini `accounts.json` içindeki `providerSources` alanına atomik olarak kaydeder
 - `GET /api/settings/autostart` & `POST /api/settings/autostart` — Sistem açılışında otomatik başlatma durumunu okur/değiştirir (`{"enabled": true|false}`, varsayılan `true`, `accounts.json` içinde `autoStart` olarak saklanır ve Windows Startup / macOS LaunchAgent / Linux XDG autostart kaydını senkronlar)
 - `GET /manifest.json`, `GET /favicon.ico`, `GET /favicon.svg`, `GET /assets/<dosya>` — Web App Manifest ve uygulama logolarını sunar
 - `GET /api/ui/themes` — Mevcut aktif `uiTheme`, `uiLang`, `autoStart` değerlerini ve 20 yerleşik temanın meta verisini döndürür
 - `POST /api/ui/theme` — Aktif arayüz temasını değiştirir (`{"theme": "18-apple-liquid-glass"}`), `accounts.json` içine diğer alanlara dokunmadan kaydeder ve `Set-Cookie: ag_theme=<id>` ayarlar
 - `GET /api/ui/lang` & `POST /api/ui/lang` — Kalıcı arayüz dilini (`"tr"` | `"en"`) okur veya değiştirir (`{"lang": "en"}`), `accounts.json` içinde `uiLang` alanını diğer verileri bozmadan günceller ve `Set-Cookie: ag_lang=<lang>; Path=/; Max-Age=31536000; SameSite=Lax` ayarlar
-- `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `uiLang`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası ve Pro (`1×`) temelli öğrenme motoru sonuçları
+- `GET /api/snapshot?limit=60&range=7d` — Anlık sohbetler, KPI özeti, `uiTheme`, `uiLang`, `themes`, desteklenen abonelik planları (`plans`), tüm hesapların kotası, Pro (`1×`) temelli öğrenme motoru sonuçları, 3 katmanlı sağlayıcı algılama/görünürlük bloğu (`providers`), `codex` / `claude` blokları ve sağlayıcılar arası **`crossRuns`** / **`crossSummary`** ortak görev telemetrisi (Codex `codex.conversations[].crossLink` çapraz rozetleriyle)
 - `GET /api/events?limit=60&range=7d` — Gerçek zamanlı SSE akışı (yalnızca fark imzası değiştiğinde veri gönderir)
 - `GET /api/conversation/<id>` — Seçili sohbetin tur bazlı token dökümü ve bağlam geçmişi
 - `POST /api/accounts/switch` — Aktif hesabı değiştirir (`{"accountId": "acc-2"}`)
@@ -137,6 +152,8 @@ Uygulama, yalnızca renk paleti değil **mekânsal yerleşim mimarisi de birbiri
 ### CLI Seçenekleri (`python server.py`)
 - `--host 127.0.0.1` / `--port 8765` — Dinlenecek adres ve port
 - `--brain-dir <yol>` — Antigravity `brain` dizini (test ve izole ekran görüntüsü alımında geçici dizin verilebilir)
+- `--codex-dir <yol>` — Codex oturumları dizini (varsayılan: `~/.codex/sessions`)
+- `--claude-dir <yol>` — Claude Code projeleri dizini (varsayılan: `~/.claude/projects`)
 - `--accounts-file <yol>` ve `--turns-file <yol>` — Kalıcı `accounts.json` ve `turns_history.jsonl` dosya yolları
 - `--backfill-turns` — Tüm geçmiş sayısal tur kayıtlarını `turns_history.jsonl` içine tarayıp çıkar
 - `--autostart on|off` — Sistem açılışında otomatik başlatma kaydını etkinleştirir veya kaldırır

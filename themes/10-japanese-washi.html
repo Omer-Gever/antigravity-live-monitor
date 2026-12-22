@@ -1601,7 +1601,7 @@
           <div class="wing-header">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
               <span class="wing-index">BÖLÜM II // HANKO KOTA ŞERİDİ</span>
-              <span class="wing-heading"><span id="accCountText">4 Hesap</span> &middot; 5 Saatlik ve Haftalık Sicil</span>
+              <span class="wing-heading"><span data-tm-accounts-title="1">Antigravity Hesapları</span> &middot; <span id="accCountText">4 Hesap</span></span>
             </div>
             <button id="toggleAddAccBtn" class="washi-btn" type="button">+ Hesap Ekle</button>
           </div>
@@ -2606,7 +2606,7 @@
                 </div>
                 ${renderCombTicks(p5, cls5)}
                 <div class="comb-foot">
-                  <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                  <span>${(w5.limit || acc.limit5h) > 0 ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                   <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
                 </div>
               </div>
@@ -2618,7 +2618,7 @@
                 </div>
                 ${renderCombTicks(p7, cls7)}
                 <div class="comb-foot">
-                  <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                  <span>${(w7.limit || acc.limit7d) > 0 ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                   <span>${fmtExact(w7.turns || 0)} tur</span>
                 </div>
               </div>

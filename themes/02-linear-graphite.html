@@ -1452,7 +1452,7 @@
       <aside class="quota-rail" aria-label="Hesap Kota Takibi">
         <div class="rail-header">
           <div class="rail-title">
-            <span>HESAP KOTALARI</span>
+            <span data-tm-accounts-title="1">Antigravity Hesapları</span>
             <span id="accCountText" class="rail-count">4</span>
           </div>
           <button id="toggleAddAccBtn" class="micro-btn" type="button">+ Hesap Ekle</button>
@@ -2471,7 +2471,7 @@
               </div>
               <div class="flat-track"><div class="flat-fill ${cls5}" style="width:${p5.toFixed(1)}%"></div></div>
               <div class="win-foot">
-                <span>${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}</span>
+                <span>${(w5.limit || acc.limit5h) > 0 ? `${fmtNum(w5.effectiveUsed || 0)} / ${fmtNum(w5.limit || acc.limit5h)}` : `${fmtNum(w5.effectiveUsed || 0)} token`}</span>
                 <span>${w5.nextRollOffEpoch ? fmtCountdown(w5.nextRollOffEpoch) : "hazır"}</span>
               </div>
             </div>
@@ -2483,7 +2483,7 @@
               </div>
               <div class="flat-track"><div class="flat-fill ${cls7}" style="width:${p7.toFixed(1)}%"></div></div>
               <div class="win-foot">
-                <span>${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}</span>
+                <span>${(w7.limit || acc.limit7d) > 0 ? `${fmtNum(w7.effectiveUsed || 0)} / ${fmtNum(w7.limit || acc.limit7d)}` : `${fmtNum(w7.effectiveUsed || 0)} token`}</span>
                 <span>${fmtExact(w7.turns || 0)} tur</span>
               </div>
             </div>

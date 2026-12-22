@@ -1153,7 +1153,7 @@
 
           <div>
             <div class="sb-section-head">
-              <span>Hesaplar (<span id="accCountLbl">0</span>)</span>
+              <span><span data-tm-accounts-title="1">Antigravity Hesapları</span> (<span id="accCountLbl">0</span>)</span>
               <button id="toggleAddAccBtn" class="mini-btn" type="button">+ Hesap</button>
             </div>
 
@@ -1992,7 +1992,7 @@
               <select class="sb-plan-sel" data-plan-sel="${esc(acc.id)}" aria-label="Abonelik planı">${planOpts}</select>
               ${isCustom
                 ? `<button class="mini-btn" data-act="toggle-limits" data-acc="${esc(acc.id)}" data-param="account_manual_limits" type="button">${isEditingLimits ? "Kapat" : "Limitler"}</button>`
-                : `<span class="sb-plan-meta mono" data-param="plan_tier">${fmtNum(w5.limit || acc.limit5h)} / 5s</span>`}
+                : (w5.limit || acc.limit5h) > 0 ? `<span class="sb-plan-meta mono" data-param="plan_tier">${fmtNum(w5.limit || acc.limit5h)} / 5s</span>` : ""}
             </div>
             ${customEditorHtml}
             <div class="sb-bar-group mono">
