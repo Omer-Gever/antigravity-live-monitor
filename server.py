@@ -7055,6 +7055,48 @@ class MonitorEngine:
                 pass
         return 1.0
 
+    def _upgrade_legacy_ag_defaults(self, data: dict[str, Any]) -> bool:
+        """Upgrade untouched pre-v3.1.1 Antigravity defaults when no observations exist."""
+        if data.get("observations"):
+            return False
+        changed = False
+        w = data.get("weights")
+        if not isinstance(w, dict):
+            data["weights"] = {
+                "input": self.PRIOR_W_IN,
+                "cache": self.PRIOR_W_CACHE,
+                "output": self.PRIOR_W_OUT,
+            }
+            changed = True
+        else:
+            try:
+                wt = (float(w.get("input", 1.0)), float(w.get("cache", -1.0)), float(w.get("output", -1.0)))
+            except (TypeError, ValueError):
+                wt = None
+            if wt in ((1.0, 0.027, 1.0), (1.0, 0.1, 5.0)):
+                data["weights"] = {
+                    "input": self.PRIOR_W_IN,
+                    "cache": self.PRIOR_W_CACHE,
+                    "output": self.PRIOR_W_OUT,
+                }
+                changed = True
+        if not data.get("modelMultipliers"):
+            data["modelMultipliers"] = dict(self.DEFAULT_MODEL_MULTIPLIERS)
+            if not data.get("anchorFamily"):
+                data["anchorFamily"] = self.DEFAULT_ANCHOR_FAMILY
+            changed = True
+        for acc in data.get("accounts") or []:
+            plan = PLAN_BY_ID.get(str(acc.get("plan") or "pro"), PLAN_BY_ID["pro"])
+            mult = plan.get("multiplier")
+            if mult is None:
+                continue
+            mult_f = float(mult)
+            if (acc.get("limit5h"), acc.get("limit7d")) == (round(10_100_000 * mult_f), round(29_500_000 * mult_f)):
+                acc["limit5h"] = round(self.DEFAULT_LIMIT_5H * mult_f)
+                acc["limit7d"] = round(self.DEFAULT_LIMIT_7D * mult_f)
+                changed = True
+        return changed
+
     def _load_accounts_cfg(self) -> dict[str, Any]:
         self._accounts_load_failed = False
         existed = self.accounts_file.exists()
@@ -7094,6 +7136,8 @@ class MonitorEngine:
                     if not isinstance(data.get("autoStart"), bool):
                         data["autoStart"] = True
                     self._ensure_v3_defaults(data)
+                    if self._upgrade_legacy_ag_defaults(data):
+                        self._save_accounts_cfg(data)
                     return data
                 self._accounts_load_failed = True
                 print(

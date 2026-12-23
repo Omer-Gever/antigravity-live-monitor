@@ -1,4 +1,4 @@
-# <img src="assets/logo.svg" alt="Token Monitor" width="32" height="32" align="absmiddle" /> Token Monitor (`v3.1.1`)
+# <img src="assets/logo.svg" alt="Token Monitor" width="32" height="32" align="absmiddle" /> Token Monitor (`v3.1.2`)
 
 A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity**, **OpenAI Codex CLI**, and **Claude Code** side by side — tracking live sessions, Swarm workers, subagents, token usage, context growth, cross-provider call trees, and 5-hour / 7-day quota windows in real time.
 
@@ -29,7 +29,7 @@ Token Monitor never calls any LLM API. Every provider is tailed locally from dis
 
 ---
 
-## Core Architecture Highlights (`v3.1.1`)
+## Core Architecture Highlights (`v3.1.2`)
 
 - **Unified Native 20-Theme Architecture (`themes/provider-bridge.js`):**
   - Antigravity, Codex, and Claude do not use separate fallback pages. Every provider renders inside the **exact same native HTML/CSS DOM** of whichever of the 20 themes you choose — matching card sizing, typography, KPI strips, session tables, and Turn Inspector Drawers pixel for pixel.
@@ -239,7 +239,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 ## Türkçe Özet
 
-**Token Monitor (`v3.1.1`)**, **Google Antigravity**, **OpenAI Codex CLI** ve **Claude Code** oturumlarını, Swarm işçilerini, alt ajanları, çok yönlü çapraz sağlayıcı (cross-run) ağaçlarını ve 5 saatlik / 7 günlük kota durumlarını sıfır token tüketimiyle tek yerel panelde izleyen açık kaynak telemetri aracıdır.
+**Token Monitor (`v3.1.2`)**, **Google Antigravity**, **OpenAI Codex CLI** ve **Claude Code** oturumlarını, Swarm işçilerini, alt ajanları, çok yönlü çapraz sağlayıcı (cross-run) ağaçlarını ve 5 saatlik / 7 günlük kota durumlarını sıfır token tüketimiyle tek yerel panelde izleyen açık kaynak telemetri aracıdır.
 
 - **Üç Sağlayıcı, Tek Yerel Motor (0 Token, 0 Bağımlılık):**
   - **Google Antigravity (`~/.gemini/antigravity/brain`):** `transcript.jsonl` takibi (`transcript_full.jsonl` yedek okuyucu dahil), Swarm/alt ajan ağacı (`Σ`), 1–16 profil (**Pro `1×`**, **Ultra `5×`**, **Ultra `20×`**, **Özel**) ve Plan-Normalize OLS kota öğrenme motoru (`weighted-v2`).

@@ -1276,6 +1276,48 @@ class AtomicBackendTests(unittest.TestCase):
         self.assertNotEqual(other["codex"]["activePath"], target)
         self.assertEqual(e._ensure_providers_bound(self.now + 2)["codex"]["activePath"], target)
 
+    def test_legacy_ag_defaults_upgrade_only_when_uncalibrated(self):
+        legacy_path = self.root / "legacy_accounts.json"
+        legacy_cfg = {
+            "activeAccountId": "acc-1",
+            "weights": {"input": 1.0, "cache": 0.027, "output": 1.0},
+            "modelMultipliers": {},
+            "anchorFamily": "",
+            "observations": [],
+            "accounts": [
+                {"id": "acc-1", "name": "Pro", "plan": "pro", "limit5h": 10_100_000, "limit7d": 29_500_000},
+                {"id": "acc-2", "name": "Ultra", "plan": "ultra-5x", "limit5h": 50_500_000, "limit7d": 147_500_000},
+                {"id": "acc-3", "name": "Custom", "plan": "custom", "limit5h": 10_100_000, "limit7d": 29_500_000},
+            ],
+            "switches": [{"accountId": "acc-1", "at": self.now}],
+        }
+        legacy_path.write_text(json.dumps(legacy_cfg), encoding="utf-8")
+        eng = server.MonitorEngine(
+            self.root / "brain_legacy", accounts_file=legacy_path,
+            turns_history_file=self.root / "turns_legacy.jsonl",
+            codex_dir=self.root / "codex_legacy", claude_dir=self.root / "claude_legacy",
+        )
+        cfg = eng._accounts_cfg
+        self.assertEqual(cfg["weights"], {"input": 1.0, "cache": eng.PRIOR_W_CACHE, "output": eng.PRIOR_W_OUT})
+        self.assertEqual(cfg["anchorFamily"], eng.DEFAULT_ANCHOR_FAMILY)
+        self.assertEqual(cfg["modelMultipliers"], eng.DEFAULT_MODEL_MULTIPLIERS)
+        by_id = {a["id"]: a for a in cfg["accounts"]}
+        self.assertEqual((by_id["acc-1"]["limit5h"], by_id["acc-1"]["limit7d"]), (eng.DEFAULT_LIMIT_5H, eng.DEFAULT_LIMIT_7D))
+        self.assertEqual((by_id["acc-2"]["limit5h"], by_id["acc-2"]["limit7d"]), (5 * eng.DEFAULT_LIMIT_5H, 5 * eng.DEFAULT_LIMIT_7D))
+        self.assertEqual((by_id["acc-3"]["limit5h"], by_id["acc-3"]["limit7d"]), (10_100_000, 29_500_000))
+
+        # With observations present, existing calibrated values must remain untouched
+        obs_path = self.root / "calibrated_accounts.json"
+        obs_cfg = dict(legacy_cfg, observations=[{"id": "obs-1", "at": self.now, "accountId": "acc-1", "window": "5h", "remainPct": 80.0, "snap": {}}])
+        obs_path.write_text(json.dumps(obs_cfg), encoding="utf-8")
+        eng_obs = server.MonitorEngine(
+            self.root / "brain_obs", accounts_file=obs_path,
+            turns_history_file=self.root / "turns_obs.jsonl",
+            codex_dir=self.root / "codex_obs", claude_dir=self.root / "claude_obs",
+        )
+        self.assertEqual(eng_obs._accounts_cfg["weights"], {"input": 1.0, "cache": 0.027, "output": 1.0})
+        self.assertEqual(eng_obs._accounts_cfg["accounts"][0]["limit5h"], 10_100_000)
+
 
 if __name__ == "__main__":
     unittest.main()
