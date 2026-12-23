@@ -843,9 +843,10 @@
     badge.setAttribute("data-dnd-ignore", "1");
     badge.setAttribute("data-tip-key", key);
     badge.setAttribute("data-i18n-skip", "1");
-    badge.setAttribute("tabindex", "0");
-    badge.setAttribute("role", "button");
-    badge.setAttribute("aria-label", getLang() === "en" ? "Info" : "Bilgi");
+    // Decorative: otherwise the "i" becomes part of the name of the heading, button or dialog around it.
+    // Hidden elements must stay out of the tab order. Pointer events and clicks still open the tip.
+    badge.setAttribute("aria-hidden", "true");
+    badge.setAttribute("tabindex", "-1");
     badge.textContent = "i";
 
     el.setAttribute("data-ag-tip-attached", key);
@@ -1189,11 +1190,6 @@
     });
 
     window.addEventListener("ag:langchange", function () {
-      var ariaLbl = getLang() === "en" ? "Info" : "Bilgi";
-      var badges = document.querySelectorAll(".ag-info-btn");
-      for (var i = 0; i < badges.length; i++) {
-        badges[i].setAttribute("aria-label", ariaLbl);
-      }
       if (activeAnchor && activeKey && popoverEl && popoverEl.classList.contains("is-open")) {
         renderPopoverContent(activeKey);
         positionPopover(activeAnchor);

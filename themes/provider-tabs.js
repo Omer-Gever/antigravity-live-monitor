@@ -51,6 +51,9 @@
   let header, bar, workspace, drawer, sourcesModal, lang;
   let currentThemeId = "02", currentThemeSlug = THEME_SLUGS["02"];
   let snapshot = {}, received = false, tabTouched = false, orderTouched = false;
+  // When the snapshot's serverEpoch arrived, on a clock that ignores changes to the system time.
+  const nowMono = () => typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+  let snapshotAt = 0;
   let drag = null, pendingRender = false, editor = null, saving = false, editError = false;
   let query = "", codexFilter = "all", detail = null, connectionError = false;
   // Claude keeps its own search, filter, and calibration bar draft state.
@@ -141,7 +144,27 @@
     return /^en\b/i.test(value) ? "en" : "tr";
   }
   function label(key) {
-    return { overview: t("Genel Bakış", "Overview"), antigravity: "Antigravity", codex: "Codex", claude: "Claude" }[key];
+    return key === "overview" ? t("Genel Bakış", "Overview") : providerMeta(key).label;
+  }
+  // `cls` and `open` are the hooks theme skins style; other providers use the generic ones.
+  const BUILTIN_META = {
+    antigravity: { label: "Antigravity", short: "AG", cls: "tm-ag-segment", open: "data-open-ag" },
+    codex: { label: "Codex", short: "CDX", cls: "tm-cdx-segment", open: "data-open" },
+    claude: { label: "Claude", short: "CLD", cls: "tm-cld-segment", open: "data-open-claude" }
+  };
+  const FALLBACK_COLORS = ["#5B7C99", "#8A7A3D", "#4F8A6B", "#9A5F7A", "#6F6BA8", "#A0673F"];
+  function providerMeta(id) {
+    const key = String(id ?? ""), known = Object.hasOwn(BUILTIN_META, key) ? BUILTIN_META[key] : null;
+    const all = snapshot.providerMeta;
+    const served = (Array.isArray(all) ? all.find(m => m?.id === key) : all?.[key]) || snapshot.providers?.items?.[key] || {};
+    const name = known?.label || served.displayName || served.label ||
+      key.split(/[-_\s]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ") || "AI";
+    const hash = Array.from(key).reduce((sum, ch) => sum + ch.codePointAt(0), 0);
+    return {
+      id: key, label: name,
+      short: known?.short || served.shortCode || name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 3).toUpperCase() || "AI",
+      color: /^#[0-9a-f]{6}$/i.test(served.color || "") ? served.color : FALLBACK_COLORS[hash % FALLBACK_COLORS.length]
+    };
   }
   function providerState() {
     const p = snapshot.providers;
@@ -475,6 +498,12 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
 [data-tm-root] .tm-quota-source {margin-left:auto;font-size:10.5px}
 [data-tm-root] .tm-quota-source[data-tm-source=uncalibrated] {border-bottom:1px dotted currentColor}
 [data-tm-root] .tm-quota-foot {flex-wrap:wrap;gap:2px 6px}
+[data-tm-root] .tm-codex-freshness {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+[data-tm-root] .tm-codex-freshness[data-tm-part="card-freshness"] {grid-column:1/-1;font-size:10.5px;line-height:1.4}
+[data-tm-root]:where(:not([data-skin=ink])) .tm-codex-freshness[data-tm-state="external"] {color:color-mix(in srgb,currentColor 55%,#d98a00)}
+[data-tm-root]:where(:not([data-skin=ink])) :is(.tm-codex-freshness[data-tm-state="shared"], .tm-ols-shared-note) {color:color-mix(in srgb,currentColor 75%,#d98a00)}
+[data-tm-root]:where([data-skin=ink]) :is(.tm-codex-freshness[data-tm-state="shared"], .tm-ols-shared-note) {color:inherit}
+[data-tm-root] [data-tm-upper-bound] {white-space:nowrap}
 /* Skins style every [data-param] in a quota as a label. These two are values, so they keep the line's own type. */
 [data-tm-root] .tm-quota :is(.tm-quota-burn,.tm-learned-limit)[data-tm-part] {max-width:100%;font:inherit;font-family:var(--tm-mono);
   color:inherit;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
@@ -527,6 +556,8 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
 [data-tm-root] .tm-cdx-segment {background:var(--tm-accent2)}
 [data-tm-root] .tm-cld-segment {background:var(--tm-accent3,#c96f32)}
 [data-tm-root]:where([data-skin=ink]) .tm-cld-segment {background:repeating-linear-gradient(90deg,var(--tm-fg) 0 1px,var(--tm-bg) 1px 3px)}
+[data-tm-root] .tm-ext-segment {background:var(--tm-seg-color,var(--tm-accent))}
+[data-tm-root]:where([data-skin=ink]) .tm-ext-segment {background:repeating-linear-gradient(0deg,var(--tm-fg) 0 1px,var(--tm-bg) 1px 3px)}
 [data-tm-root] .tm-breakdown {gap:5px 12px;font-size:12px}
 [data-tm-root] .tm-breakdown > span {display:inline-flex;align-items:center;gap:6px}
 [data-tm-root] .tm-breakdown .tm-sep {color:var(--tm-muted)}
@@ -539,6 +570,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
 [data-tm-root] .tm-node .tm-tag {display:block;max-width:30%;color:var(--tm-accent)}
 [data-tm-root] .tm-node[data-open] .tm-tag {color:var(--tm-accent2)}
 [data-tm-root] .tm-node[data-open-claude] .tm-tag {color:var(--tm-accent3,#c96f32)}
+[data-tm-root]:where(:not([data-skin=ink])) .tm-node[data-open-node] .tm-tag {color:var(--tm-seg-color,var(--tm-accent))}
 [data-tm-root] .tm-node-title {flex:1 1 130px}
 [data-tm-root] .tm-node-meta {justify-content:flex-end;gap:5px 10px;max-width:55%;font-size:11px}
 [data-tm-root] .tm-node-meta .tm-number {flex:none}
@@ -551,7 +583,8 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   background:var(--tm-bg);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;container-type:inline-size}
 [data-tm-root] .tm-modal-head, [data-tm-root] .tm-modal-foot {flex:none;padding:12px 16px}
 [data-tm-root] .tm-modal-foot {justify-content:flex-end}
-[data-tm-root] .tm-modal-body {overflow:auto;overscroll-behavior:contain;padding:0 16px 16px;min-height:min(65px,30vh)}
+[data-tm-root] .tm-modal-body {display:flex;flex-direction:column;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:0 16px 16px;min-height:min(65px,30vh)}
+[data-tm-root] .tm-modal-body > * {flex:none}
 [data-tm-root] .tm-modal-error {background:var(--tm-wash);border-left:3px solid currentColor;padding:10px;font-weight:600}
 [data-tm-root] .tm-source {padding:12px;gap:7px}
 [data-tm-root] .tm-source .tm-tag, [data-tm-root] .tm-source .tm-live {max-width:100%;white-space:normal}
@@ -560,6 +593,16 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
 [data-tm-root] .tm-source-config {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 [data-tm-root] .tm-source-config label, [data-tm-root] .tm-source-config .tm-dim {display:block;margin:0 0 4px;font:inherit;font-size:12px;color:var(--tm-muted)}
 [data-tm-root] .tm-source-config input {width:100%;font-family:var(--tm-mono)}
+[data-tm-root] .tm-source-sharing {display:grid;gap:5px;padding-top:9px;border-top:1px solid var(--tm-line)}
+[data-tm-root] .tm-sharing-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 10px;font-size:12px}
+[data-tm-root] .tm-sharing-label {color:var(--tm-muted)}
+[data-tm-root] .tm-sharing-summary {flex:1 1 150px;overflow-wrap:anywhere}
+[data-tm-root] .tm-sharing-list {display:grid}
+[data-tm-root] .tm-sharing-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid var(--tm-line)}
+[data-tm-root] .tm-sharing-name {display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 7px;font-size:12px;overflow-wrap:anywhere}
+[data-tm-root] .tm-sharing-caption {font-size:11px;line-height:1.4;color:var(--tm-muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+[data-tm-root] .tm-source-sharing .tm-segments button {padding:3px 9px;min-height:24px;font-size:11.5px;white-space:nowrap}
+[data-tm-root]:where([data-skin=ink]) :is(.tm-sharing-label, .tm-sharing-caption) {color:inherit}
 [data-tm-root] .tm-segments {display:flex;border:1px solid var(--tm-line);border-radius:var(--tm-small);overflow:hidden}
 [data-tm-root] .tm-cross-metric {flex:none}
 [data-tm-root] .tm-cross-metric button {padding:3px 9px;min-height:24px;font-size:11.5px;white-space:nowrap}
@@ -633,7 +676,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
 /* Reduced motion & container responsiveness safety net */
 @media (prefers-reduced-motion:reduce) { [data-tm-root] * {animation:none!important;transition:none!important} }
 @container (max-width:560px) {
-  [data-tm-root] .tm-source-config {grid-template-columns:minmax(0,1fr)}
+  [data-tm-root] :is(.tm-source-config, .tm-sharing-row) {grid-template-columns:minmax(0,1fr)}
   [data-tm-root] .tm-modal-head, [data-tm-root] .tm-modal-body, [data-tm-root] .tm-modal-foot {padding:10px}
   [data-tm-root] .tm-source {padding:10px}
   [data-tm-root] .tm-drawer-kpi-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -834,9 +877,10 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       const left = at > 0 ? Math.ceil(at - nowSec) : 0;
       const value = remain;
       const level = meterLevel(value, "quota");
-      const learning = snapshot.windowUsage?.learning;
-      const hasLearned = !!(learning && (num(learning.consistencyPct) > 0 || num(learning.fitPct) > 0 ||
-        num(learning.pairCount) > 0 || num(learning.observationCount) >= 2));
+      // The observation count alone proves nothing: observations of shared accounts are never learned from.
+      const learning = snapshot.windowUsage?.learning || {};
+      const hasLearned = learning.hasLearnedLimit === true || (learning.hasLearnedLimit !== false &&
+        ["pairCount", "baseLimit5h", "baseLimit7d", "consistencyPct", "fitPct"].some(key => num(learning[key]) > 0));
       return {
         value, level, at, left, reset: false, param: "quota_" + span + "_window", text: quotaLabel(span),
         tokens: a["tokens" + span], provider: "antigravity",
@@ -908,9 +952,13 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     const claude = q.provider === "claude", ag = q.provider === "antigravity";
     const full = !!tokens;
     const headLabel = full ? quotaWindowTitle(span) : q.text;
+    // Local tokens explain only part of a shared account's usage. An exact 0% from the provider is still a fact.
+    const exactZero = claude && q.source === "exact" && num(q.value) === 0;
+    const isUpperBound = a?.sharedAccountEffective === true && (ag || claude) && !exactZero && num(q.value) != null;
+    const strong = `<strong data-tm-pct${isUpperBound ? ' data-tm-upper-bound="true"' : ""}>${(isUpperBound ? "≤ " : "") + pct(q.value)}</strong>`;
     const valueHtml = full
-      ? `<span class="tm-inline"><strong data-tm-pct>${pct(q.value)}</strong> <span class="tm-dim tm-quota-remain-lbl">${t("Kalan", "Left")}</span></span>`
-      : `<strong data-tm-pct>${pct(q.value)}</strong>`;
+      ? `<span class="tm-inline">${strong} <span class="tm-dim tm-quota-remain-lbl">${t("Kalan", "Left")}</span></span>`
+      : strong;
 
     let footHtml = "";
     if (ag) {
@@ -951,8 +999,17 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   }
   function agQuotaWarnBadge() { return ""; }
   function claudeQuotaWarnBadge() { return ""; }
+  let shownAges = "";
   function tick() {
     if (!workspace) return;
+    const ages = workspace.hidden ? "" : [
+      ...codexAccounts().map(a => accountLastSync(a, "codex")), ...claudeAccounts().map(a => accountLastSync(a, "claude")),
+      accountLastSync(activeAccount("antigravity"), "antigravity")
+    ].join("");
+    if (ages !== shownAges) {
+      shownAges = ages;
+      render();
+    }
     const now = Date.now() / 1000;
     let expired = false;
     workspace.querySelectorAll("[data-tm-countdown]").forEach(el => {
@@ -961,7 +1018,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       if (left <= 0) {
         const block = el.closest(".tm-quota");
         const pctEl = block?.querySelector("[data-tm-pct]");
-        if (pctEl) pctEl.textContent = "100%";
+        if (pctEl) pctEl.textContent = (pctEl.dataset.tmUpperBound ? "≤ " : "") + "100%";
         const fillEl = block?.querySelector(".tm-meter > span");
         if (fillEl) fillEl.style.width = "100%";
         el.removeAttribute("data-tm-countdown");
@@ -984,7 +1041,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   // Provider card body once Claude data exists. claudeInfo() remains the setup and status fallback.
   function claudeCardBody(a = activeAccount("claude")) {
     return `<span class="tm-between" data-tm-part="card-account"><span class="tm-cut" title="${esc(a.name)}">${esc(a.name || "—")}</span>${plan(a)}</span>
-      <span class="tm-quotas" data-tm-part="quotas">${quota(a, "5h", "claude")}${quota(a, "7d", "claude")}</span>`;
+      <span class="tm-quotas" data-tm-part="quotas">${quota(a, "5h", "claude")}${quota(a, "7d", "claude")}${cardFreshness(a, "claude")}</span>`;
   }
   function defaultClaudeView() {
     if (claudeReady()) return claudeKpiSection() + claudeAccountsSection() + claudeSessionsSection();
@@ -1019,7 +1076,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
         <span class="tm-inline tm-dim" data-tm-part="card-running">${live(count) || "0"} ${t("çalışan", "running")} ${icon("arrow")}</span></span>
       ${key === "claude" ? (claudeReady() ? claudeCardBody(a) : claudeInfo()) : `
         <span class="tm-between" data-tm-part="card-account"><span class="tm-cut" title="${esc(a.name)}">${esc(a.name || "—")}</span>${plan(a)}</span>
-        <span class="tm-quotas" data-tm-part="quotas">${quota(a, "5h", key)}${quota(a, "7d", key)}</span>`}
+        <span class="tm-quotas" data-tm-part="quotas">${quota(a, "5h", key)}${quota(a, "7d", key)}${cardFreshness(a, key)}</span>`}
     </button>`;
   }
   function providerCard(key, count) {
@@ -1030,7 +1087,8 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
         const custom = sk.renderProviderCard(key, count, a, helpers());
         // Swap the status block of early skins for live quotas while keeping their card chrome.
         if (typeof custom === "string" && custom) {
-          return key === "claude" && claudeReady() ? custom.replace(claudeInfo(), () => claudeCardBody(a)) : custom;
+          const html = key === "claude" && claudeReady() ? custom.replace(claudeInfo(), () => claudeCardBody(a)) : custom;
+          return withCardFreshness(html, a, key);
         }
       } catch { /* Fallback. */ }
     }
@@ -1044,7 +1102,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     const task = `<strong class="tm-cut" title="${esc(name)}">${esc(name)}</strong>`;
     if (recent) return `<button class="tm-recent" data-tm-provider="${key}" data-tm-part="recent-item" ${action}>${task}
       <span class="tm-between tm-dim"><span class="tm-cut">${esc(model(s))}</span><span>${relative(s)}</span></span></button>`;
-    const abbr = { antigravity: "AG", codex: "CDX", claude: "CLD" }[key];
+    const abbr = esc(providerMeta(key).short);
     return `<button class="tm-row" data-tm-provider="${key}" data-tm-part="active-row" ${action}><span class="tm-tag" data-tm-part="provider-abbr">${abbr}</span>${task}
       <span class="tm-dim tm-cut" title="${esc(model(s))}">${esc(model(s))}</span>${context(s)}
       <strong class="tm-right tm-number">${fmt(total(s))}</strong></button>`;
@@ -1062,16 +1120,56 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     if (cldOrSep > 0) parts.push("CLD " + sharePct(cldOrSep));
     return parts.join(sep);
   }
-  const usesCodex = run => run.codexCount > 0 || run.codexTokens > 0 || list(run.codexSessionIds).length > 0;
-  const usesClaude = run => run.claudeCount > 0 || run.claudeTokens > 0 || list(run.claudeSessions).length > 0;
+  // Works for any set of providers: {antigravity: 40, codex: 60} -> "AG 40% · CDX 60%"
+  function splitTextForMap(shares, order, sep = " · ") {
+    const map = shares || {};
+    const ids = (list(order).length ? order : Object.keys(map)).filter(id => num(map[id]) != null);
+    const used = ids.filter(id => num(map[id]) > 0);
+    return (used.length ? used : ids).map(id => providerMeta(id).short + " " + sharePct(map[id])).join(sep) || "—";
+  }
+  function splitTextForSummary(summary, sep) {
+    const s = summary || {};
+    if (s.providerShares) return splitTextForMap(s.providerShares, s.providersInvolved, sep);
+    const cdx = num(s.overallCodexSharePct) || 0, cld = num(s.overallClaudeSharePct) || 0;
+    return splitTextForMap({antigravity: 100 - cdx - cld, codex: cdx, claude: cld}, PROVIDERS, sep);
+  }
+  const directionName = id => id === "antigravity" ? "AG" : providerMeta(id).label;
+  const joinNames = ids => ids.map(directionName).join(" + ");
+  const flatTree = node => [node, ...list(node.children).flatMap(flatTree)];
+  const treeEdges = node => list(node.children).flatMap(kid => [[node, kid], ...treeEdges(kid)]);
+  const byProvider = ids => [...new Set(ids)].sort((a, b) =>
+    (PROVIDERS.indexOf(a) + 1 || 99) - (PROVIDERS.indexOf(b) + 1 || 99));
+  // Providers reached at each depth: [["claude"], ["codex"]]
+  function treeLevels(root) {
+    const levels = [];
+    for (let row = list(root.children); row.length; row = row.flatMap(n => list(n.children))) {
+      levels.push(byProvider(row.map(n => n.provider)));
+    }
+    return levels;
+  }
   function crossLabel(runs) {
-    const cld = runs.some(usesClaude);
-    return ["AG", (runs.some(usesCodex) || !cld) && "Codex", cld && "Claude"].filter(Boolean).join(" ↔ ");
+    const direct = new Map(), chains = new Set();
+    for (const tree of list(runs).flatMap(run => list(run.trees))) {
+      const levels = treeLevels(tree);
+      if (levels.length > 1) chains.add([directionName(tree.provider), ...levels.map(joinNames)].join(" → "));
+      else if (levels.length) direct.set(tree.provider, [...(direct.get(tree.provider) || []), ...levels[0]]);
+    }
+    const labels = [...[...direct].map(([caller, callees]) =>
+      directionName(caller) + " → " + joinNames(byProvider(callees))), ...chains];
+    return labels.slice(0, 3).join(" · ") + (labels.length > 3 ? " +" + (labels.length - 3) : "");
+  }
+  // Built-in providers keep their own attributes because the theme skins style them.
+  function openHook(provider, id) {
+    const hook = BUILTIN_META[provider]?.open;
+    return hook ? `${hook}="${esc(id)}"`
+      : `data-open-node="${esc(id)}" data-open-provider="${esc(provider)}"`;
   }
   function crossChain(run) {
-    function node(depth, id, badge, name, state, tokens, info = "", extra = "", action = depth < 2 ? "data-open-ag" : "data-open") {
-      return `<button type="button" class="tm-node" data-tm-part="chain-node" data-tm-depth="${esc(depth)}" style="--depth:${esc(depth)}" ${action}="${esc(id)}">
-        <span class="tm-tag tm-cut" title="${esc(badge)}">${esc(badge)}</span>
+    const providerSessions = runSessions(run);
+    function node(depth, provider, id, badge, name, state, tokens, info = "", extra = "", hint = "") {
+      const color = BUILTIN_META[provider] ? "" : `;--tm-seg-color:${providerMeta(provider).color}`;
+      return `<button type="button" class="tm-node" data-tm-part="chain-node" data-tm-depth="${esc(depth)}" style="--depth:${esc(depth)}${color}" ${openHook(provider, id)}>
+        <span class="tm-tag tm-cut" title="${esc([badge, hint].filter(Boolean).join(" · "))}">${esc(badge)}</span>
         <span class="tm-node-title tm-cut" title="${esc(name)}">${esc(name)}</span>
         <span class="tm-controls tm-node-meta">
           ${info ? `<span class="tm-dim tm-cut" title="${esc(info)}">${esc(info)}</span>` : ""}
@@ -1079,54 +1177,44 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
           ${extra ? `<span class="tm-dim">${esc(extra)}</span>` : ""}
         </span></button>`;
     }
-    const pickTok = (raw, net, weighted) => {
-      if (crossMetric === "net" && net != null) return net;
-      if (crossMetric === "weighted" && weighted != null) return weighted;
-      return raw;
-    };
-    const drawnClaude = new Set();
-    function claudeNodes(cs) {
-      if (drawnClaude.has(cs.id)) return [];
-      drawnClaude.add(cs.id);
-      const tokens = s => pickTok(s.cumulativeTokens ?? s.totalTokens, s.netTokens, s.weightedTokens);
-      return [
-        node(2, cs.id, "↳ Claude CLI", cs.title || cs.projectName || cs.id, cs, tokens(cs),
-          model(cs), "Cache " + pct(cs.cacheHitPct), "data-open-claude"),
-        ...list(cs.subagents).map(sub => node(3, sub.id,
-          t("↳ Claude Alt Ajanı", "↳ Claude Subagent") + (sub.agentId ? " · " + sub.agentId : ""),
-          sub.title || sub.id, sub, tokens(sub), "", "", "data-open-claude"))
-      ];
-    }
-    const root = sessions("antigravity").find(s => s.id === run.rootAntigravityId);
-    const nodes = [node(0, run.rootAntigravityId, "ANA AG", run.title, root || run, run.antigravityTokens)];
-    for (const w of list(run.spawnerWorkers)) {
-      nodes.push(node(1, w.agId, w.agRole || (w.isRoot ? "ANA" : "@worker"), w.agTitle || run.title,
-        w.isRunning ? w : null, pickTok(w.agTokens, w.agNetTokens, w.agWeightedTokens)));
-      for (const cs of list(w.codexSessions)) {
-        nodes.push(node(2, cs.id, "↳ Codex CLI", cs.title || cs.projectName || cs.id, cs,
-          pickTok(cs.cumulativeTokens ?? cs.totalTokens, cs.netTokens, cs.weightedTokens),
-          model(cs), "Cache " + pct(cs.cacheHitPct)));
-        for (const sub of list(cs.subagents)) {
-          const role = sub.agentNickname ? "@" + String(sub.agentNickname).replace(/^@/, "") : sub.agentPath || "subagent";
-          nodes.push(node(3, sub.id, t("↳ Codex Alt Ajanı", "↳ Codex Subagent") + " · " + role,
-            sub.title || sub.id, sub, pickTok(sub.totalTokens, sub.netTokens, sub.weightedTokens)));
-        }
+    // A session may launch others itself or through one of its subagents, at any depth.
+    function branch(n, depth) {
+      const {label: name} = providerMeta(n.provider), ag = n.provider === "antigravity";
+      const session = list(providerSessions[n.provider]).find(s => s.id === n.id);
+      const kids = list(n.children), launchedBy = id => kids.filter(k => k.callerMemberId === id && k.callerIsRoot === false);
+      const signal = n.matchSignal ? `${t("Eşleşme", "Match")}: ${n.matchSignal} (${n.confidence})` : "";
+      const out = [node(depth, n.provider, n.id, depth ? `↳ ${name} CLI` : "ANA " + directionName(n.provider),
+        n.title || n.projectName || n.id, n, nodeTokens(n), depth ? model(n) : "",
+        depth && num(n.cacheHitPct) != null ? "Cache " + pct(n.cacheHitPct) : "", signal)];
+      const drawn = new Set();
+      for (const sub of list(session?.subagents)) {
+        const launched = launchedBy(sub.id);
+        if (ag && !launched.length) continue; // Workers without a launch belong to the native view.
+        launched.forEach(k => drawn.add(k));
+        const role = sub.agentNickname ? "@" + String(sub.agentNickname).replace(/^@/, "") : sub.agentId || sub.agentRole;
+        const badge = ag ? launched[0].callerRole || "@worker"
+          : [`↳ ${name} ${t("Alt Ajanı", "Subagent")}`, role].filter(Boolean).join(" · ");
+        out.push(node(depth + 1, n.provider, sub.id, badge, sub.title || sub.id, sub.isRunning || !ag ? sub : null, nodeTokens(sub)));
+        out.push(...launched.flatMap(k => branch(k, depth + 2)));
       }
-      for (const cs of list(w.claudeSessions)) nodes.push(...claudeNodes(cs));
+      out.push(...kids.filter(k => !drawn.has(k)).flatMap(k => branch(k, depth + 1)));
+      return out;
     }
-    // Sessions without a known worker still belong to this run.
-    for (const cs of list(run.claudeSessions)) nodes.push(...claudeNodes(cs));
+    const nodes = list(run.trees).flatMap(tree => branch(tree, 0));
     return `<div class="tm-chain" data-tm-part="cross-chain"><h3>${t("Çağrı Zinciri", "Call Chain")}</h3>${nodes.join("")}</div>`;
+  }
+  function segment(id, tag, width) {
+    const known = BUILTIN_META[id], color = known ? "" : `--tm-seg-color:${providerMeta(id).color}`;
+    const style = [width == null ? "" : `width:${width}%`, color].filter(Boolean).join(";");
+    return `<${tag} class="${known ? known.cls : "tm-ext-segment"}" data-tm-segment="${esc(id)}"${style ? ` style="${esc(style)}"` : ""}></${tag}>`;
   }
   function crossItem(run) {
     const open = expandedCross.has(String(run.id));
-    const ag = clamp(run.antigravitySharePct), cdx = clamp(run.codexSharePct), cld = clamp(run.claudeSharePct);
-    const hasClaude = usesClaude(run), hasCodex = usesCodex(run) || !hasClaude;
-    const accounts = [run.antigravityAccountName, run.codexAccountName, run.claudeAccountName].filter(Boolean)
+    const ids = list(run.providersInvolved), shares = run.providerShares || {}, tokens = run.providerTokens || {};
+    const accounts = ids.map(id => run.providerAccounts?.[id]?.name || run[id + "AccountName"]).filter(Boolean)
       .map(name => `<span class="tm-tag tm-cut" title="${esc(name)}">${esc(name)}</span>`).join(" ↔ ");
-    const balance = splitText(ag, cdx, cld, " / ");
-    const share = (cls, name, tokens, value) => `<span><i class="${cls}"></i>${name} ${esc(fmtCompact(tokens))} (${esc(sharePct(value))})</span>
-          <span class="tm-sep" aria-hidden="true">·</span>`;
+    const calls = {};
+    for (const [, callee] of list(run.trees).flatMap(treeEdges)) calls[callee.provider] = (calls[callee.provider] || 0) + 1;
     return `<div class="tm-cross-item" data-tm-part="cross-item" data-cross-run="${esc(run.id)}">
       <div class="tm-controls">
         <button type="button" class="tm-cross-heading" data-expand-cross="${esc(run.id)}" aria-expanded="${esc(open)}">
@@ -1134,76 +1222,119 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
           <span class="tm-cut" title="${esc(run.title)}">${esc(run.title)}</span>${run.isRunning ? status(run) : ""}
         </button>
         ${accounts ? `<span class="tm-inline tm-cross-accounts">${accounts}</span>` : ""}
-        ${hasCodex ? `<span class="tm-tag">${esc(run.codexCount ?? list(run.codexSessionIds).length)} Codex</span>` : ""}
-        ${hasClaude ? `<span class="tm-tag">${esc(run.claudeCount ?? list(run.claudeSessions).length)} Claude</span>` : ""}
+        ${byProvider(Object.keys(calls)).map(id => `<span class="tm-tag">${esc(calls[id])} ${esc(providerMeta(id).label)}</span>`).join("")}
         <span class="tm-dim">${esc(relative(run))}</span>
       </div>
-      <div class="tm-cross-track" data-tm-part="cross-track" aria-hidden="true"><span class="tm-ag-segment" style="width:${esc(ag)}%"></span>${
-        cdx > 0 ? `<span class="tm-cdx-segment" style="width:${esc(cdx)}%"></span>` : ""}${
-        cld > 0 ? `<span class="tm-cld-segment" style="width:${esc(cld)}%"></span>` : ""}</div>
+      <div class="tm-cross-track" data-tm-part="cross-track" aria-hidden="true">${
+        ids.filter(id => shares[id] > 0).map(id => segment(id, "span", clamp(shares[id]))).join("")}</div>
       <div class="tm-between tm-controls">
         <div class="tm-controls tm-breakdown tm-number">
-          ${share("tm-ag-segment", "AG", run.antigravityTokens, ag)}
-          ${hasCodex ? share("tm-cdx-segment", "CDX", run.codexTokens, cdx) : ""}
-          ${hasClaude ? share("tm-cld-segment", "CLD", run.claudeTokens, cld) : ""}
+          <span data-tm-part="cross-direction">${esc(crossLabel([run]))}</span>
+          ${ids.map(id => `<span>${segment(id, "i")}${esc(providerMeta(id).short)} ${esc(fmtCompact(tokens[id]))} (${esc(sharePct(shares[id]))})</span>
+          <span class="tm-sep" aria-hidden="true">·</span>`).join("")}
           <strong>Σ ${esc(fmtCompact(run.combinedTokens))}</strong>
         </div>
-        <span class="${run.targetBandOk ? "tm-live" : "tm-tag"}" data-param="cross_split">${esc(balance)}</span>
+        <span class="${run.targetBandOk ? "tm-live" : "tm-tag"}" data-param="cross_split">${esc(splitTextForMap(shares, ids, " / "))}</span>
       </div>${open ? crossChain(run) : ""}
     </div>`;
   }
-  function projectCrossRun(run) {
-    if (!run || crossMetric === "raw") return run;
-    if (crossMetric === "net" && run.netCombinedTokens != null) {
-      return Object.assign({}, run, {
-        antigravityTokens: run.netAntigravityTokens,
-        codexTokens: run.netCodexTokens,
-        combinedTokens: run.netCombinedTokens,
-        antigravitySharePct: run.netAntigravitySharePct,
-        codexSharePct: run.netCodexSharePct,
-        claudeTokens: run.netClaudeTokens,
-        claudeSharePct: run.netClaudeSharePct,
-        targetBandOk: run.netTargetBandOk
-      });
-    }
-    if (crossMetric === "weighted" && run.weightedCombinedTokens != null) {
-      return Object.assign({}, run, {
-        antigravityTokens: run.weightedAntigravityTokens,
-        codexTokens: run.weightedCodexTokens,
-        combinedTokens: run.weightedCombinedTokens,
-        antigravitySharePct: run.weightedAntigravitySharePct,
-        codexSharePct: run.weightedCodexSharePct,
-        claudeTokens: run.weightedClaudeTokens,
-        claudeSharePct: run.weightedClaudeSharePct,
-        targetBandOk: run.weightedTargetBandOk
-      });
-    }
-    return run;
+
+  // Field name for the selected metric: providerTokens, netProviderTokens or weightedProviderTokens
+  const metricKey = name => crossMetric === "raw" ? name : crossMetric + name[0].toUpperCase() + name.slice(1);
+  const nodeTokens = n => num(crossMetric === "raw" ? n.cumulativeTokens ?? n.totalTokens : n[crossMetric + "Tokens"])
+    ?? num(n.cumulativeTokens ?? n.totalTokens) ?? 0;
+  // A provider without a tab of its own counts as visible unless the server says otherwise.
+  function crossVisible() {
+    const {visibleProviders} = providerState();
+    return id => visibleProviders.includes(id) ||
+      (!PROVIDERS.includes(id) && snapshot.providers?.items?.[id]?.visible !== false);
   }
-  function projectCrossSummary(summary) {
-    const s = summary || {};
-    if (crossMetric === "raw") return s;
-    if (crossMetric === "net" && s.netCombinedTokens != null) {
-      return Object.assign({}, s, {
-        antigravityTokens: s.netAntigravityTokens,
-        codexTokens: s.netCodexTokens,
-        claudeTokens: s.netClaudeTokens,
-        combinedTokens: s.netCombinedTokens,
-        overallCodexSharePct: s.overallNetCodexSharePct,
-        overallClaudeSharePct: s.overallNetClaudeSharePct
-      });
+  // Snapshots without `tree` only describe Antigravity roots and their workers.
+  function legacyTree(run) {
+    return {
+      provider:"antigravity", id:run.rootAntigravityId, title:run.title, isRunning:run.isRunning, totalTokens:run.antigravityTokens,
+      netTokens:run.netAntigravityTokens, weightedTokens:run.weightedAntigravityTokens,
+      children:list(run.spawnerWorkers).flatMap(w => ["codex", "claude"].flatMap(provider => list(w[provider + "Sessions"])
+        .map(s => ({...s, provider, callerMemberId:w.agId, callerRole:w.agRole, callerIsRoot:isRootWorker(run, w), children:[]}))))
+    };
+  }
+  const isRootWorker = (run, w) => w.isRoot ?? String(w.agId) === String(run.rootAntigravityId);
+  // Those snapshots have no `providerSessions` either, but the workers hold the same sessions and hierarchy.
+  function runSessions(run) {
+    if (run.providerSessions) return run.providerSessions;
+    const workers = list(run.spawnerWorkers);
+    return {
+      antigravity:[{id:run.rootAntigravityId, title:run.title, subagents:workers.filter(w => !isRootWorker(run, w)).map(w => ({
+        id:w.agId, title:w.agTitle, agentRole:w.agRole, isRunning:w.isRunning,
+        totalTokens:w.agTokens, netTokens:w.agNetTokens, weightedTokens:w.agWeightedTokens
+      }))}],
+      codex:workers.flatMap(w => list(w.codexSessions)),
+      claude:workers.flatMap(w => list(w.claudeSessions))
+    };
+  }
+  function calleesOf(run) {
+    if (!run) return [];
+    if (Array.isArray(run.calleeProviders)) return run.calleeProviders;
+    return byProvider([
+      ...list(run.tree?.children).map(n => n.provider),
+      ...["codex", "claude"].filter(id => num(run[id + "Count"]) > 0 ||
+        list(run.spawnerWorkers).some(w => list(w[id + "Sessions"]).length))
+    ]);
+  }
+  // Cut hidden providers out of the call tree. Each remaining connected part is one tree.
+  function visibleTrees(node, show) {
+    const detached = [];
+    function keep(n) {
+      const children = [];
+      for (const kid of list(n.children)) {
+        if (show(kid.provider)) children.push(keep(kid));
+        else detached.push(...list(kid.children).flatMap(k => visibleTrees(k, show)));
+      }
+      return {...n, children};
     }
-    if (crossMetric === "weighted" && s.weightedCombinedTokens != null) {
-      return Object.assign({}, s, {
-        antigravityTokens: s.weightedAntigravityTokens,
-        codexTokens: s.weightedCodexTokens,
-        claudeTokens: s.weightedClaudeTokens,
-        combinedTokens: s.weightedCombinedTokens,
-        overallCodexSharePct: s.overallWeightedCodexSharePct,
-        overallClaudeSharePct: s.overallWeightedClaudeSharePct
-      });
+    if (!show(node.provider)) return list(node.children).flatMap(k => visibleTrees(k, show));
+    return [keep(node), ...detached];
+  }
+  function sharesOf(tokens) {
+    const sum = Object.values(tokens).reduce((a, b) => a + b, 0);
+    return Object.fromEntries(Object.entries(tokens).map(([id, n]) => [id, sum > 0 ? 100 * n / sum : 0]));
+  }
+  // Recompute tokens and shares for the selected metric and the visible part of the run.
+  function projectCrossRun(run) {
+    const whole = run?.tree || (run?.rootAntigravityId ? legacyTree(run) : null);
+    if (!whole) return null;
+    const trees = visibleTrees(whole, crossVisible()).filter(tree => list(tree.children).length);
+    if (!trees.length) return null;
+    const nodes = trees.flatMap(flatTree);
+    const complete = nodes.length === flatTree(whole).length, served = complete && run[metricKey("providerTokens")];
+    const caller = trees[0].provider;
+    const providersInvolved = [caller, ...byProvider(nodes.map(n => n.provider)).filter(id => id !== caller)];
+    const providerTokens = {}, providerCounts = {};
+    for (const id of providersInvolved) {
+      const own = nodes.filter(n => n.provider === id);
+      providerCounts[id] = own.length;
+      providerTokens[id] = num(served?.[id]) ?? own.reduce((sum, n) => sum + nodeTokens(n), 0);
     }
-    return s;
+    const providerShares = sharesOf(providerTokens);
+    // The balance compares the root session with everything below it. The caller's provider may appear again
+    // further down (A → B → A), so its total share says nothing about the balance.
+    const tokensOf = group => group.reduce((sum, n) => sum + nodeTokens(n), 0);
+    const allTokens = tokensOf(nodes), rootShare = allTokens > 0 ? 100 * tokensOf(trees) / allTokens : 0;
+    const servedBand = complete ? [run[metricKey("targetBandOk")], run.targetBandOk].find(v => typeof v === "boolean") : undefined;
+    const next = Object.assign({}, run, {
+      providerSessions:runSessions(run), trees, providersInvolved, providerTokens, providerShares, providerCounts, callerProvider:caller,
+      title:complete ? run.title : trees[0].title || run.title,
+      isRunning:complete ? run.isRunning : nodes.some(running),
+      combinedTokens:Object.values(providerTokens).reduce((a, b) => a + b, 0),
+      targetBandOk:servedBand ?? (rootShare >= 30 && rootShare <= 70)
+    });
+    if (!next.isRunning) next.status = "IDLE";
+    for (const id of PROVIDERS) {
+      next[id + "Tokens"] = providerTokens[id] || 0;
+      next[id + "SharePct"] = providerShares[id] || 0;
+      if (id !== "antigravity") next[id + "Count"] = providerCounts[id] || 0;
+    }
+    return next;
   }
   function crossMetricToggle() {
     const opts = [
@@ -1217,74 +1348,32 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       ).join("")
     }</div>`;
   }
-  function visibleCrossRuns() {
-    const {visibleProviders} = providerState();
-    if (!visibleProviders.includes("antigravity")) return [];
-    const showCodex = visibleProviders.includes("codex");
-    const showClaude = visibleProviders.includes("claude");
-    if (!showCodex && !showClaude) return [];
-    const out = [];
-    for (const rawRun of list(snapshot.crossRuns)) {
-      const projected = projectCrossRun(rawRun);
-      if (showCodex && showClaude) {
-        if (usesCodex(projected) || usesClaude(projected)) out.push(projected);
-        continue;
-      }
-      const next = Object.assign({}, projected);
-      if (!showCodex) {
-        next.codexCount = 0;
-        next.codexSessionIds = [];
-        next.codexTokens = 0;
-        next.codexSharePct = 0;
-        next.codexAccountName = "";
-      }
-      if (!showClaude) {
-        next.claudeCount = 0;
-        next.claudeSessionIds = [];
-        next.claudeSessions = [];
-        next.claudeTokens = 0;
-        next.claudeSharePct = 0;
-        next.claudeAccountName = "";
-      }
-      if (!usesCodex(next) && !usesClaude(next)) continue;
-      if (Array.isArray(next.spawnerWorkers)) {
-        next.spawnerWorkers = next.spawnerWorkers.map(w => Object.assign({}, w, {
-          codexSessions: showCodex ? list(w.codexSessions) : [],
-          claudeSessions: showClaude ? list(w.claudeSessions) : []
-        }));
-      }
-      const agTok = num(next.antigravityTokens) || 0;
-      const cdxTok = showCodex ? (num(next.codexTokens) || 0) : 0;
-      const cldTok = showClaude ? (num(next.claudeTokens) || 0) : 0;
-      const totalTok = agTok + cdxTok + cldTok;
-      next.combinedTokens = totalTok;
-      next.antigravitySharePct = totalTok > 0 ? 100 * agTok / totalTok : 0;
-      next.codexSharePct = totalTok > 0 ? 100 * cdxTok / totalTok : 0;
-      next.claudeSharePct = totalTok > 0 ? 100 * cldTok / totalTok : 0;
-      out.push(next);
-    }
-    return out;
-  }
+  const visibleCrossRuns = () => list(snapshot.crossRuns).map(projectCrossRun).filter(Boolean);
+  // Every session belongs to at most one run, so adding up the runs never counts one twice.
   function visibleCrossSummary(runs) {
-    const {visibleProviders} = providerState();
-    const showCodex = visibleProviders.includes("codex");
-    const showClaude = visibleProviders.includes("claude");
-    if (visibleProviders.includes("antigravity") && showCodex && showClaude) {
-      return projectCrossSummary(snapshot.crossSummary);
+    const providersInvolved = byProvider(runs.flatMap(run => run.providersInvolved));
+    const providerTokens = Object.fromEntries(providersInvolved.map(id =>
+      [id, runs.reduce((sum, run) => sum + (num(run.providerTokens[id]) || 0), 0)]));
+    const providerShares = sharesOf(providerTokens);
+    const directions = new Map();
+    for (const [caller, callee] of runs.flatMap(run => run.trees).flatMap(treeEdges)) {
+      const directionCode = caller.provider + "->" + callee.provider;
+      const entry = directions.get(directionCode) || {directionCode, count:0, callerProvider:caller.provider,
+        calleeProvider:callee.provider, directionLabel:directionName(caller.provider) + " → " + directionName(callee.provider)};
+      entry.count++;
+      directions.set(directionCode, entry);
     }
-    const agTok = runs.reduce((n, r) => n + (num(r.antigravityTokens) || 0), 0);
-    const cdxTok = runs.reduce((n, r) => n + (num(r.codexTokens) || 0), 0);
-    const cldTok = runs.reduce((n, r) => n + (num(r.claudeTokens) || 0), 0);
-    const totalTok = agTok + cdxTok + cldTok;
     return {
       totalRuns: runs.length,
       runningRuns: runs.filter(running).length,
-      antigravityTokens: agTok,
-      codexTokens: cdxTok,
-      claudeTokens: cldTok,
-      combinedTokens: totalTok,
-      overallCodexSharePct: totalTok > 0 ? 100 * cdxTok / totalTok : 0,
-      overallClaudeSharePct: totalTok > 0 ? 100 * cldTok / totalTok : 0
+      providersInvolved, providerTokens, providerShares,
+      directions: [...directions.values()].sort((a, b) => b.count - a.count),
+      antigravityTokens: providerTokens.antigravity || 0,
+      codexTokens: providerTokens.codex || 0,
+      claudeTokens: providerTokens.claude || 0,
+      combinedTokens: Object.values(providerTokens).reduce((a, b) => a + b, 0),
+      overallCodexSharePct: providerShares.codex || 0,
+      overallClaudeSharePct: providerShares.claude || 0
     };
   }
   function defaultCrossSection() {
@@ -1292,14 +1381,12 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     const summary = visibleCrossSummary(runs);
     const count = num(summary.runningRuns) ?? runs.filter(running).length;
     const combined = num(summary.combinedTokens) || 0;
-    const cdx = num(summary.overallCodexSharePct) ?? (combined ? 100 * (num(summary.codexTokens) || 0) / combined : 0);
-    const cld = num(summary.overallClaudeSharePct) ?? (combined ? 100 * (num(summary.claudeTokens) || 0) / combined : 0);
     return `<section class="tm-section tm-stack" data-tm-region="overview-cross">
       <div class="tm-section-head tm-between tm-controls" data-tm-part="section-head">
         <div class="tm-controls">
-          <h2 data-param="cross_runs">${t("Cross Çalışmalar", "Cross-Provider Runs")} <span class="tm-dim">(${crossLabel(runs)})</span></h2>
+          <h2 data-param="cross_runs">${t("Cross Çalışmalar", "Cross-Provider Runs")} <span class="tm-dim">(${esc(crossLabel(runs))})</span></h2>
           <span class="tm-tag">${esc(summary.totalRuns ?? runs.length)}</span>${count > 0 ? live(count) : ""}
-          ${combined > 0 ? `<span class="tm-tag" data-param="cross_split">${esc(splitText(100 - cdx - cld, cdx, cld))}</span>` : ""}
+          ${combined > 0 ? `<span class="tm-tag" data-param="cross_split">${esc(splitTextForSummary(summary))}</span>` : ""}
         </div>
         ${crossMetricToggle()}
       </div>
@@ -1463,7 +1550,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     </div>`;
   }
   function codexPlanRow(a) {
-    const badge = plan(a), sync = accountLastSync(a);
+    const badge = plan(a), sync = accountLastSync(a, "codex");
     if (!badge && !sync) return "";
     return `<div class="tm-plan-row tm-between" data-tm-part="plan-row">${badge}${sync}</div>`;
   }
@@ -1477,20 +1564,39 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       ${warn ? `<div class="tm-controls">${warn}</div>` : ""}
       ${action === "limits" ? limitsForm() : ""}</div>`;
   }
-  function accountLastSync(a) {
-    const ts = epoch(a.lastUpdatedAt);
-    if (!ts) return "";
-    const d = new Date(ts * 1000), now = new Date();
-    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    const formatted = d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
-    const full = sameDay ? formatted : d.toLocaleDateString(locale(), { day: "2-digit", month: "short" }) + " " + formatted;
-    return `<span class="tm-dim tm-number" data-tm-part="account-sync" title="${t("Diskteki son JSONL kota kaydı (offline)", "Latest local JSONL quota record (offline)")}">${t("Son kayıt:", "Last sync:")} ${esc(full)}</span>`;
+  // The bridge owns the wording, so these views and the native Codex tab always agree.
+  function freshnessLine(a, part, staleOnly, provider = "codex") {
+    const bridge = window.__TM_BRIDGE;
+    const options = { lang, serverEpoch: num(snapshot.serverEpoch), elapsedSeconds: (nowMono() - snapshotAt) / 1000 };
+    const codex = provider === "codex";
+    const info = codex ? bridge?.codexFreshness?.(a, options) : bridge?.sharedAccountLine?.(a, provider, options);
+    if (!info || (codex && staleOnly && !(info.showOnCard ?? info.stale))) return "";
+    return `<span class="tm-dim tm-number tm-codex-freshness" data-tm-part="${part}" data-tm-state="${info.state}" data-i18n-skip="1" title="${esc(info.title)}">${esc(info.text)}</span>`;
+  }
+  function accountLastSync(a, provider = accountProvider(a)) {
+    return freshnessLine(a, "account-sync", false, provider);
+  }
+  // Overview cards stay clean until the record is old enough to matter or the account is shared.
+  function cardFreshness(a, provider = "codex") {
+    return freshnessLine(a, "card-freshness", true, provider);
+  }
+  // Skins draw their own card, so the line goes at the end of its quota block, inside that block's padding.
+  function withCardFreshness(html, a, provider = "codex") {
+    const line = html.includes("tm-codex-freshness") ? "" : cardFreshness(a, provider);
+    return line ? html.replace(/(?:<\/span>\s*)?<\/button>\s*$/, end => line + end) : html;
+  }
+  const claudeAccountFoot = a => claudeQuotaWarnBadge(a) + freshnessLine(a, "account-sync", false, "claude");
+  const accountFoot = foot => foot ? `<div class="tm-between tm-controls tm-acc-subfoot" data-tm-part="account-foot">${foot}</div>` : "";
+  // Most skins draw their own account card without the shared-account line, so it goes at the end of the card.
+  function withAccountCardFreshness(html, a, provider) {
+    if (provider !== "claude" || html.includes("tm-codex-freshness")) return html;
+    const foot = accountFoot(claudeAccountFoot(a));
+    return foot ? html.replace(/<\/\w+>\s*$/, end => foot + end) : html;
   }
   function defaultAccountCard(a, index, count, provider = accountProvider(a)) {
     const claude = provider === "claude";
     const id = String(a.id), selected = a.id === activeAccount(provider).id;
     const editing = editor?.id === id, disabled = saving ? "disabled" : "";
-    const warn = claude ? claudeQuotaWarnBadge(a) : "";
     return `<div class="tm-panel tm-card ${selected ? "tm-selected" : ""}" data-account="${esc(id)}" data-tm-provider="${provider}"${
       claude ? ` data-tm-below-threshold="${a.belowThreshold ? "true" : "false"}"` : ""} data-tm-part="account-card" data-tm-selected="${selected ? "true" : "false"}" data-tm-index="${index + 1}">
       <div class="tm-acc-head" data-tm-part="account-head">
@@ -1516,7 +1622,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       ${claude ? claudePlanRow(a, { editorAction: editing ? editor.action : null, saving }) : codexPlanRow(a)}
       <div class="tm-quotas" data-tm-part="quotas">${quota(a, "5h", provider, true)}${quota(a, "7d", provider, true)}</div>
       ${claude && editing && editor.action === "limits" ? limitsForm() : ""}
-      ${warn ? `<div class="tm-between tm-controls tm-acc-subfoot" data-tm-part="account-foot">${warn}</div>` : ""}
+      ${claude ? accountFoot(claudeAccountFoot(a)) : ""}
     </div>`;
   }
   function accountCard(a, index, count, provider = accountProvider(a)) {
@@ -1528,11 +1634,11 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
         const meta = { selected, editing, saving, editorAction: editing ? editor.action : null, provider };
         const custom = sk.renderAccountCard(a, index, count, meta, helpers());
         if (typeof custom === "string" && custom) {
-          if (provider !== "claude" || custom.includes('data-action="limits"')) return custom;
+          if (provider !== "claude" || custom.includes('data-action="limits"')) return withAccountCardFreshness(custom, a, provider);
           // This skin predates Claude, so add the controls and state hooks inside its own card.
           const card = custom.replace(/<\/\w+>\s*$/, end => claudeAccountControls(a, meta) + end)
             .replace("data-account=", () => `data-tm-provider="claude" data-tm-below-threshold="${a.belowThreshold ? "true" : "false"}" data-account=`);
-          if (card.includes('data-action="limits"')) return card;
+          if (card.includes('data-action="limits"')) return withAccountCardFreshness(card, a, provider);
         }
       } catch { /* Fallback. */ }
     }
@@ -1622,6 +1728,11 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     const r = Math.round(n * 100) / 100;
     return (Number.isInteger(r) ? r.toFixed(1) : r.toString()) + "x";
   }
+  function olsSharedNote(accountId) {
+    return claudeAccounts().find(a => String(a.id) === String(accountId))?.sharedAccountEffective === true
+      ? t("Seçili hesap paylaşımlı — OLS öğrenmesine dahil edilmez.", "Selected account is shared — excluded from OLS learning.")
+      : t("Paylaşımlı hesaplar OLS öğrenmesine dahil edilmez.", "Shared accounts are excluded from OLS learning.");
+  }
   function claudeOlsSection() {
     const accounts = claudeAccounts();
     const activeId = String(activeAccount("claude").id || "");
@@ -1669,7 +1780,9 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
         t("En az 2 kalibrasyon gözlemi bekleniyor", "Waiting for at least 2 calibration observations") +
         (obsCount > 0 ? ` (${fmt(obsCount)}/2)` : "");
     }
-    const readoutHtml = `<p class="tm-ols-summary">${esc(readoutText)}</p>`;
+    const anyShared = accounts.some(a => a.sharedAccountEffective === true) || (num(ols?.excludedSharedCount) || 0) > 0;
+    const readoutHtml = `<p class="tm-ols-summary">${esc(readoutText)}</p>` +
+      (anyShared ? `<p class="tm-ols-shared-note" data-tm-part="ols-shared-note">${esc(olsSharedNote(selectedId))}</p>` : "");
 
     const historyHtml = claudeObsOpen ? `<div class="tm-ols-history" data-tm-part="ols-history">${
       allObs.length ? allObs.slice(0, 12).map(o => `<div class="tm-obs">
@@ -1767,15 +1880,28 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       ["col_conversation", t("Son Güncelleme", "Last Updated"), 11]
     ];
   }
-  function crossBadge(link, provider = "codex") {
-    if (!link?.crossId) return "";
-    const role = link.spawnerRole && link.spawnerRole !== "ANA" ? link.spawnerRole : "AG";
-    const [code, name] = provider === "claude" ? ["CLD", "Claude"] : ["CDX", "Codex"];
-    const pctVal = (crossMetric === "raw" ? null : link[crossMetric + name + "SharePct"]) ?? link[name.toLowerCase() + "SharePct"];
-    const tooltip = [t("Cross çalışmasına git", "Go to cross-provider run"), link.rootAgTitle, role,
-      code + " " + sharePct(pctVal)].filter(Boolean).join(" · ");
-    return `<button type="button" class="tm-cross-badge" data-jump-cross="${esc(link.crossId)}"
-      title="${esc(tooltip)}">Cross · ${esc(role)}</button>`;
+  // {crossId, text, title} for one conversation: "← Claude", "→ Codex" or "← AG · → Codex"
+  function crossBadgeInfo(run, link) {
+    const show = crossVisible(), parts = [], tips = [t("Cross çalışmasına git", "Go to cross-provider run")];
+    const caller = link?.crossId ? link.callerProvider || "antigravity" : "";
+    if (caller && show(caller)) {
+      parts.push("← " + directionName(caller));
+      tips.push(link.callerTitle || link.rootAgTitle);
+      const role = link.callerRole || link.spawnerRole;
+      if (role && role !== "ANA") tips.push(role);
+    }
+    const callees = calleesOf(run).filter(show);
+    if (callees.length) parts.push("→ " + joinNames(callees));
+    if (!parts.length) return null;
+    const source = callees.length ? run : link;
+    const shares = source[metricKey("providerShares")];
+    if (shares) tips.push(splitTextForMap(shares, source.providersInvolved));
+    return {crossId:String(source.crossId || source.id), text:parts.join(" · "), title:tips.filter(Boolean).join(" · ")};
+  }
+  function crossBadge(link, provider, run) {
+    const info = crossBadgeInfo(run, link);
+    return info ? `<button type="button" class="tm-cross-badge" data-jump-cross="${esc(info.crossId)}"
+      title="${esc(info.title)}">${esc(info.text)}</button>` : "";
   }
   function sessionRow(s, child, open, columns, showCross) {
     const id = esc(s.id), hasKids = !child && list(s.subagents).length > 0, claude = s.provider === "claude";
@@ -1786,7 +1912,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       ${hasKids ? `<button class="tm-icon" data-expand="${id}" aria-expanded="${open}"
         aria-label="${t("Alt ajanlar", "Subagents")}">${icon(open ? "down" : "right")}</button>` : ""}
       <div class="tm-grow">${badge ? `<span class="tm-project tm-cut" title="${esc(badge)}">${esc(badge)}</span>` : ""}
-      <strong class="tm-cut" title="${esc([title(s), counts].filter(Boolean).join(" · "))}">${esc(title(s))}</strong>${showCross ? crossBadge(s.crossLink, claude ? "claude" : "codex") : ""}</div></div>`;
+      <strong class="tm-cut" title="${esc([title(s), counts].filter(Boolean).join(" · "))}">${esc(title(s))}</strong>${showCross ? crossBadge(s.crossLink, s.provider, s.crossRun) : ""}</div></div>`;
     const cells = [heading, esc(model(s)), status(s), context(s), tokenCell(s, hasKids), pct(hasKids ? (s.cumulative?.cacheHitPct ?? s.cacheHitPct) : s.cacheHitPct), relative(s)];
     return `<tr class="${child ? "tm-child" : ""}${running(s) ? " tm-row-running" : ""}" tabindex="0" data-open="${id}"${claude ? ' data-open-provider="claude"' : ""}>${cells.map((cell, i) =>
       `<td${i >= 3 ? ` data-label="${columns[i][1]}"` : ""}>${cell}</td>`).join("")}</tr>`;
@@ -1806,10 +1932,11 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     const onlyLarge = curFilter === "large";
     const matchesFilter = item => onlyRunning ? running(item) : onlyLarge ? isLargeContext(item) : true;
     const {visibleProviders} = providerState();
-    const showCross = visibleProviders.includes("antigravity") && visibleProviders.length >= 2;
+    const showCross = visibleProviders.length >= 2;
     const needle = (claude ? claudeQuery : query).trim().toLocaleLowerCase(locale());
     const match = s => [title(s), s.projectName, s.model, s.effort, s.agentNickname, s.agentPath, s.gitBranch, s.agentId,
-      showCross ? s.crossLink?.rootAgTitle : "", showCross ? s.crossLink?.spawnerRole : ""]
+      ...(showCross ? [s.crossLink?.rootTitle ?? s.crossLink?.rootAgTitle, s.crossLink?.callerTitle, s.crossLink?.spawnerRole,
+        s.crossLink?.directionLabel, s.crossRun?.directionLabel] : [])]
       .join(" ").toLocaleLowerCase(locale()).includes(needle);
     const columns = headers();
     const rows = sessions(claude ? "claude" : "codex").map(s => {
@@ -1887,7 +2014,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     return {
       esc, t, fmt, fmtCompact, fmtUsd, pct, clamp, num, list, relative, updated, epoch,
       label, model, title, total, running, activeAccount, sessions, codexAccounts,
-      countdown, sharePct, splitText, icon, dot, live, meterLevel, quotaInfo, quotaSource, accountLastSync,
+      countdown, sharePct, splitText, splitTextForSummary, splitTextForMap, providerMeta, icon, dot, live, meterLevel, quotaInfo, quotaSource, accountLastSync,
       meter, defaultMeter, status, defaultStatus, statusLegend, plan, planShortName, context, quota, claudeInfo, empty,
       providerCard, defaultProviderCard, sessionButton, crossBadge, crossChain, crossItem,
       crossSection, defaultCrossSection, accountForm, accountCard, defaultAccountCard,
@@ -1913,7 +2040,8 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     drawer.hidden = true;
     drawer.replaceChildren();
     const target = old.focus?.isConnected ? old.focus :
-      Array.from(workspace.querySelectorAll("[data-open],[data-open-ag],[data-open-claude]")).find(({dataset:d}) =>
+      Array.from(workspace.querySelectorAll("[data-open],[data-open-ag],[data-open-claude],[data-open-node]")).find(({dataset:d}) =>
+        d.openNode != null ? d.openNode === old.id && d.openProvider === old.mode :
         old.mode === "antigravity" ? d.openAg === old.id :
           old.mode === "claude" ? d.openClaude === old.id || (d.openProvider === "claude" && d.open === old.id) :
             d.open === old.id && d.openProvider !== "claude");
@@ -2272,7 +2400,9 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     if (!drawer || id == null || id === "") return;
     const key = String(id);
     const ag = mode === "antigravity";
-    const current = ag ? agSession(key) : mode === "claude" ? claudeSession(key) : sessions("codex").flatMap(s => [s, ...list(s.subagents)]).find(s => String(s.id) === key);
+    const current = ag ? agSession(key) : mode === "claude" ? claudeSession(key) : [...sessions(mode),
+      ...list(snapshot.crossRuns).flatMap(run => list(run.providerSessions?.[mode]))]
+      .flatMap(s => [s, ...list(s.subagents)]).find(s => String(s.id) === key);
     const focus = detail?.focus || document.activeElement;
     detail?.controller.abort();
     const request = detail = { mode, id:key, focus, loading:true, session:current || {}, controller:new AbortController() };
@@ -2285,7 +2415,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     drawer.querySelector("[data-close]")?.focus({preventScroll:true});
     try {
       if (offline) throw new Error("Offline");
-      const path = ag ? "/api/conversation/" : `/api/${mode}/conversation/`;
+      const path = ag ? "/api/conversation/" : `/api/${encodeURIComponent(mode)}/conversation/`;
       const res = await fetch(path + encodeURIComponent(key), {signal:request.controller.signal, cache:"no-store"});
       if (!res.ok) throw new Error("Detail request failed");
       const data = await res.json();
@@ -2304,6 +2434,8 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   function dialogKeys(event) {
     if (!sourceEditor && !detail) return;
     const host = sourceEditor ? sourcesModal : drawer;
+    // The themes listen for shortcuts such as P, / and 1-9 on the document. Typing and default actions still work.
+    if (sourceEditor) event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -2312,7 +2444,11 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     } else if (event.key === "Tab") {
       const nodes = host.querySelectorAll('button:enabled,input:enabled,[tabindex="0"]');
       const first = nodes[0], last = nodes[nodes.length - 1];
-      if (!first || !last) return;
+      if (!first || !last) {
+        // Every control is disabled while the settings are being saved.
+        if (sourceEditor) event.preventDefault();
+        return;
+      }
       if (!host.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
@@ -2321,6 +2457,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   }
 
   const sourceModes = ["auto", "show", "hide"];
+  const sharingModes = ["auto", "shared", "single"];
   const placeholders = {antigravity:"~/.gemini/antigravity/brain", codex:"D:\\CodexData · ~/.codex", claude:"~/.claude/projects"};
   let sourceEditor = null;
 
@@ -2334,11 +2471,77 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     return t("Algılandı · ", "Detected · ") + (names[item.detectionSource] || t("Varsayılan", "Default"));
   }
 
+  function sharingLabels() {
+    return {auto:t("Otomatik", "Auto"), shared:t("Paylaşımlı", "Shared"), single:t("Tek Kişi", "Single")};
+  }
+  function sharingReasonText(reason) {
+    return {
+      gap_jump:t("dış sıçrama", "external jump"), zero_token_drop:t("tokensız düşüş", "zero-token drop"),
+      early_429:t("erken 429 limit", "early 429 limit")
+    }[reason] || "";
+  }
+  // Describes the raw detection as well, so a manual choice never hides what was found.
+  function sharingStatusText(acc, draftMode) {
+    const detected = acc.externalUsageDetected === true;
+    const reason = sharingReasonText(acc.externalReason), count = num(acc.externalJumpCount) || 0;
+    const at = epoch(acc.lastExternalJumpAt);
+    const events = count > 0 ? (reason ? `${count}×` : `${count} ${t("olay", "events")}`) : "";
+    const detail = [
+      [reason, events].filter(Boolean).join(" "),
+      at > 0 && new Date(at * 1000).toLocaleDateString(locale(), {day:"2-digit", month:"short"})
+    ].filter(Boolean).join(" · ");
+    const inParens = detail ? ` (${detail})` : "";
+    if (draftMode === "single") {
+      const manual = t("Tek Kişi (Elle)", "Single (Manual)");
+      return detected ? `${manual} · ${t("Otomatik algı", "Auto-detect")}${inParens} ${t("bastırıldı", "suppressed")}` : manual;
+    }
+    if (draftMode === "shared") {
+      return [t("Paylaşımlı (Elle)", "Shared (Manual)"), detected && detail].filter(Boolean).join(" · ");
+    }
+    return detected ? t("Otomatik · Dış kullanım algılandı", "Auto · External usage detected") + inParens
+      : t("Otomatik (Tek cihaz)", "Auto (Single device)");
+  }
+  function sharingSummary(accounts, draft) {
+    const labels = sharingLabels();
+    const used = ["shared", "single", "auto"].map(mode => [mode, accounts.filter(a => draft[a.id] === mode).length]).filter(([, n]) => n);
+    const detected = accounts.filter(a => a.externalUsageDetected === true).length;
+    return [
+      ...(used.length === 1 ? [`${t("Tümü", "All")} ${labels[used[0][0]]}`] : used.map(([mode, n]) => `${n} ${labels[mode]}`)),
+      detected && `${detected} ${t("algılandı", "detected")}`
+    ].filter(Boolean).join(" · ");
+  }
+  function sharingPills(key, acc) {
+    const labels = sharingLabels(), aid = String(acc.id), draftMode = sourceEditor.sharingDraft[key][aid];
+    const disabled = sourceEditor.saving || offline ? "disabled" : "";
+    return `<div class="tm-segments" role="group" aria-label="${esc((acc.name || aid) + " · " + t("Hesap Paylaşımı", "Account Sharing"))}">
+      ${sharingModes.map(mode => `<button type="button" data-share-provider="${esc(key)}" data-share-account="${esc(aid)}" data-share-mode="${mode}"
+        aria-pressed="${draftMode === mode}" ${disabled}>${labels[mode]}</button>`).join("")}
+    </div>`;
+  }
+  function sharingSection(key) {
+    const accounts = sourceEditor.sharingAccounts[key], draft = sourceEditor.sharingDraft[key];
+    if (!accounts.length) return "";
+    const caption = acc => `<span class="tm-sharing-caption">${esc(sharingStatusText(acc, draft[acc.id]))}</span>`;
+    const heading = `<span class="tm-sharing-label">${t("Hesap Paylaşımı", "Account Sharing")}</span>`;
+    if (accounts.length === 1) {
+      return `<div class="tm-source-sharing"><div class="tm-sharing-head">${heading}${sharingPills(key, accounts[0])}</div>
+        ${caption(accounts[0])}</div>`;
+    }
+    const open = !!sourceEditor.expandedSharing[key];
+    return `<div class="tm-source-sharing"><div class="tm-sharing-head">${heading}
+        <span class="tm-sharing-summary">${esc(sharingSummary(accounts, draft))}</span>
+        <button type="button" class="tm-btn tm-btn-xs" data-toggle-sharing="${esc(key)}" aria-expanded="${open}" ${sourceEditor.saving ? "disabled" : ""}>${open ? "▾" : "▸"} ${t("Hesaplar", "Accounts")} (${accounts.length})</button></div>
+      ${open ? `<div class="tm-sharing-list">${accounts.map(acc => `<div class="tm-sharing-row">
+        <div><span class="tm-sharing-name"><strong>${esc(acc.name || acc.id)}</strong><span class="tm-dim">${esc(acc.planLabel || acc.plan)}</span></span>
+          ${caption(acc)}</div>
+        ${sharingPills(key, acc)}</div>`).join("")}</div>` : ""}</div>`;
+  }
+
   function sourceCard(key) {
     const item = sourceEditor.items[key] || {}, draft = sourceEditor.draft[key];
     const modes = {auto:t("Otomatik", "Auto"), show:t("Göster", "Show"), hide:t("Gizle", "Hide")};
     const visibility = t("Görünürlük", "Visibility");
-    const disabled = sourceEditor.saving ? "disabled" : "";
+    const disabled = sourceEditor.saving || offline ? "disabled" : "";
     return `<div class="tm-source tm-panel tm-stack" data-tm-provider="${key}">
       <div class="tm-between tm-controls"><h3>${esc(label(key))}</h3>
         <span class="${item.detected ? "tm-live" : "tm-tag"}">${esc(detectionLabel(key, item))}</span></div>
@@ -2355,19 +2558,31 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
               aria-pressed="${draft.visibility === mode}" ${disabled}>${modes[mode]}</button>`).join("")}
           </div></div>
       </div>
+      ${sharingSection(key)}
     </div>`;
   }
 
+  // Identifies a control across renders. Opening an account list shifts the position of everything below it.
+  function controlKey({dataset:d}) {
+    if (d.shareMode != null) return ["share", d.shareProvider, d.shareAccount, d.shareMode].join("|");
+    const name = ["toggleSharing", "sourceVis", "sourcePath", "clearPath", "saveSources"].find(key => d[key] != null);
+    return name ? name + "|" + d[name] : "";
+  }
   function renderSourcesModal() {
     const {draft, saving, error, loading} = sourceEditor;
     const controls = () => Array.from(sourcesModal.querySelectorAll("button,input"));
     const index = controls().indexOf(document.activeElement);
+    // Saving disables every control, so remember which one to return to afterwards.
+    if (index >= 0) sourceEditor.focusKey = controlKey(document.activeElement);
+    const newError = !!error && error !== sourceEditor.shownError;
+    sourceEditor.shownError = error;
     const scroll = sourcesModal.querySelector(".tm-modal-body")?.scrollTop || 0;
     const message = offline ? t("Ayarları değiştirmek için yerel sunucuyu başlatın.", "Start the local server to edit settings.") : error;
-    sourcesModal.innerHTML = `<form class="tm-dialog tm-panel" data-tm-region="modal" role="dialog" aria-modal="true" aria-labelledby="tmSourcesTitle" aria-describedby="tmSourcesHelp">
+    const locked = saving ? "disabled" : "";
+    sourcesModal.innerHTML = `<form class="tm-dialog tm-panel" data-tm-region="modal" role="dialog" aria-modal="true" tabindex="-1" style="outline:0" aria-labelledby="tmSourcesTitle" aria-describedby="tmSourcesHelp">
       <div class="tm-modal-head tm-between" data-tm-region="modal-head">
         <h2 id="tmSourcesTitle" data-param="provider_sources">${esc(t("AI Kaynakları & Klasörler", "AI Sources & Folders"))}</h2>
-        <button type="button" class="tm-icon" data-close-sources aria-label="${t("Kapat", "Close")}">${icon("close")}</button>
+        <button type="button" class="tm-icon" data-close-sources aria-label="${t("Kapat", "Close")}" ${locked}>${icon("close")}</button>
       </div>
       <div class="tm-modal-body tm-stack" data-tm-region="modal-body">
         <p id="tmSourcesHelp" class="tm-dim">${t("Oturum klasörleri otomatik algılanır. Her kaynak için özel bir klasör seçebilir, kaynağı gösterebilir veya gizleyebilirsiniz.",
@@ -2376,14 +2591,16 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
         ${loading ? `<p role="status">${t("Yükleniyor…", "Loading…")}</p>` : draft ? PROVIDERS.map(sourceCard).join("") : ""}
       </div>
       <div class="tm-modal-foot tm-rule tm-controls" data-tm-region="modal-foot">
-        <button type="button" class="tm-btn" data-close-sources>${t("İptal", "Cancel")}</button>
+        <button type="button" class="tm-btn" data-close-sources ${locked}>${t("İptal", "Cancel")}</button>
         <button type="submit" class="tm-btn tm-primary" data-save-sources ${!draft || saving || offline ? "disabled" : ""}>
           ${saving ? t("Kaydediliyor…", "Saving…") : t("Kaydet", "Save")}</button>
       </div></form>`;
     scan(sourcesModal);
-    sourcesModal.querySelector(".tm-modal-body").scrollTop = error ? 0 : scroll;
-    const focus = controls()[index];
-    (focus && !focus.disabled ? focus : sourcesModal.querySelector("[data-close-sources]")).focus({preventScroll:true});
+    sourcesModal.querySelector(".tm-modal-body").scrollTop = newError ? 0 : scroll;
+    const key = sourceEditor.focusKey, usable = el => el && !el.disabled;
+    const focus = [key && controls().find(el => controlKey(el) === key), controls()[index],
+      sourcesModal.querySelector("[data-close-sources]")].find(usable) || sourcesModal.querySelector(".tm-dialog");
+    focus.focus({preventScroll:true});
   }
 
   async function openSourcesModal() {
@@ -2391,7 +2608,8 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     closeDrawer();
     const state = sourceEditor = {focus:document.activeElement, items:snapshot.providers?.items};
     sourcesModal.hidden = false;
-    if (!state.items && !offline) {
+    // Account names, sharing choices and detections change while the page is open, so always ask the server.
+    if (!offline) {
       state.loading = true;
       renderSourcesModal();
       try {
@@ -2401,7 +2619,8 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
         state.items = (data.providers || data).items;
         if (!state.items) throw new Error();
       } catch {
-        state.error = t("Kaynak ayarları yüklenemedi.", "Unable to load source settings.");
+        state.items = snapshot.providers?.items;
+        if (!state.items) state.error = t("Kaynak ayarları yüklenemedi.", "Unable to load source settings.");
       }
       if (state !== sourceEditor) return;
       state.loading = false;
@@ -2409,15 +2628,28 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     if (!state.error) {
       state.items ||= {};
       state.draft = {};
+      state.sharingAccounts = {};
+      state.sharingDraft = {};
+      state.expandedSharing = {};
       for (const key of PROVIDERS) {
         const item = state.items[key] || {};
         state.draft[key] = {customPath:item.customPath || "", visibility:sourceModes.includes(item.visibility) ? item.visibility : "auto"};
+        const accounts = Array.isArray(item.accounts) || !offline ? list(item.accounts)
+          : key === "antigravity" ? list(snapshot.accounts ?? snapshot.windowUsage?.accounts) : cliAccounts(key);
+        state.sharingAccounts[key] = accounts;
+        state.sharingDraft[key] = Object.fromEntries(accounts.map(a =>
+          [String(a.id), sharingModes.includes(a.sharedMode) ? a.sharedMode : "auto"]));
       }
+      const frozenCopy = map => Object.freeze(Object.fromEntries(Object.entries(map).map(([key, value]) => [key, Object.freeze({...value})])));
+      state.initialDraft = frozenCopy(state.draft);
+      state.initialSharingDraft = frozenCopy(state.sharingDraft);
     }
     renderSourcesModal();
   }
 
   function closeSourcesModal() {
+    // Closing during a save would hide its error.
+    if (!sourceEditor || sourceEditor.saving) return;
     const focus = sourceEditor.focus;
     sourceEditor = null;
     sourcesModal.hidden = true;
@@ -2429,8 +2661,15 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     if (event.target === sourcesModal || event.target.closest("[data-close-sources]")) return closeSourcesModal();
     const button = event.target.closest("button");
     if (!button || sourceEditor.saving) return;
-    const {clearPath, sourceVis} = button.dataset;
-    if (clearPath) {
+    const {clearPath, sourceVis, toggleSharing, shareProvider, shareAccount, shareMode} = button.dataset;
+    if (offline && !toggleSharing) return;
+    if (toggleSharing || shareMode) {
+      if (toggleSharing) sourceEditor.expandedSharing[toggleSharing] = !sourceEditor.expandedSharing[toggleSharing];
+      else sourceEditor.sharingDraft[shareProvider][shareAccount] = shareMode;
+      // Some browsers do not focus a clicked button, and rendering restores the focused control.
+      button.focus({preventScroll:true});
+      renderSourcesModal();
+    } else if (clearPath) {
       const input = sourcesModal.querySelector(`[data-source-path="${clearPath}"]`);
       input.value = sourceEditor.draft[clearPath].customPath = "";
       input.focus();
@@ -2443,16 +2682,32 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     }
   }
 
+  // Only what the user changed. Resending the rest would undo changes made elsewhere while the page was open.
+  function sourceChanges({draft, initialDraft, sharingDraft, initialSharingDraft}) {
+    const changed = (now, before) => Object.fromEntries(Object.entries(now).filter(([key, value]) => value !== before[key]));
+    const filled = entries => entries.filter(([, value]) => Object.keys(value).length);
+    const providers = filled(PROVIDERS.map(key => [key, changed(draft[key], initialDraft[key])])).map(([key]) => [key, draft[key]]);
+    const sharing = filled(PROVIDERS.map(key => [key, changed(sharingDraft[key], initialSharingDraft[key])]));
+    return {
+      ...(providers.length ? {providers:Object.fromEntries(providers)} : {}),
+      ...(sharing.length ? {accountSharing:Object.fromEntries(sharing)} : {})
+    };
+  }
+
   async function saveSources(event) {
     event.preventDefault();
     const state = sourceEditor;
     if (!state?.draft || state.saving || offline) return;
+    const changes = sourceChanges(state);
+    if (!Object.keys(changes).length) return closeSourcesModal();
     state.saving = true;
     state.error = "";
     renderSourcesModal();
     try {
       const res = await fetch("/api/settings/providers", {
-        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({providers:state.draft})
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(changes),
+        // The page cannot be closed while saving, so a server that never answers must not lock it.
+        signal:typeof AbortSignal !== "undefined" ? AbortSignal.timeout?.(30000) : undefined
       });
       const body = await res.json();
       if (!res.ok || body?.ok === false) {
@@ -2466,8 +2721,10 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       renderSourcesModal();
       return;
     }
+    state.saving = false;
     if (state === sourceEditor) closeSourcesModal();
     await refresh();
+    window.__TM_BRIDGE?.refreshSnapshot?.();
   }
 
   function crossTarget(id) {
@@ -2583,7 +2840,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     if (html === pageMarkup) return;
     const search = document.activeElement?.matches(".tm-search") ? document.activeElement : null;
     const focused = workspace.contains(document.activeElement) && document.activeElement;
-    const crossKey = focused && ["expandCross", "openAg", "openClaude", "jumpCross", "open"].find(key => focused.dataset[key] != null);
+    const crossKey = focused && ["expandCross", "openAg", "openClaude", "openNode", "jumpCross", "open"].find(key => focused.dataset[key] != null);
     const pos = search && [search.selectionStart, search.selectionEnd];
     const scroll = workspace.scrollTop;
     workspace.innerHTML = pageMarkup = html;
@@ -2657,6 +2914,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   }
   function receive(data) {
     if (!data || typeof data !== "object" || Array.isArray(data)) return;
+    if (data.serverEpoch !== snapshot.serverEpoch) snapshotAt = nowMono();
     snapshot = data;
     connectionError = false;
     const prefs = !received && data.uiTabs;
@@ -2668,7 +2926,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     bar.hidden = singleProviderMode;
     if (next !== active) activate(next);
     else {
-      if (detail && !visibleTabs.includes(detail.mode)) closeDrawer();
+      if (detail && PROVIDERS.includes(detail.mode) && !visibleTabs.includes(detail.mode)) closeDrawer();
       if (modeChanged || workspace.hidden !== usesNativeThemeView(active)) layout();
     }
     if (prefs) {
@@ -2891,7 +3149,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   function handleClick(event) {
     if (event.target.closest(".ag-info-btn")) return;
     const el = event.target.closest("[data-action],[data-tab],[data-open],[data-expand],[data-filter]," +
-      "[data-open-ag],[data-open-claude],[data-expand-cross],[data-jump-cross],[data-cross-metric]");
+      "[data-open-ag],[data-open-claude],[data-open-node],[data-expand-cross],[data-jump-cross],[data-cross-metric]");
     if (!el) return;
     const d = el.dataset;
     if (d.crossMetric && CROSS_METRICS.includes(d.crossMetric)) {
@@ -2907,6 +3165,10 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     if (d.expandCross != null) {
       if (!expandedCross.delete(d.expandCross)) expandedCross.add(d.expandCross);
       return render();
+    }
+    if (d.openNode != null) {
+      if (window.__TM_BRIDGE?.openNativeDrawer) return window.__TM_BRIDGE.openNativeDrawer(d.openProvider, d.openNode);
+      return openDrawer(d.openProvider, d.openNode);
     }
     if (d.openAg != null) {
       if (window.__TM_BRIDGE?.openNativeDrawer) return window.__TM_BRIDGE.openNativeDrawer("antigravity", d.openAg);
@@ -2978,6 +3240,9 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       }
       if (input.closest("form[data-claude-cal-form]") && ["accountId", "remaining5hPct", "remaining7dPct"].includes(input.name)) {
         claudeCal[input.name] = input.value;
+        // The page is not rebuilt while the form has focus, so the note follows the selection here.
+        const note = input.name === "accountId" && workspace.querySelector(".tm-ols-shared-note");
+        if (note) note.textContent = olsSharedNote(input.value);
       }
     });
     workspace.addEventListener("keydown", event => {
@@ -3167,7 +3432,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   window.TM_PROVIDER_TABS = {
     __loaded:true, setTab, getActiveTab:() => active, getTabOrder:() => order.slice(),
     getThemeId:() => currentThemeId, getThemeSlug:() => currentThemeSlug,
-    openCodexDrawer, openClaudeDrawer, openAgDrawer, jumpToCrossRun, openSourcesModal, refresh,
+    openCodexDrawer, openClaudeDrawer, openAgDrawer, openSessionDrawer:openDrawer, jumpToCrossRun, crossBadgeInfo, openSourcesModal, refresh,
     rerender:() => { barMarkup = ""; pageMarkup = ""; render(); }
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, {once:true});

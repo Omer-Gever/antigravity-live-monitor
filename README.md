@@ -1,4 +1,4 @@
-# <img src="assets/logo.svg" alt="Token Monitor" width="32" height="32" align="absmiddle" /> Token Monitor (`v3.0.0`)
+# <img src="assets/logo.svg" alt="Token Monitor" width="32" height="32" align="absmiddle" /> Token Monitor (`v3.1.0`)
 
 A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity**, **OpenAI Codex CLI**, and **Claude Code** side by side — tracking live sessions, Swarm workers, subagents, token usage, context growth, cross-provider call trees, and 5-hour / 7-day quota windows in real time.
 
@@ -20,23 +20,27 @@ Token Monitor never calls any LLM API. Every provider is tailed locally from dis
   - Multi-profile tracking (**1–16 profiles**, **Pro `1×`**, **Ultra `5×`**, **Ultra `20×`**, **Custom**) with Plan-Normalized OLS quota learning (`weighted-v2`).
 - **OpenAI Codex CLI (`~/.codex/sessions`):**
   - Incrementally parses rollout `.jsonl` (and `.zst` when `zstd` is available) session logs and `thread_spawn` subagent trees.
-  - Displays **exact server-reported 5h and 7d remaining `%`** and live reset countdowns directly from OpenAI `rate_limits` telemetry (no manual calibration required, so Codex tabs hide Calibration/OLS cleanly).
+  - Displays **exact server-reported 5h and 7d remaining `%`** and live reset countdowns directly from OpenAI `rate_limits` telemetry (with `limit_id` separation, freshness guards, and tab-switch hardening; no manual calibration required, so Codex tabs hide Calibration/OLS cleanly).
   - Supports multi-account profiles, per-turn token & cache breakdown, tool calls, and native Turn Inspector Drawer.
 - **Claude Code (`~/.claude/projects`):**
   - Incrementally parses append-only Claude Code project transcripts, subagent/sidechain sessions, 5-minute & 1-hour prompt cache writes, cache reads, thinking tokens, and tool calls.
   - Reads local `~/.claude.json` (`additionalModelCostsCache` and safe scalar account metadata) to price turns accurately across Opus, Sonnet, and Haiku families without sending anything over the network.
-  - Includes a dedicated **Claude Plan-Normalized OLS Engine** supporting **Pro (`1×`)**, **Team (`3×`)**, **Max `5×`**, **Enterprise (`10×`)**, **Max `20×`**, and **Custom** plans, normalizing calibration observations to a shared `Pro 1×` base and learning token component weights + model-family multipliers.
+  - Parses local `quotaLimits` HTTP 429 rejection records as exact `0%` remaining quota + `resetsAt` telemetry when present, and includes a dedicated **Claude Plan-Normalized OLS Engine** supporting **Pro (`1×`)**, **Team (`3×`)**, **Max `5×`**, **Enterprise (`10×`)**, **Max `20×`**, and **Custom** plans, normalizing calibration observations to a shared `Pro 1×` base and learning token component weights + model-family multipliers.
 
 ---
 
-## Core Architecture Highlights (`v3.0.0`)
+## Core Architecture Highlights (`v3.1.0`)
 
 - **Unified Native 20-Theme Architecture (`themes/provider-bridge.js`):**
   - Antigravity, Codex, and Claude do not use separate fallback pages. Every provider renders inside the **exact same native HTML/CSS DOM** of whichever of the 20 themes you choose — matching card sizing, typography, KPI strips, session tables, and Turn Inspector Drawers pixel for pixel.
   - The only intentional difference is that Codex omits the manual Calibration/OLS strip because OpenAI provides exact remaining quota percentages directly in local telemetry.
-- **Equal 1:1:1 Overview Tab & Cross-Provider Runs (`themes/provider-tabs.js`):**
-  - The **Overview (`Genel Bakış`)** tab displays Antigravity, Codex, and Claude on strictly equal 1:1:1 provider cards alongside live running processes, recent activity, and **Cross-Provider Runs** — automatically linking Antigravity parent sessions to spawned Codex CLI and Claude Code sub-runs with **Net / Weighted / Raw** token share metrics.
+- **Equal 1:1:1 Overview Tab & N-Directional Cross-Provider Runs (`themes/provider-tabs.js`):**
+  - The **Overview (`Genel Bakış`)** tab displays Antigravity, Codex, and Claude on strictly equal 1:1:1 provider cards alongside live running processes, recent activity, and **Cross-Provider Runs**.
+  - Powered by a registry-driven, N-directional Cross-Run engine (`ProviderCrossSpec` / `PROVIDER_REGISTRY`) with `transcript_full.jsonl` fallback, extensible 4th/Nth provider contract, **Net / Weighted / Raw** token share metrics, and symmetric `→` / `←` call-direction badges across all 20 themes.
   - Clicking any session in Overview switches cleanly to that provider and opens the active theme's native Turn Inspector Drawer.
+- **100% Offline Per-Account Sharing Controls & Shared-Account OLS Isolation:**
+  - Each account in the `⚙` **AI Sources** modal supports a 3-state **Account Sharing** mode (`Auto | Shared | Single`, stored as `sharedMode`) with evidence-gated external usage detection — zero cloud calls.
+  - Shared accounts are isolated from Antigravity and Claude Plan-Normalized OLS regression pools so external usage never skews learned baselines, and display conservative `≤ XX%` upper-bound remaining estimates alongside exact `0% + resetsAt` readings from Claude `quotaLimits` 429 records and hardened Codex `limit_id`/freshness tracking.
 - **Zero External Dependencies & Fully Local:**
   - Backend (`server.py`) uses only the **Python 3 standard library** (`pip install` is not required).
   - All 20 frontend themes, provider skins, i18n dictionary, tooltips, and drag-and-drop modules run 100% offline with zero external CDNs or build steps.
@@ -58,7 +62,7 @@ Token Monitor automatically discovers installed providers across Windows, macOS,
 1. **In-UI `⚙` Sources Modal (`AI Sources & Folders` / `AI Kaynakları ve Klasörler`):**
    - Click the **`⚙`** icon next to **`TR | EN`** in the top bar.
    - Paste any local folder path for Antigravity, Codex, or Claude Code — including Windows WSL paths such as `\\wsl.localhost\<distro>\home\<user>\.codex\sessions` or `\\wsl.localhost\<distro>\home\<user>\.claude\projects`.
-   - Set each provider's visibility to **`Auto`**, **`Show`**, or **`Hide`**. Changes persist in `accounts.json` and take effect immediately without restarting.
+   - Set each provider's visibility to **`Auto`**, **`Show`**, or **`Hide`**, and configure per-account **Account Sharing** (`Auto | Shared | Single`) for shared-seat environments. Changes persist in `accounts.json` and take effect immediately without restarting.
    - For security, remote SMB/UNC network shares (including symlinks/junctions resolving to network shares) are blocked; only local drives and local WSL (`\\wsl.localhost\...` / `\\wsl$\...`) are accepted.
    - If only one provider is visible, the top provider tab bar hides automatically to keep the interface clean.
 2. **CLI Flags (`server.py`):**
@@ -222,7 +226,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 | `docs/provider-skins-spec.md` | Design and architectural specification for the 20 theme skins and multi-provider parity rules |
 | `docs/screenshots/` | Anonymized `1440×900` screenshots of built-in themes and the comparison gallery |
 | `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
-| `tests/` | Automated Python unit & HTTP integration tests (`tests/test_claude_ols_and_parity.py`) and visual verification tooling (`tests/visual/`) using isolated temporary directories |
+| `tests/` | Automated Python unit & HTTP integration suite (122 tests across 5 modules: `test_claude_ols_and_parity.py`, `test_cross_runs.py`, `test_codex_quota.py`, `test_shared_accounts.py`, `test_ui_regressions.py`) and visual verification tooling (`tests/visual/`) using isolated temporary directories |
 | `assets/` | Custom vector/raster brand icons (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
 | `launch_app.pyw` | Standalone desktop app launcher and self-healing background supervisor (`--supervise`, `--status`, `--restart`, `--stop`) |
 | `install-desktop-app.bat` | One-click Windows installer creating the Desktop app shortcut with `assets/logo.ico` and enabling login autostart |
@@ -235,13 +239,15 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 ## Türkçe Özet
 
-**Token Monitor (`v3.0.0`)**, **Google Antigravity**, **OpenAI Codex CLI** ve **Claude Code** oturumlarını, Swarm işçilerini, alt ajanları, çapraz sağlayıcı (cross-run) ağaçlarını ve 5 saatlik / 7 günlük kota durumlarını sıfır token tüketimiyle tek yerel panelde izleyen açık kaynak telemetri aracıdır.
+**Token Monitor (`v3.1.0`)**, **Google Antigravity**, **OpenAI Codex CLI** ve **Claude Code** oturumlarını, Swarm işçilerini, alt ajanları, çok yönlü çapraz sağlayıcı (cross-run) ağaçlarını ve 5 saatlik / 7 günlük kota durumlarını sıfır token tüketimiyle tek yerel panelde izleyen açık kaynak telemetri aracıdır.
 
 - **Üç Sağlayıcı, Tek Yerel Motor (0 Token, 0 Bağımlılık):**
-  - **Google Antigravity (`~/.gemini/antigravity/brain`):** `transcript.jsonl` takibi, Swarm/alt ajan ağacı (`Σ`), 1–16 profil (**Pro `1×`**, **Ultra `5×`**, **Ultra `20×`**, **Özel**) ve Plan-Normalize OLS kota öğrenme motoru (`weighted-v2`).
-  - **OpenAI Codex CLI (`~/.codex/sessions`):** Rollout `.jsonl` (ve `.zst`) oturumları, `thread_spawn` alt ajanları ve OpenAI sunucusundan gelen **kesin 5s / 7g kalan `%` + sıfırlama geri sayımı** (kesin telemetri olduğu için Codex sekmesinde manuel kalibrasyon gizlenir).
-  - **Claude Code (`~/.claude/projects`):** Oturumlar, alt ajan/sidechain kayıtları, 5dk/1s önbellek yazma, okuma ve düşünme token'ları, yerel `~/.claude.json` fiyat önbelleği ve **Pro (`1×`), Team (`3×`), Max `5×`, Enterprise (`10×`), Max `20×`, Özel** planları destekleyen **Claude Plan-Normalize OLS Tahmin Motoru**.
-- **20 Yerleşik Tema ile Piksel Birebir Birleşik Mimari:** Antigravity, Codex ve Claude ayrı taslaklarda değil, seçtiğiniz temanın (`01`..`20`, Apple Liquid Glass Açık/Koyu ve Apple Pro Studio dahil) **aynı yerel HTML/CSS arayüzünde** piksel birebir açılır. **Genel Bakış (`Overview`)** sekmesinde üç sağlayıcı eşit 1:1:1 kartlarla, çalışan süreçlerle ve otomatik **Antigravity ↔ Codex ↔ Claude** çapraz çalışma ağaçlarıyla (`Net / Ağırlıklı / Ham`) listelenir.
+  - **Google Antigravity (`~/.gemini/antigravity/brain`):** `transcript.jsonl` takibi (`transcript_full.jsonl` yedek okuyucu dahil), Swarm/alt ajan ağacı (`Σ`), 1–16 profil (**Pro `1×`**, **Ultra `5×`**, **Ultra `20×`**, **Özel**) ve Plan-Normalize OLS kota öğrenme motoru (`weighted-v2`).
+  - **OpenAI Codex CLI (`~/.codex/sessions`):** Rollout `.jsonl` (ve `.zst`) oturumları, `thread_spawn` alt ajanları ve OpenAI sunucusundan gelen **kesin 5s / 7g kalan `%` + sıfırlama geri sayımı** (`limit_id` ayrımı, tazelik/freshness koruması ve sekme geçiş sağlamlaştırması; kesin telemetri olduğu için Codex sekmesinde manuel kalibrasyon gizlenir).
+  - **Claude Code (`~/.claude/projects`):** Oturumlar, alt ajan/sidechain kayıtları, 5dk/1s önbellek yazma, okuma ve düşünme token'ları, yerel `~/.claude.json` fiyat önbelleği, HTTP 429 `quotaLimits` kayıtlarından kesin `0% + resetsAt` çıkarımı ve **Pro (`1×`), Team (`3×`), Max `5×`, Enterprise (`10×`), Max `20×`, Özel** planları destekleyen **Claude Plan-Normalize OLS Tahmin Motoru**.
+- **20 Yerleşik Tema ile Piksel Birebir Birleşik Mimari & N-Yönlü Cross-Run Motoru:** Antigravity, Codex ve Claude ayrı taslaklarda değil, seçtiğiniz temanın (`01`..`20`, Apple Liquid Glass Açık/Koyu ve Apple Pro Studio dahil) **aynı yerel HTML/CSS arayüzünde** piksel birebir açılır. **Genel Bakış (`Overview`)** sekmesinde üç sağlayıcı eşit 1:1:1 kartlarla, çalışan süreçlerle ve kayıt defteri tabanlı (`ProviderCrossSpec` / `PROVIDER_REGISTRY`) **N-yönlü Cross-Run** motoruyla (`Net / Ağırlıklı / Ham`, 4./N. sağlayıcı genişletilebilirlik sözleşmesi, 20 temanın tamamında simetrik `→` / `←` rozetleri) listelenir.
+- **%100 Çevrimdışı Ortak Hesap (`Account Sharing`) Kontrolü & OLS İzolasyonu:** `⚙` AI Kaynakları penceresinde her hesap için 3 konumlu **Hesap Paylaşımı** ayarı (`Otomatik | Ortak | Tek Kişilik`), kanıt eşikli harici kullanım tespiti, ortak hesapların Antigravity ve Claude OLS öğrenme havuzundan izolasyonu ve muhafazakâr `≤ XX%` üst sınır gösterimi sunulur.
+- **Otomatik Doğrulama Paketi:** 5 izole test modülünde (`tests/test_*.py`) toplam **122 otomatik birim ve entegrasyon testi**.
 - **Otomatik Algılama ve Manuel Klasör Desteği (Sağlayıcı Görünmezse Ne Yapmalı?):**
   1. **Arayüzden `⚙` Kaynaklar Penceresi:** Üst çubukta `TR | EN` yanındaki **`⚙`** simgesine tıklayın; yerel klasör veya Windows WSL yolu (`\\wsl.localhost\<distro>\home\...`) yapıştırın ve görünürlüğü **`Otomatik` / `Göster` / `Gizle`** olarak ayarlayın (`accounts.json` içine kaydedilir; ağ SMB/UNC yolları güvenlik için engellenir). Tek sağlayıcı görünürse sekme çubuğu otomatik gizlenir.
   2. **Komut Satırı Bayrakları:** `--brain-dir`, `--codex-dir`, `--claude-dir`.

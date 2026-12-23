@@ -50,6 +50,20 @@ and runningSubagents). Context and prompt count always describe the parent alone
 add crossLink. Cross runs add claudeAccountId, claudeAccountName, claudeCount,
 claudeSessionIds[], claudeSessions[], providersInvolved[], externalSharePct and
 raw/net/weighted Claude tokens and shares. Workers also include claudeSessions[].
+
+Cross runs are provider agnostic: PROVIDER_REGISTRY holds one ProviderCrossSpec per
+provider and build_cross_runs links any caller to any other provider's sessions.
+providerMeta {<id>: {id, displayName, shortCode, color}}.
+crossRuns[] {callerProvider, callerId, callerTitle, calleeProviders[], providersInvolved[],
+directionCode, directionLabel, maxDepth, edges[], tree, providerTokens, netProviderTokens,
+weightedProviderTokens, providerShares, netProviderShares, weightedProviderShares,
+calleeSharePct, netCalleeSharePct, weightedCalleeSharePct, providerCounts,
+providerAccounts, providerSessions} plus the per-provider antigravity*/codex*/claude* fields.
+Edge {callerProvider, callerId, callerTitle, callerMemberId, callerRole, calleeProvider,
+calleeId, calleeTitle, directionCode, directionLabel, confidence, matchSignal, deltaSeconds,
+depth}. matchSignal: stdout_id | session_arg | task_log (100), log_id (95), scratch_log (92),
+cwd+prompt, cwd, prompt. A conversation has crossRun when it launched a session and
+crossLink when it was launched. crossSummary adds the provider maps and directions[].
 GET /api/claude/conversation/<id> -> session with subagents[], cumulative,
 modelUsage keyed by model, turns[] and history[] (same response records).
 Turn {turn, messageId, epoch, timestamp, accountId, model, effort, advisorModel,
@@ -80,13 +94,17 @@ Consumes 0 LLM tokens. Uses only Python 3 standard library.
 from __future__ import annotations
 
 import argparse
+import copy
+from contextlib import contextmanager
 import hashlib
 import json
 import math
 import os
+import posixpath
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import threading
@@ -183,6 +201,7 @@ LIVE_RELOAD_JS = r"""(() => {
 VALID_UI_TABS: tuple[str, ...] = ("overview", "antigravity", "codex", "claude")
 VALID_PROVIDERS: tuple[str, ...] = ("antigravity", "codex", "claude")
 VALID_PROVIDER_VISIBILITY: tuple[str, ...] = ("auto", "show", "hide")
+VALID_SHARING_MODES: tuple[str, ...] = ("auto", "shared", "single")
 PROVIDER_DISCOVERY_TTL: float = 10.0
 DEFAULT_TAB_ORDER: list[str] = ["overview", "antigravity", "codex", "claude"]
 DEFAULT_ACTIVE_TAB: str = "overview"
@@ -512,12 +531,11 @@ def _iso_to_epoch(ts: str | None) -> float:
         return 0.0
     try:
         # Handle nanosecond precision from Go/RFC3339 timestamps
-        s = ts.rstrip("Z")
-        if "." in s:
-            head, frac = s.split(".", 1)
-            frac = (frac[:6]).ljust(6, "0")
-            s = f"{head}.{frac}"
-        dt = datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+        s = re.sub(r"[Zz]$", "+00:00", ts.strip())
+        s = re.sub(r"(?<=\d)\.(\d+)", lambda m: "." + m[1][:6].ljust(6, "0"), s, count=1)
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
         return dt.timestamp()
     except Exception:
         return 0.0
@@ -536,7 +554,10 @@ def _parse_epoch_value(raw: Any) -> float:
     if raw is None or isinstance(raw, bool):
         return 0.0
     if isinstance(raw, (int, float)):
-        val = float(raw)
+        try:
+            val = float(raw)
+        except OverflowError:
+            return 0.0
         if not math.isfinite(val) or val <= 0.0:
             return 0.0
         # Handle milliseconds if ever passed
@@ -553,6 +574,1652 @@ def _parse_epoch_value(raw: Any) -> float:
             pass
         return _iso_to_epoch(s)
     return 0.0
+
+
+def _normalize_shared_mode(raw: Any) -> str:
+    """Lenient normalization for stored values. API input is checked against VALID_SHARING_MODES."""
+    mode = str(raw or "").strip().lower()
+    return mode if mode in VALID_SHARING_MODES else "auto"
+
+
+def _shared_mode_error(raw: Any) -> str:
+    """Return an error message for an invalid API sharedMode value, or an empty string."""
+    if isinstance(raw, str) and raw in VALID_SHARING_MODES:
+        return ""
+    return f"Invalid sharedMode: {raw} (expected auto|shared|single)"
+
+
+def _resolve_shared_account(
+    shared_mode: Any,
+    external_detected: bool,
+    jump_count: int = 0,
+    last_jump_at: str = "",
+    reason: str = "",
+) -> dict[str, Any]:
+    """Combine the user's choice with raw detection. 'single' overrides the effective state only."""
+    mode = _normalize_shared_mode(shared_mode)
+    detected = bool(external_detected)
+    if mode == "auto":
+        effective, source = detected, ("auto_detected" if detected else "default")
+    else:
+        effective, source = mode == "shared", "user"
+    return {
+        "sharedMode": mode,
+        "sharedAccountEffective": effective,
+        "sharedAccountSource": source,
+        "externalUsageDetected": detected,
+        "externalJumpCount": max(0, int(jump_count or 0)),
+        "lastExternalJumpAt": str(last_jump_at or ""),
+        "externalReason": str(reason or ""),
+    }
+
+
+def _sharing_fields(account: dict[str, Any]) -> dict[str, Any]:
+    """Copy the resolved sharing fields of an account summary onto another projection."""
+    return {
+        "sharedMode": _normalize_shared_mode(account.get("sharedMode")),
+        "sharedAccountEffective": bool(account.get("sharedAccountEffective")),
+        "sharedAccountSource": str(account.get("sharedAccountSource") or "default"),
+        "externalUsageDetected": bool(account.get("externalUsageDetected")),
+        "externalJumpCount": int(account.get("externalJumpCount") or 0),
+        "lastExternalJumpAt": str(account.get("lastExternalJumpAt") or ""),
+        "externalReason": str(account.get("externalReason") or ""),
+    }
+
+
+# ── Cross-run engine: provider registry, outbound signal extraction, N-directional matching ──
+class ProviderCrossSpec(NamedTuple):
+    """Everything the cross-run engine needs to know about one provider CLI."""
+
+    id: str
+    display_name: str
+    short_code: str = ""
+    color: str = ""
+    # Executable basenames, lowercase and without .exe/.cmd/.bat/.ps1
+    cli_names: tuple[str, ...] = ()
+    # Group 1 is the session ID this CLI prints or accepts
+    spawn_id_re: re.Pattern[str] | None = None
+    # Lowercase literals; text without any of them is never scanned for IDs. Empty = always scan.
+    id_keywords: tuple[str, ...] = ()
+    # `cli <subcommand>` or `cli <flag>` starts a run. With both empty, any real argument does.
+    spawn_subcommands: tuple[str, ...] = ()
+    spawn_flags: tuple[str, ...] = ()
+    cwd_flags: tuple[str, ...] = ("-C", "--cd", "--cwd")
+    # conversation -> (raw, net, weighted) tokens including its subagents
+    token_metrics: Callable[[dict[str, Any]], tuple[int, int, int]] | None = None
+
+
+class OutboundInvocation(NamedTuple):
+    """One CLI launch of another provider, found in a caller's tool call."""
+
+    provider: str
+    epoch: float = 0.0
+    cwd: str = ""
+    prompt: str = ""
+    command: str = ""
+    log_paths: tuple[str, ...] = ()
+    prompt_path: str = ""
+    session_ids: tuple[str, ...] = ()
+    call_id: str = ""
+    index: int = 0
+
+
+PROVIDER_REGISTRY: dict[str, ProviderCrossSpec] = {}
+_CROSS_REGISTRY_REV = 0
+_CROSS_LOCK = threading.RLock()
+_CROSS_KEYWORD_CACHE: dict[str, tuple[int, tuple[str, ...], tuple[str, ...], tuple[bytes, ...]]] = {}
+_CROSS_ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
+_CROSS_COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}")
+_CROSS_FALLBACK_COLORS = ("#5B7C99", "#8A7A3D", "#4F8A6B", "#9A5F7A", "#6F6BA8", "#A0673F")
+_CROSS_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_CROSS_UUID_RE = re.compile(_CROSS_UUID, re.I)
+
+_CROSS_LOG_HEAD_BYTES = 16384
+_CROSS_LOG_CACHE_MAX = 512
+_CROSS_LOG_CACHE: dict[tuple[str, int, int], str] = {}
+_CROSS_MAX_COMMAND = 65536
+_CROSS_WINDOW_BEFORE = 5.0
+_CROSS_WINDOW_AFTER = 180.0
+
+
+def register_provider_cross_spec(spec: ProviderCrossSpec) -> ProviderCrossSpec:
+    """Add or replace a provider. It can then act as caller and callee in cross-runs."""
+    global _CROSS_REGISTRY_REV
+    if not _CROSS_ID_RE.fullmatch(spec.id):
+        raise ValueError("provider id must match [a-z0-9][a-z0-9_-]{0,31}")
+    with _CROSS_LOCK:
+        PROVIDER_REGISTRY[spec.id] = spec._replace(
+            cli_names=tuple(n.lower() for n in spec.cli_names),
+            id_keywords=tuple(k.lower() for k in spec.id_keywords),
+            spawn_subcommands=tuple(s.lower() for s in spec.spawn_subcommands),
+            spawn_flags=tuple(f.lower() for f in spec.spawn_flags),
+        )
+        _CROSS_REGISTRY_REV += 1
+        return PROVIDER_REGISTRY[spec.id]
+
+
+def unregister_provider_cross_spec(pid: str) -> bool:
+    """Remove a registered provider. Built-in providers are kept."""
+    global _CROSS_REGISTRY_REV
+    with _CROSS_LOCK:
+        if pid in VALID_PROVIDERS or PROVIDER_REGISTRY.pop(pid, None) is None:
+            return False
+        _CROSS_REGISTRY_REV += 1
+        return True
+
+
+def _cross_provider_meta(spec: ProviderCrossSpec) -> dict[str, str]:
+    name = spec.display_name or spec.id.replace("-", " ").replace("_", " ").title()
+    code = spec.short_code or (re.sub(r"[^A-Za-z0-9]", "", name)[:3].upper() or "AI")
+    color = spec.color
+    if not _CROSS_COLOR_RE.fullmatch(color or ""):
+        color = _CROSS_FALLBACK_COLORS[sum(map(ord, spec.id)) % len(_CROSS_FALLBACK_COLORS)]
+    return {"id": spec.id, "displayName": name, "shortCode": code, "color": color}
+
+
+def get_provider_meta() -> dict[str, dict[str, str]]:
+    """Display metadata of every registered provider, keyed by provider ID."""
+    return {spec.id: _cross_provider_meta(spec) for spec in _cross_specs().values()}
+
+
+def _registry_snapshot():
+    with _CROSS_LOCK:
+        return _CROSS_REGISTRY_REV, PROVIDER_REGISTRY.copy()
+
+
+def _cross_specs(specs: Any = None) -> dict[str, ProviderCrossSpec]:
+    if specs is None or specs is PROVIDER_REGISTRY:
+        return _registry_snapshot()[1]
+    values = specs.values() if isinstance(specs, dict) else specs
+    return {spec.id: spec for spec in list(values)}
+
+
+def _cross_keywords(caller: str) -> tuple[int, tuple[str, ...], tuple[str, ...], tuple[bytes, ...]]:
+    """(rev, command keywords, id keywords, both as bytes) for every provider except the caller."""
+    with _CROSS_LOCK:
+        cached = _CROSS_KEYWORD_CACHE.get(caller)
+        if cached and cached[0] == _CROSS_REGISTRY_REV:
+            return cached
+        others = [s for s in list(PROVIDER_REGISTRY.values()) if s.id != caller]
+        names = tuple(dict.fromkeys(n for s in others for n in s.cli_names))
+        # A spec without id_keywords asks for a scan of all text, expressed as the empty literal.
+        ids = tuple(dict.fromkeys(k for s in others if s.spawn_id_re for k in (s.id_keywords or ("",))))
+        entry = (_CROSS_REGISTRY_REV, names, ids, tuple(k.encode() for k in dict.fromkeys(names + ids)))
+        _CROSS_KEYWORD_CACHE[caller] = entry
+        return entry
+
+
+def _has_cross_keyword(line: bytes, caller: str) -> bool:
+    low = line.lower()
+    return any(k in low for k in _cross_keywords(caller)[3])
+
+
+def normalize_shell_path(raw: Any, base: str = "") -> str:
+    """Return one spelling for MSYS, WSL-mount, Cygwin and Windows paths. "" when unresolvable."""
+    s = str(raw or "").strip().strip("\"'").strip()
+    if not s or "$" in s or "`" in s or "\x00" in s or re.search(r"%\w+%", s):
+        return ""
+    s = s.replace("\\", "/")
+    if s == "~" or s.startswith("~/"):
+        s = str(Path.home()).replace("\\", "/") + s[1:]
+    if _is_disallowed_unc_path(s):
+        return ""
+    s = re.sub(r"^/(?:(?:mnt|cygdrive)/)?([A-Za-z])(?=/|$)", lambda m: m[1].upper() + ":", s)
+    if re.fullmatch(r"[A-Za-z]:", s):
+        s += "/"
+    if not re.match(r"[A-Za-z]:/|/", s):
+        base = normalize_shell_path(base) if base else ""
+        if not base:
+            return ""
+        s = f"{base}/{s}"
+    s = posixpath.normpath(s)
+    return s[0].upper() + s[1:] if s[1:2] == ":" else s
+
+
+def _cross_path_key(raw: Any) -> str:
+    return normalize_shell_path(raw).rstrip("/").casefold()
+
+
+_HEREDOC_RE = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1")
+_PS_HERESTRING_RE = re.compile(r"@(['\"])[ \t]*\r?\n(.*?)\r?\n\1@", re.S)
+_SHELL_VAR_RE = re.compile(r"\$\{(?:env:)?([A-Za-z_]\w*)\}|\$(?:env:)?([A-Za-z_]\w*)", re.I)
+_SHELL_ASSIGN_RE = re.compile(r"([A-Za-z_]\w*)=")
+_PS_ASSIGN_RE = re.compile(r"\$(?:env:)?([A-Za-z_]\w*)(=?)", re.I)
+_CAT_HEREDOC_RE = re.compile(
+    r"\$\(\s*cat\s+<<-?[ \t]*(['\"]?)([A-Za-z_][\w-]*)\1[^\n]*\n(.*?)\n[ \t]*\2\s*\)", re.S
+)
+_CAT_FILE_RE = re.compile(r"\$\(\s*(?:cat\s+|<\s*)([^\s|;&]+|\"[^\"]+\"|'[^']+')\s*\)")
+_WHICH_RE = re.compile(r"\$\(\s*(?:which|where|command\s+-v)\s+([^\s)]+)\s*\)")
+_PLAIN_WRAPPERS = frozenset((
+    "nohup", "time", "exec", "builtin", "winpty", "setsid", "call",
+    "if", "elif", "then", "else", "while", "until", "do", "!",
+))
+# Wrappers with options; the set names the options whose value is a separate word.
+_OPTION_WRAPPERS: dict[str, frozenset[str]] = {
+    "timeout": frozenset(("-k", "-s", "--kill-after", "--signal")),
+    "gtimeout": frozenset(("-k", "-s", "--kill-after", "--signal")),
+    "env": frozenset(("-u", "--unset", "-C", "--chdir")),
+    "nice": frozenset(("-n",)),
+    "ionice": frozenset(("-c", "-n")),
+    "stdbuf": frozenset(("-i", "-o", "-e")),
+    "sudo": frozenset(("-u", "-g")),
+    "doas": frozenset(("-u",)),
+    "xargs": frozenset(("-I", "-n", "-P", "-L", "-d")),
+    "npx": frozenset(("-p", "--package")),
+    "bunx": frozenset(),
+}
+_CD_COMMANDS = frozenset(("cd", "chdir", "sl", "set-location", "pushd", "push-location"))
+_SHELL_COMMANDS = frozenset(("bash", "sh", "zsh", "dash", "powershell", "pwsh", "cmd"))
+_NON_SPAWN_SUBCOMMANDS = frozenset((
+    "help", "version", "auth", "login", "logout", "update", "upgrade", "status", "mcp",
+    "mcp-server", "app-server", "doctor", "config", "completion", "plugin", "plugins",
+    "install", "setup-token", "features", "debug", "sandbox", "apply",
+))
+
+
+def _heredoc_end(text: str, delimiter: str, start: int, failed: set[str]) -> re.Match[str] | None:
+    if delimiter in failed:
+        return None
+    closing = re.compile(rf"^[ \t]*{re.escape(delimiter)}[ \t]*\r?$", re.M).search(text, start)
+    if closing is None:
+        failed.add(delimiter)
+    return closing
+
+
+def _match_paren(text: str, i: int, failed: set[str]) -> int:
+    """Index of the parenthesis closing the one at `i`, skipping quotes and heredoc bodies."""
+    depth, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "'":
+            end = text.find("'", i + 1)
+            i = n if end < 0 else end + 1
+            continue
+        if c == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+            continue
+        if text.startswith("<<<", i):
+            i += 3
+            continue
+        heredoc = _HEREDOC_RE.match(text, i) if c == "<" else None
+        if heredoc:
+            line_end = text.find("\n", heredoc.end())
+            closing = _heredoc_end(text, heredoc[2], line_end + 1, failed) if line_end >= 0 else None
+            i = closing.end() if closing else heredoc.end()
+            continue
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return n
+
+
+def _shell_tokens(text: str) -> tuple[list[tuple[Any, ...]], list[str]]:
+    """Tokenize the common subset of sh and PowerShell.
+
+    Returns tokens ("w", parts, quoted), ("op", operator), ("r", fd, operator, heredoc_body)
+    and the source of nested command substitutions. A part is (text, expandable).
+    """
+    tokens: list[tuple[Any, ...]] = []
+    nested: list[str] = []
+    parts: list[tuple[str, bool]] = []
+    buf: list[str] = []
+    # Build the possible delimiter set once, including distinct unterminated heredocs.
+    failed: set[str] = set()
+    if "<<" in text:
+        lines = {line.strip(" \t\r") for line in text.split("\n")}
+        failed.update(m[2] for m in _HEREDOC_RE.finditer(text) if m[2] not in lines)
+    pending: list[tuple[str, list[str]]] = []
+    started = quoted = False
+    i, n = 0, len(text)
+
+    def flush_buf() -> None:
+        if buf:
+            parts.append(("".join(buf), True))
+            buf.clear()
+
+    def flush_word() -> None:
+        nonlocal started, quoted
+        flush_buf()
+        if started:
+            tokens.append(("w", tuple(parts), quoted))
+        parts.clear()
+        started = quoted = False
+
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1:i + 2]
+        if ch == "\r":
+            i += 1
+        elif ch in "\\`" and (nxt == "\n" or text.startswith("\r\n", i + 1)):
+            i += 2 if nxt == "\n" else 3  # line continuation
+        elif ch in " \t":
+            flush_word()
+            i += 1
+        elif ch == "\n":
+            flush_word()
+            tokens.append(("op", "\n"))
+            i += 1
+            while pending:
+                delimiter, holder = pending.pop(0)
+                closing = _heredoc_end(text, delimiter, i, failed)
+                if closing is None:
+                    pending.clear()
+                    break
+                holder.append(text[i:closing.start()])
+                i = min(n, closing.end() + 1)
+        elif ch == "#" and not started:
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+        elif ch == "@" and not started and _PS_HERESTRING_RE.match(text, i):
+            here = _PS_HERESTRING_RE.match(text, i)
+            parts.append((here[2], here[1] == '"'))
+            started = quoted = True
+            i = here.end()
+        elif ch == "'" or (ch == "$" and nxt == "'"):
+            i += ch == "$"
+            end = text.find("'", i + 1)
+            end = n if end < 0 else end
+            flush_buf()
+            parts.append((text[i + 1:end], False))
+            started = quoted = True
+            i = end + 1
+        elif ch == '"':
+            flush_buf()
+            started = quoted = True
+            i += 1
+            while i < n and text[i] != '"':
+                c, following = text[i], text[i + 1:i + 2]
+                if c == "\\" and following == "\\":
+                    buf.append("\\\\")
+                    i += 2
+                elif c in "\\`" and following and following in '"$`':
+                    if c == "\\" and following == '"' and (i + 2 >= n or text[i + 2] in " \t\r\n;&|)"):
+                        body = "".join(p for p, _ in parts) + "".join(buf)
+                        if re.match(r"[A-Za-z]:[\\/]", body):
+                            # PowerShell "C:\dir\": the backslash belongs to the path
+                            buf.append("\\")
+                            i += 1
+                            break
+                    flush_buf()
+                    parts.append((following, False))
+                    i += 2
+                elif c == "$" and following == "(":
+                    end = _match_paren(text, i + 1, failed)
+                    nested.append(text[i + 2:end])
+                    flush_buf()
+                    parts.append((text[i:end + 1], False))
+                    i = end + 1
+                else:
+                    buf.append(c)
+                    i += 1
+            flush_buf()
+            i += 1
+        elif ch == "$" and nxt == "(":
+            end = _match_paren(text, i + 1, failed)
+            nested.append(text[i + 2:end])
+            flush_buf()
+            parts.append((text[i:end + 1], False))
+            started = True
+            i = end + 1
+        elif ch == "`" and text.find("`", i + 1) > 0:
+            end = text.find("`", i + 1)
+            nested.append(text[i + 1:end])
+            flush_buf()
+            parts.append((text[i:end + 1], False))
+            started = True
+            i = end + 1
+        elif ch == "\\":
+            started = True
+            if nxt and nxt in " '\"$`;&|<>()#*?!":
+                flush_buf()
+                parts.append((nxt, False))
+                i += 2
+            else:
+                buf.append("\\\\" if nxt == "\\" else "\\")
+                i += 2 if nxt == "\\" else 1
+        elif ch in "<>" or (ch == "&" and nxt == ">"):
+            fd = ""
+            if ch == "&":
+                flush_word()
+                fd = "&"
+                i += 1
+            elif started and not quoted and not parts and re.fullmatch(r"\d|\*", "".join(buf)):
+                fd = "".join(buf)
+                buf.clear()
+                started = False
+            else:
+                flush_word()
+            if ch == "<":
+                heredoc = _HEREDOC_RE.match(text, i)
+                if text.startswith("<<<", i):
+                    tokens.append(("r", "", "<<<", None))
+                    i += 3
+                elif heredoc:
+                    holder = []
+                    pending.append((heredoc[2], holder))
+                    tokens.append(("r", "", "<<", holder))
+                    i = heredoc.end()
+                elif nxt == "(":
+                    i += 1
+                else:
+                    tokens.append(("r", "", "<", None))
+                    i += 1
+                continue
+            i += 1
+            if text[i:i + 1] in (">", "|"):
+                i += 1
+            duplicate = re.compile(r"&\s*(?:\d+|-)").match(text, i)
+            if duplicate:
+                i = duplicate.end()
+                continue
+            if text[i:i + 1] == "&":
+                fd = "&"
+                i += 1
+            tokens.append(("r", fd, ">", None))
+        elif ch in ";&|()":
+            flush_word()
+            op = ch + nxt if ch + nxt in ("&&", "||", "|&") else ch
+            tokens.append(("op", op))
+            i += len(op)
+        elif ch in "{}" and not started and (ch == "}" or not nxt or nxt.isspace()):
+            tokens.append(("op", ch))
+            i += 1
+        else:
+            buf.append(ch)
+            started = True
+            i += 1
+    flush_word()
+    return tokens, nested
+
+
+def _cli_base(name: str) -> str:
+    base = name.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].lower()
+    base = re.sub(r"\.(?:exe|cmd|bat|ps1)$", "", base)
+    return base.split("@", 1)[0] or base
+
+
+def _is_cli_spawn(spec: ProviderCrossSpec, args: list[tuple[str, bool]], piped: bool) -> bool:
+    """Decide whether these arguments start a model run instead of an info/admin command."""
+    plain = {text.lower() for text, quoted in args if not quoted}
+    if plain & {"--help", "-h", "--version"} or (args and args[0][0].lower() in ("-v", "version", "help")):
+        return False
+    i = 0
+    while i < len(args):
+        text, quoted = args[i]
+        if quoted or not text.startswith("-") or text == "-":
+            break
+        if text.lower().split("=", 1)[0] in spec.spawn_flags:
+            return True
+        following = args[i + 1][0].lower() if i + 1 < len(args) else ""
+        takes_value = ("=" not in text and following and not following.startswith("-")
+                       and following not in spec.spawn_subcommands
+                       and following not in _NON_SPAWN_SUBCOMMANDS)
+        i += 2 if takes_value else 1
+    head = args[i][0].lower() if i < len(args) else ""
+    if head in spec.spawn_subcommands or head in ("resume", "fork"):
+        return not (i + 1 < len(args) and args[i + 1][0].lower() == "help")
+    if head in _NON_SPAWN_SUBCOMMANDS:
+        return False
+    if spec.spawn_flags:
+        return piped or any(text.lower().split("=", 1)[0] in spec.spawn_flags for text, _ in args[i:])
+    return not spec.spawn_subcommands and bool(args or piped)
+
+
+class _ShellScan:
+    """Walk one command line in order, tracking cwd and variables, and collect CLI launches."""
+
+    def __init__(self, targets: dict[str, ProviderCrossSpec], epoch: float, cwd: str, call_id: str) -> None:
+        self.targets = targets
+        self.epoch = epoch
+        self.call_id = call_id
+        self.cwd = normalize_shell_path(cwd)
+        self.dirs: list[str] = []
+        home = str(Path.home())
+        self.variables: dict[str, str] = {"HOME": home, "USERPROFILE": home}
+        for key in ("TEMP", "TMP", "TMPDIR"):
+            if os.environ.get(key):
+                self.variables[key] = os.environ[key]
+        self.variables = {k: v for k, v in self.variables.items() if len(v) <= 2048}
+        self.remaining = 65536
+        self.found: list[OutboundInvocation] = []
+
+    def expand(self, parts: Any) -> str:
+        def value(match: re.Match[str]) -> str:
+            name = match[1] or match[2]
+            if name.upper() == "PWD":
+                return self.cwd or match[0]
+            if name in self.variables:
+                return self.variables[name]
+            low = name.lower()
+            return next((v for k, v in self.variables.items() if k.lower() == low), match[0])
+
+        out = []
+        room = min(4096, self.remaining)
+        for text, expandable in parts:
+            if re.fullmatch(r"\$\(\s*pwd\s*\)", text):
+                text, expandable = self.cwd or text, False
+            pos = 0
+            for match in _SHELL_VAR_RE.finditer(text) if expandable else ():
+                replacement = value(match)
+                size = match.start() - pos + len(replacement)
+                if size > room or len(replacement) > 2048:
+                    return ""
+                out.extend((text[pos:match.start()], replacement))
+                room -= size
+                pos = match.end()
+            if len(text) - pos > room:
+                return ""
+            room -= len(text) - pos
+            out.append(text[pos:])
+        self.remaining -= min(4096, self.remaining) - room
+        return "".join(out)
+
+    def scan(self, text: str, depth: int = 0, stdin: tuple[str, str] = ("", ""),
+             logs: tuple[str, ...] = ()) -> None:
+        tokens, nested = _shell_tokens(text)
+        scopes: list[str] = []
+        words: list[tuple[Any, bool]] = []
+        redirects: list[tuple[str, str, Any]] = []
+        awaiting: tuple[Any, ...] | None = None
+        pipe_in = stdin
+        pipeline_start = len(self.found)
+        for token in [*tokens, ("op", "\n")]:
+            if token[0] == "w":
+                if awaiting:
+                    redirects.append((awaiting[1], awaiting[2], token[1]))
+                    awaiting = None
+                else:
+                    words.append((token[1], token[2]))
+                continue
+            if token[0] == "r":
+                if token[2] == "<<":
+                    redirects.append(("", "<<", token[3]))
+                else:
+                    awaiting = token
+                continue
+            awaiting = None
+            op = token[1]
+            if words or redirects:
+                output = self._simple(words, redirects, pipe_in, op in ("|", "|&"), logs, depth, pipeline_start)
+                words, redirects = [], []
+                if op in ("|", "|&"):
+                    pipe_in = output
+                    continue
+            elif op == "\n":
+                continue  # a newline after `|` or `&&` continues the list
+            if op == "(":
+                scopes.append(self.cwd)
+            elif op == ")" and scopes:
+                self.cwd = scopes.pop()
+            elif op != "{":
+                pipe_in = stdin
+            pipeline_start = len(self.found)
+        if depth < 3:
+            for inner in nested:
+                self.scan(inner, depth + 1)
+
+    def _assignments(self, words: list[tuple[Any, bool]]) -> int:
+        """Apply leading assignments and return the index of the command word."""
+        i = 0
+        values: dict[str, str] = {}
+        while i < len(words):
+            parts = words[i][0]
+            raw, expandable = parts[0] if parts else ("", False)
+            if not expandable:
+                break
+            match = _SHELL_ASSIGN_RE.match(raw)
+            if match:
+                value = self.expand(parts)[match.end():]
+                values[match[1]] = value if len(value) <= 2048 else ""
+                i += 1
+                continue
+            if raw.lower() in ("export", "local", "declare", "readonly", "typeset", "set") and len(parts) == 1:
+                i += 1
+                continue
+            match = _PS_ASSIGN_RE.match(raw) if i == 0 else None
+            if match and match[2]:
+                value = self.expand([(raw[match.end():], True), *parts[1:]])
+                i += 1
+            elif match and match.end() == len(raw) and len(parts) == 1 and i + 1 < len(words):
+                following = words[i + 1][0]
+                if not following or not following[0][1] or not following[0][0].startswith("="):
+                    break
+                value = self.expand([(following[0][0][1:], True), *following[1:]])
+                i += 2
+            else:
+                break
+            if not value and i < len(words):
+                value = self.expand(words[i][0])
+                i += 1
+            if value.lower() == "join-path" and len(words) == i + 2:
+                parent, child = (self.expand(w[0]) for w in words[i:])
+                value = (parent.rstrip("/\\") + "/" + child.lstrip("/\\")
+                         if parent and child and len(parent) + len(child) < 2048 else "")
+            elif i < len(words):
+                value = ""
+            self.variables[match[1]] = value if len(value) <= 2048 else ""
+            return i
+        if i == len(words):
+            self.variables.update(values)
+        return i
+
+    def _simple(self, words, redirects, pipe_in, piped_out, logs, depth, pipeline_start) -> tuple[str, str]:
+        """Run one simple command; return the (text, file) it would write to a pipe."""
+        i = self._assignments(words)
+        args = [(self.expand(parts), quoted) for parts, quoted in words[i:]]
+        text_in, file_in = pipe_in
+        targets: list[str] = []
+        for _, op, value in redirects:
+            if op == "<<":
+                text_in, file_in = (value[0] if value else ""), ""
+            elif op == "<<<":
+                text_in, file_in = self.expand(value), ""
+            elif op == "<":
+                text_in, file_in = "", normalize_shell_path(self.expand(value), self.cwd)
+            else:
+                path = normalize_shell_path(self.expand(value), self.cwd)
+                if path:
+                    targets.append(path)
+        if not args:
+            return text_in, file_in
+
+        i = 0
+        while i < len(args):
+            which = _WHICH_RE.fullmatch(args[i][0])
+            base = _cli_base(which[1] if which else args[i][0])
+            if base in _PLAIN_WRAPPERS:
+                i += 1
+            elif base == "command":
+                if i + 1 < len(args) and args[i + 1][0] in ("-v", "-V"):
+                    return "", ""
+                i += 1
+            elif base in _OPTION_WRAPPERS:
+                i += 1
+                while i < len(args) and (args[i][0].startswith("-")
+                                         or (base == "env" and _SHELL_ASSIGN_RE.match(args[i][0]))):
+                    i += 2 if args[i][0] in _OPTION_WRAPPERS[base] else 1
+                if base in ("timeout", "gtimeout"):
+                    i += 1
+            else:
+                break
+        if i >= len(args):
+            return "", ""
+        rest = args[i + 1:]
+
+        if base in _CD_COMMANDS:
+            if base in ("pushd", "push-location"):
+                self.dirs.append(self.cwd)
+            where = [t for t, _ in rest if t.lower() not in ("/d", "-path", "-literalpath", "--", "-p", "-l")]
+            self.cwd = normalize_shell_path(where[0] if where else "~", self.cwd)
+            return "", ""
+        if base in ("popd", "pop-location"):
+            self.cwd = self.dirs.pop() if self.dirs else ""
+            return "", ""
+        if base in _SHELL_COMMANDS and depth < 3:
+            for pos, (option, _) in enumerate(rest):
+                low = option.lower()
+                if (low in ("/c", "/k") if base == "cmd" else low in ("-c", "-command")
+                        or (base not in ("powershell", "pwsh") and re.fullmatch(r"-[a-z]*c", low))):
+                    tail = rest[pos + 1:]
+                    script = tail[0][0] if tail and (tail[0][1] or base in ("bash", "sh", "zsh", "dash")) \
+                        else " ".join(t for t, _ in tail)
+                    saved = self.cwd
+                    self.scan(script, depth + 1, (text_in, file_in), (*logs, *targets))
+                    self.cwd = saved
+                    break
+            return "", ""
+        if base in ("echo", "printf", "write-output", "write-host"):
+            texts = [t for t, quoted in rest if quoted or not t.startswith("-")]
+            if base == "printf" and len(texts) > 1 and "%" in texts[0]:
+                texts = texts[1:]
+            return " ".join(texts), ""
+        if base in ("cat", "type", "get-content", "gc"):
+            files = [t for t, quoted in rest if quoted or not t.startswith("-")]
+            return (text_in, file_in) if not files else ("", normalize_shell_path(files[0], self.cwd))
+        if base in ("tee", "tee-object", "out-file", "set-content", "add-content"):
+            files = [normalize_shell_path(t, self.cwd) for t, quoted in rest if quoted or not t.startswith("-")]
+            files = [f for f in files if f][:1]
+            for index in range(pipeline_start, len(self.found)):
+                found = self.found[index]
+                self.found[index] = found._replace(log_paths=(*found.log_paths, *files)[:4])
+            return text_in, file_in
+
+        spec = self.targets.get(base)
+        if spec is None:
+            # PowerShell: 'prompt text' | codex exec -
+            return (args[i][0], "") if args[i][1] and not rest else ("", "")
+        piped = bool(text_in or file_in or piped_out or targets or logs)
+        if _is_cli_spawn(spec, rest, piped):
+            self._launch(spec, rest, text_in, file_in, (*targets, *logs))
+        return "", ""
+
+    def _launch(self, spec: ProviderCrossSpec, args: list[tuple[str, bool]], text_in: str, file_in: str,
+                logs: tuple[str, ...]) -> None:
+        cwd = self.cwd
+        skip: set[int] = set()
+        for pos, (text, _) in enumerate(args):
+            flag, sep, value = text.partition("=")
+            if flag not in spec.cwd_flags:
+                continue
+            if sep:
+                cwd = normalize_shell_path(value, self.cwd)
+            elif pos + 1 < len(args):
+                cwd = normalize_shell_path(args[pos + 1][0], self.cwd)
+                skip.add(pos + 1)
+        value_flags = {"-o", "--output", "--output-last-message", "--output-schema", "--add-dir",
+                       "-m", "--model", "-c", "--config", "-s", "--sandbox", "--permission-mode",
+                       "--output-format", "--effort", "--session-id", "--resume", "--cwd", "--cd",
+                       "--profile", "--input-format", "--system-prompt", "--append-system-prompt",
+                       "--allowedtools", "--disallowedtools", "--settings", "--image", "-i"}
+        selectors = {"resume", "fork", "--resume", "--session-id", "--conversation", "--conversation-id"}
+        session_ids = []
+        free, after_option = [], []
+        for pos, (text, quoted) in enumerate(args):
+            flag, sep, arg = text.partition("=")
+            if quoted and not sep or flag not in selectors:
+                continue
+            if not sep and pos + 1 < len(args):
+                arg = args[pos + 1][0]
+            if _CROSS_UUID_RE.fullmatch(arg):
+                session_ids.append(arg.lower())
+        for pos, (text, quoted) in enumerate(args):
+            if pos in skip or not (quoted or re.search(r"\s", text)):
+                continue
+            before = args[pos - 1][0] if pos else ""
+            if before.lower() in value_flags or text.partition("=")[0].lower() in value_flags:
+                continue
+            bucket = after_option if before.startswith("-") and before.lower() not in spec.spawn_flags else free
+            bucket.append(text)
+        prompt = max(free or ([] if file_in or text_in else after_option) or [""], key=len)
+        body = _CAT_HEREDOC_RE.fullmatch(prompt.strip())
+        if body:
+            prompt = body[3]
+        elif _CAT_FILE_RE.fullmatch(prompt.strip()):
+            file_in = file_in or normalize_shell_path(_CAT_FILE_RE.fullmatch(prompt.strip())[1], self.cwd)
+            prompt = ""
+        self.found.append(OutboundInvocation(
+            provider=spec.id,
+            epoch=self.epoch,
+            cwd=cwd,
+            prompt=f"{prompt[:400]} {text_in[:600]}".strip(),
+            command=" ".join(text for text, _ in args)[:400],
+            log_paths=tuple(dict.fromkeys(logs))[:4],
+            prompt_path=file_in,
+            session_ids=tuple(session_ids),
+            call_id=self.call_id,
+            index=len(self.found),
+        ))
+
+
+def _command_text(command: Any) -> str:
+    """Accept a command string or an argv list such as ["bash", "-lc", "..."]."""
+    if isinstance(command, str):
+        return command
+    if not isinstance(command, (list, tuple)) or not all(isinstance(c, str) for c in command):
+        return ""
+    if len(command) >= 3 and _cli_base(command[0]) in _SHELL_COMMANDS \
+            and command[-2].lower() in ("-c", "-lc", "-command", "/c"):
+        return command[-1]
+    return " ".join(
+        c if re.fullmatch(r"[\w./:=@%+,\\-]+", c) else "'" + c.replace("'", "'\\''") + "'" for c in command
+    )
+
+
+def extract_outbound_signals(
+    command: Any,
+    *,
+    epoch: float = 0.0,
+    cwd: str = "",
+    caller: str = "",
+    call_id: str = "",
+    specs: Any = None,
+) -> list[OutboundInvocation]:
+    """Find executable launches of other registered providers in one shell command."""
+    text = _command_text(command)[:_CROSS_MAX_COMMAND]
+    targets = {name: spec for spec in _cross_specs(specs).values() if spec.id != caller
+               for name in spec.cli_names}
+    low = text.lower()
+    if not any(name in low for name in targets):
+        return []
+    scan = _ShellScan(targets, epoch, cwd, call_id)
+    scan.scan(text)
+    return scan.found
+
+
+def extract_outbound_ids(text: str, *, caller: str = "", specs: Any = None) -> list[tuple[str, str]]:
+    """Find explicit (provider, session ID) pairs of other registered providers in tool output."""
+    low = text.lower()
+    out: dict[tuple[str, str], None] = {}
+    for spec in _cross_specs(specs).values():
+        if spec.id == caller or spec.spawn_id_re is None:
+            continue
+        if spec.id_keywords and not any(k in low for k in spec.id_keywords):
+            continue
+        for match in spec.spawn_id_re.finditer(text):
+            out[(spec.id, match[1].lower())] = None
+    return list(out)
+
+
+def _safe_log_head(raw_path: str) -> str:
+    """Read at most 16 KB of a local regular file. Network paths, devices and bad links yield ""."""
+    path = str(raw_path or "").strip()
+    if not path or "\x00" in path or _is_disallowed_unc_path(path):
+        return ""
+    norm = path.replace("\\", "/")
+    if _unsafe_path(norm):
+        return ""
+    if sys.platform == "win32" and norm.startswith("/tmp/"):
+        norm = os.environ.get("TEMP", "").replace("\\", "/") + norm[4:]  # Git Bash mount
+    if not os.path.isabs(norm):
+        return ""
+    try:
+        real, st = _inspect_local(norm)
+        key = (real, st.st_mtime_ns, st.st_size)
+        cached = _CROSS_LOG_CACHE.get(key)
+        if cached is not None:
+            return cached
+        with _open_local_file(real) as stream:
+            head = stream.read(_CROSS_LOG_HEAD_BYTES)
+    except (OSError, ValueError):
+        return ""
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in head[:256]:
+        text = head.decode("utf-16-be" if head.startswith(b"\xfe\xff") else "utf-16-le", errors="replace")
+    else:
+        text = head.decode("utf-8", errors="replace")
+    if len(_CROSS_LOG_CACHE) >= _CROSS_LOG_CACHE_MAX:
+        _CROSS_LOG_CACHE.clear()
+    _CROSS_LOG_CACHE[key] = text
+    return text
+
+
+def _read_log_spawn_ids(log_path: str, specs: Any = None) -> list[tuple[str, str]]:
+    """Session IDs printed at the start of a redirected CLI log."""
+    head = _safe_log_head(log_path)
+    return extract_outbound_ids(head, specs=specs)[:8] if head else []
+
+
+def _tool_command(name: str, args: Any) -> tuple[Any, str]:
+    """(command, cwd) of a shell-like tool call, or ("", "") for any other tool."""
+    if not isinstance(args, dict) or not re.search(r"bash|shell|command|exec|terminal", name, re.I):
+        return "", ""
+
+    def pick(*keys: str) -> Any:
+        return next((args[k] for k in keys if args.get(k)), "")
+
+    command = pick("command", "cmd", "CommandLine", "commandLine", "script")
+    cwd = pick("cwd", "Cwd", "workdir", "working_directory", "workingDirectory")
+    if isinstance(command, str) and len(command) > 1 and command[0] == command[-1] == '"':
+        # Antigravity stores arguments as JSON-encoded strings
+        try:
+            decoded = json.loads(command, strict=False)
+            command = decoded if isinstance(decoded, str) else command
+        except ValueError:
+            if '"' not in command[1:-1]:
+                command = command[1:-1]
+    return command, str(cwd).strip('"')
+
+
+_JS_COMMAND_RE = re.compile(r"""\b(?:cmd|command)["']?\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)""", re.S)
+_JS_CWD_RE = re.compile(r"""\b(?:workdir|cwd)["']?\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')""", re.S)
+
+
+def _js_string(literal: str) -> str:
+    body = literal[1:-1]
+    if literal[0] != '"':
+        body = re.sub(r"\\(['`])", r"\1", body)
+        body = re.sub(r'(?<!\\)"', r'\\"', body)
+    try:
+        return str(json.loads(f'"{body}"', strict=False))
+    except ValueError:
+        return body
+
+
+def _flatten_text(value: Any, depth: int = 0) -> str:
+    if isinstance(value, str):
+        return value
+    if depth > 4:
+        return ""
+    if isinstance(value, dict):
+        value = [v for k, v in value.items() if k in ("text", "output", "content", "stdout", "stderr", "aggregated_output")]
+    if isinstance(value, list):
+        return "\n".join(filter(None, (_flatten_text(v, depth + 1) for v in value)))
+    return ""
+
+
+class OutboundRecorder:
+    """Outbound launches and callee session IDs collected while one transcript is parsed."""
+
+    __slots__ = ("caller", "rev", "ids", "invocations", "_seen", "_calls", "_specs")
+
+    MAX_ITEMS = 400
+
+    def __init__(self, caller: str) -> None:
+        self.caller = caller
+        self.rev, self._specs = _registry_snapshot()
+        self.ids: dict[tuple[str, str], tuple[float, str]] = {}
+        self.invocations: list[OutboundInvocation] = []
+        self._seen: set[tuple[Any, ...]] = set()
+        self._calls: dict[str, set[str]] = {}
+
+    def call(self, name: str, command: Any, cwd: str, epoch: float, call_id: str = "") -> None:
+        key = ("call", call_id) if call_id else (self.caller, _command_text(command), int(epoch))
+        if key in self._seen:
+            return
+        launches = extract_outbound_signals(command, epoch=epoch, cwd=cwd, caller=self.caller,
+                                            call_id=call_id, specs=self._specs) if command else []
+        if call_id:
+            self._calls[call_id] = {inv.provider for inv in launches}
+        if launches:
+            self._seen.add(key)
+            self.invocations.extend(launches)
+            del self.invocations[:-self.MAX_ITEMS]
+
+    def output(self, text: str, epoch: float, call_id: str = "") -> None:
+        for key in extract_outbound_ids(text, caller=self.caller, specs=self._specs):
+            if call_id in self._calls and key[0] not in self._calls[call_id]:
+                continue
+            if key not in self.ids and len(self.ids) < self.MAX_ITEMS:
+                self.ids[key] = (epoch, call_id)
+
+
+def _cross_int(src: dict[str, Any], *keys: str) -> int:
+    for key in keys:
+        if src.get(key) is not None:
+            return int(src[key] or 0)
+    return 0
+
+
+def _cross_total_source(conv: dict[str, Any]) -> dict[str, Any]:
+    cumulative = conv.get("cumulative")
+    if cumulative and cumulative.get("totalTokens") is not None:
+        return cumulative
+    return conv.get("cumulativeMetrics") or conv.get("metrics") or conv
+
+
+def _cross_token_metrics(conv: dict[str, Any]) -> tuple[int, int, int]:
+    """Default (raw, net, weighted) formula, used by Codex and new providers."""
+    src = _cross_total_source(conv)
+    total = _cross_int(src, "totalTokens")
+    prompt = _cross_int(src, "totalInputTokens", "inputTokens")
+    cached = _cross_int(src, "totalCacheReadTokens", "cachedInputTokens", "cacheReadTokens")
+    output = _cross_int(src, "totalOutputTokens", "outputTokens")
+    net = max(0, total - cached)
+    # Ephemeral task logs only report a non-cached total; count it once.
+    uncached = max(0, prompt - cached) if prompt > 0 else max(0, net - output)
+    weighted = int(round(cached * 0.1 + uncached + output * 5.0))
+    if src.get("netTokens") is not None:
+        net = int(src["netTokens"])
+    if src.get("weightedTokens") is not None:
+        weighted = int(src["weightedTokens"])
+    return total, net, weighted
+
+
+def _cross_token_metrics_ag(conv: dict[str, Any]) -> tuple[int, int, int]:
+    src = _cross_total_source(conv)
+    total = _cross_int(src, "totalTokens")
+    cache = _cross_int(src, "totalCacheReadTokens", "cacheReadTokens")
+    output = _cross_int(src, "totalOutputTokens", "outputTokens")
+    net = max(0, total - cache)
+    uncached = (_cross_int(src, "totalInputTokens", "inputTokens")
+                if "totalInputTokens" in src or "inputTokens" in src else max(0, net - output))
+    return total, net, round(uncached + cache * 0.1 + output * 5)
+
+
+def _cross_token_metrics_claude(conv: dict[str, Any]) -> tuple[int, int, int]:
+    values = conv.get("cumulative")
+    members = [values] if values else [conv, *(conv.get("subagents") or [])]
+    total = sum(int(m.get("totalTokens") or 0) for m in members)
+    read = sum(_cross_int(m, "cacheReadTokens", "cachedInputTokens") for m in members)
+
+    def equivalent(m: dict[str, Any]) -> int:
+        if m.get("weightedTokens") is not None:
+            return int(m["weightedTokens"])
+        if m.get("costUsd") is not None:
+            return round(m["costUsd"] * _CLAUDE_TOKENS_PER_USD)
+        return round(0.05 * _cross_int(m, "cacheReadTokens", "cachedInputTokens")
+                     + (m.get("inputTokens") or 0) + 2 * (m.get("cacheCreationTokens") or 0)
+                     + 5 * (m.get("outputTokens") or 0))
+
+    if values and values.get("weightedTokens") is None and conv.get("weightedTokens") is not None:
+        members = [conv, *(conv.get("subagents") or [])]
+    return total, total - read, sum(equivalent(m) for m in members)
+
+
+for _spec in (
+    ProviderCrossSpec(
+        id="antigravity", display_name="Antigravity", short_code="AG", color="#4C7DD9",
+        cli_names=("agy", "antigravity"),
+        spawn_id_re=re.compile(
+            rf"(?:\b(?:agy|antigravity)\s+(?:conversation|session)[ _-]?id|--conversation(?:-id)?)"
+            rf"[\s\\'\":=]+({_CROSS_UUID})\b", re.I),
+        id_keywords=("agy", "antigravity", "--conversation"),
+        spawn_flags=("-p", "--print", "--prompt"),
+        token_metrics=_cross_token_metrics_ag,
+    ),
+    ProviderCrossSpec(
+        id="codex", display_name="Codex", short_code="CDX", color="#2E9E83",
+        cli_names=("codex",),
+        spawn_id_re=_CODEX_SPAWN_RE,
+        id_keywords=("session id:",),
+        spawn_subcommands=("exec", "e", "review"),
+        token_metrics=_cross_token_metrics,
+    ),
+    ProviderCrossSpec(
+        id="claude", display_name="Claude", short_code="CLD", color="#C96F4A",
+        cli_names=("claude", "claude-code"),
+        spawn_id_re=re.compile(
+            rf"(?:\bclaude(?:\.exe)?\s+session(?:[ _-]?id)?|\"session_id\\*\"|--session-id|--resume)"
+            rf"[\s\\'\":=]+({_CROSS_UUID})\b", re.I),
+        id_keywords=("claude session", "claude.exe session", "session_id", "--session-id", "--resume"),
+        spawn_flags=("-p", "--print"),
+        token_metrics=_cross_token_metrics_claude,
+    ),
+):
+    register_provider_cross_spec(_spec)
+del _spec
+
+
+def _cross_running(conv: dict[str, Any]) -> bool:
+    return bool(
+        conv.get("isRunning")
+        or conv.get("runState") == "RUN_STATE_RUNNING"
+        or int(conv.get("activeChildrenCount") or 0) > 0
+        or int((conv.get("cumulative") or {}).get("runningSubagents") or 0) > 0
+    )
+
+
+def _cross_started(conv: dict[str, Any]) -> float:
+    for raw in (conv.get("startedEpoch"), conv.get("startedAt"), conv.get("createTime"),
+                (conv.get("metrics") or {}).get("firstSeenAt")):
+        epoch = _parse_epoch_value(raw)
+        if epoch > 0.0:
+            return epoch
+    return 0.0
+
+
+def _cross_updated(conv: dict[str, Any]) -> float:
+    for key in ("effectiveUpdatedEpoch", "effectiveUpdateEpoch", "updatedEpoch", "updateEpoch",
+                "updatedAt", "updateTime"):
+        epoch = _parse_epoch_value(conv.get(key))
+        if epoch > 0.0:
+            return epoch
+    return 0.0
+
+
+def _cross_subs(conv: dict[str, Any]) -> list[dict[str, Any]]:
+    return conv.get("subagents") or conv.get("children") or []
+
+
+def _cross_member_key(spec, conv):
+    return spec.id, str(conv.get("id") or id(conv)).lower()
+
+
+def _has_cross_totals(item):
+    return bool(item.get("cumulativeMetrics")) or (item.get("cumulative") or {}).get("totalTokens") is not None
+
+
+def _cross_walk(spec, conv, *, stop_at_totals=False):
+    stack = [conv]
+    seen = set()
+    while stack:
+        item = stack.pop()
+        key = _cross_member_key(spec, item)
+        if key in seen:
+            continue
+        seen.add(key)
+        yield item
+        if not stop_at_totals or not _has_cross_totals(item):
+            stack.extend(reversed(_cross_subs(item)))
+
+
+def _cross_tree_metrics(spec, conv):
+    metric = spec.token_metrics or _cross_token_metrics
+    totals = [0, 0, 0]
+    for item in _cross_walk(spec, conv, stop_at_totals=True):
+        own = item
+        if not _has_cross_totals(item) and _cross_subs(item):
+            own = {**item, "subagents": [], "children": [], "cumulative": None}
+        for i, value in enumerate(metric(own)):
+            totals[i] += value
+    return tuple(totals)
+
+
+def _cross_compact_session(spec: ProviderCrossSpec, conv: dict[str, Any], seen=None) -> dict[str, Any]:
+    """Small session record for the UI. Prompts, commands and paths are never included."""
+    source = _cross_total_source(conv)
+    own = conv.get("metrics") or conv
+    total, net, weighted = _cross_tree_metrics(spec, conv)
+    running = _cross_running(conv)
+    if seen is None:
+        seen = set()
+    seen.add(_cross_member_key(spec, conv))
+    subs = [_cross_compact_session(spec, sub, seen) for sub in _cross_subs(conv)
+            if _cross_member_key(spec, sub) not in seen]
+    cid = str(conv.get("id") or "")
+    turns = source.get("turns", source.get("plannerTurns"))
+    return {
+        "id": cid,
+        "title": str(conv.get("title") or cid[:8]),
+        **{k: str(conv.get(k) or "") for k in
+           ("projectName", "effort", "agentId", "accountId", "agentNickname", "agentRole")},
+        "model": str(conv.get("model") or own.get("model") or ""),
+        "status": "RUNNING" if running else "IDLE",
+        "isRunning": running,
+        "totalTokens": int(own.get("totalTokens") or 0),
+        "cumulativeTokens": total,
+        "netTokens": net,
+        "weightedTokens": weighted,
+        "cacheHitPct": float(source.get("cacheHitPct") or 0.0),
+        "costUsd": source.get("costUsd") or 0,
+        "turns": turns if isinstance(turns, int) else len(turns or []),
+        "subagentCount": len(subs),
+        "subagents": subs,
+    }
+
+
+class _CrossMember(NamedTuple):
+    id: str
+    conv: dict[str, Any]
+    is_root: bool
+    role: str
+    title: str
+    started: float
+    ids: dict[tuple[str, str], tuple[float, str]]
+    invocations: list[OutboundInvocation]
+
+
+class _CrossNode:
+    """One root conversation of any provider together with its subagents."""
+
+    __slots__ = ("key", "provider", "id", "spec", "conv", "title", "cwd", "started", "updated",
+                 "running", "tokens", "members", "parent", "children", "depth")
+
+    def __init__(self, spec: ProviderCrossSpec, conv: dict[str, Any], members: list[_CrossMember]) -> None:
+        self.spec = spec
+        self.provider = spec.id
+        self.id = str(conv["id"])
+        self.key = (spec.id, self.id.lower())
+        self.conv = conv
+        self.title = str(conv.get("title") or self.id[:8])
+        self.cwd = _cross_path_key(conv.get("cwd"))
+        self.started = _cross_started(conv)
+        self.updated = _cross_updated(conv) or self.started
+        self.running = _cross_running(conv)
+        self.tokens = _cross_tree_metrics(spec, conv)
+        self.members = members
+        self.parent: _CrossEdge | None = None
+        self.children: list[_CrossEdge] = []
+        self.depth = 0
+
+
+class _CrossEdge(NamedTuple):
+    caller: _CrossNode
+    member: _CrossMember
+    callee: _CrossNode
+    confidence: int
+    signal: str
+    delta: float | None
+
+
+def _coerce_outbound(conv: dict[str, Any], caller: str, specs: Any):
+    """Read outbound data a provider adapter stored on the conversation itself."""
+    ids: dict[tuple[str, str], tuple[float, str]] = {}
+    raw_ids = conv.get("outboundIds") or {}
+    if isinstance(raw_ids, dict):
+        for pid, values in raw_ids.items():
+            for sid in [values] if isinstance(values, str) else values:
+                ids[(str(pid), str(sid).lower())] = (_cross_started(conv), "")
+    invocations: list[OutboundInvocation] = []
+    for raw in conv.get("outboundInvocations") or []:
+        if isinstance(raw, OutboundInvocation):
+            invocations.append(raw)
+        elif isinstance(raw, dict):
+            invocations.extend(extract_outbound_signals(
+                raw.get("command"), epoch=_parse_epoch_value(raw.get("epoch")),
+                cwd=str(raw.get("cwd") or conv.get("cwd") or ""), caller=caller,
+                call_id=str(raw.get("callId") or ""), specs=specs))
+    return ids, invocations
+
+
+def _cross_node(spec: ProviderCrossSpec, conv: dict[str, Any], signals: Any, specs: Any) -> _CrossNode | None:
+    if not conv.get("id"):
+        return None
+    members: list[_CrossMember] = []
+    # Children first: a worker's launch must not be credited to the root that echoes it.
+    for member in reversed(list(_cross_walk(spec, conv))):
+        is_root = member is conv
+        mid = str(member.get("id") or "")
+        if not mid:
+            continue
+        member.pop("crossRun", None)
+        member.pop("crossLink", None)
+        ids, invocations = _coerce_outbound(member, spec.id, specs)
+        recorded = signals(spec.id, mid) if signals else None
+        if recorded:
+            ids = {**recorded[0], **ids}
+            invocations = [*recorded[1], *invocations]
+        role = "ANA" if is_root else str(
+            member.get("childLabel") or member.get("agentNickname") or member.get("agentRole")
+            or member.get("title") or ("Swarm" if member.get("childKind") == "swarm" else "Alt Ajan")).strip()
+        members.append(_CrossMember(mid, member, is_root, role, str(member.get("title") or mid[:8]),
+                                    _cross_started(member), ids, invocations))
+    return _CrossNode(spec, conv, members)
+
+
+def _norm_prompt(text: str) -> str:
+    return " ".join(re.findall(r"[^\W_]+", re.sub(r"\\[nrt]", " ", text).casefold()))
+
+
+def _prompt_matches(prompt: str, conv: dict[str, Any]) -> bool:
+    sent = _norm_prompt(prompt)
+    if not sent:
+        return False
+    for key in ("title", "taskTitle"):
+        title = _norm_prompt(str(conv.get(key) or "").rstrip("…"))
+        if len(title) >= 8 and title == sent:
+            return True
+        if len(title) >= 16 and len(sent) >= 16 and (title[:64] in sent or sent[:64] in title):
+            return True
+        first, second = set(sent.split()[:16]), set(title.split()[:16])
+        shared = len(first & second)
+        if shared >= 6 and shared / min(len(first), len(second)) >= 0.75:
+            return True
+    return False
+
+
+def _match_cross_edges(nodes: dict[tuple[str, str], _CrossNode], specs: dict[str, ProviderCrossSpec]) -> None:
+    """Link callers and callees. Every callee gets at most one caller; cycles are refused."""
+    owner: dict[tuple[str, str], tuple[_CrossNode, _CrossMember]] = {}
+    by_provider: dict[str, list[_CrossNode]] = {}
+    for node in nodes.values():
+        by_provider.setdefault(node.provider, []).append(node)
+        for member in node.members:
+            owner[(node.provider, member.id.lower())] = (node, member)
+
+    def in_window(callee: _CrossNode, epoch: float) -> bool:
+        return epoch > 0.0 and callee.started > 0.0 and \
+            -_CROSS_WINDOW_BEFORE <= callee.started - epoch <= _CROSS_WINDOW_AFTER
+
+    def plausible(
+        node: _CrossNode,
+        member: _CrossMember,
+        callee: _CrossNode,
+        corroborated: bool = True,
+        obs_epoch: float = 0.0,
+    ) -> bool:
+        started = member.started or node.started
+        if started > 0.0 and callee.updated > 0.0 and started > callee.updated + 60.0:
+            return False
+        if not corroborated:
+            # A session or subagent created after the callee started, or observing its ID long
+            # after the callee ended without any CLI launch, is inspecting a log rather than spawning.
+            if started > 0.0 and callee.started > 0.0 and started > callee.started + 60.0:
+                return False
+            if not callee.started or not callee.started - 30 <= obs_epoch <= callee.updated + 120:
+                return False
+        return True
+
+    # All evidence for one invocation competes for the same slot.
+    candidates: list[tuple[tuple[Any, ...], _CrossEdge, Any]] = []
+
+    def propose(node, member, callee, score, signal, epoch, corroborated, launch=None) -> None:
+        if callee.provider == node.provider or not plausible(
+            node, member, callee, corroborated=corroborated, obs_epoch=epoch
+        ):
+            return
+        delta = callee.started - epoch if epoch > 0.0 and callee.started > 0.0 else None
+        rank = (-score, not corroborated, abs(delta) if delta is not None else math.inf,
+                member.is_root, callee.key, node.key, member.id)
+        slot = None
+        if launch is not None:
+            slot = (node.provider, member.id, launch.call_id or id(launch), launch.index)
+        candidates.append((rank, _CrossEdge(node, member, callee, score, signal, delta), slot))
+
+    def nearest(member, callee, sid, call_id=""):
+        pool = [inv for inv in member.invocations if inv.provider == callee.provider
+                and (inv.call_id == call_id if call_id else
+                     sid in inv.session_ids or in_window(callee, inv.epoch))]
+        return min(pool, key=lambda inv: (sid not in inv.session_ids, abs(callee.started - inv.epoch)),
+                   default=None)
+
+    # A callee whose log lives in the caller's own task directory
+    for callee in nodes.values():
+        ref = callee.conv.get("callerRef") or {}
+        if callee.conv.get("parentAgId"):
+            ref = {"provider": "antigravity", "id": callee.conv["parentAgId"],
+                   "signal": callee.conv.get("parentAgSignal")}
+        hit = owner.get((str(ref.get("provider") or ""), str(ref.get("id") or "").lower()))
+        if hit:
+            launch = nearest(hit[1], callee, callee.key[1])
+            scratch = ref.get("signal") == "scratch_log"
+            score = 92 if scratch else (100 if launch else 82)
+            propose(*hit, callee, score, "scratch_log" if scratch else "task_log",
+                    launch.epoch if launch else callee.started, True, launch)
+
+    for key, (node, member) in owner.items():
+        for (pid, sid), (epoch, call_id) in member.ids.items():
+            hit = owner.get((pid, sid))
+            if hit:
+                callee = hit[0]
+                launch = nearest(member, callee, sid, call_id)
+                propose(node, member, callee, 100 if launch else 50, "stdout_id",
+                        launch.epoch if launch else epoch, launch is not None, launch)
+
+        for inv in member.invocations:
+            for sid in inv.session_ids:
+                hit = owner.get((inv.provider, sid))
+                if hit:
+                    propose(node, member, hit[0], 100, "session_arg", inv.epoch, True, inv)
+            spec = specs.get(inv.provider)
+            active = [c for c in by_provider.get(inv.provider, ())
+                      if inv.epoch <= 0.0 or (c.updated + 60.0 >= inv.epoch
+                                              and c.started <= inv.epoch + _CROSS_WINDOW_AFTER)]
+            if not spec or not active:
+                continue
+            for path in inv.log_paths:
+                for _, sid in _read_log_spawn_ids(path, [spec]):
+                    hit = owner.get((inv.provider, sid))
+                    if hit and hit[0] in active:
+                        propose(node, member, hit[0], 95, "log_id", inv.epoch, True, inv)
+            cwd = _cross_path_key(inv.cwd)
+            prompt = None
+            for callee in active:
+                if not in_window(callee, inv.epoch):
+                    continue
+                if prompt is None:
+                    prompt = inv.prompt or _safe_log_head(inv.prompt_path)
+                same_cwd = bool(cwd) and cwd == callee.cwd
+                same_prompt = _prompt_matches(prompt, callee.conv)
+                if not (same_cwd or same_prompt):
+                    continue
+                score = 74 if same_cwd and same_prompt else (65 if same_cwd else 55)
+                score += round(15 * (1 - abs(callee.started - inv.epoch) / _CROSS_WINDOW_AFTER))
+                signal = "cwd+prompt" if same_cwd and same_prompt else ("cwd" if same_cwd else "prompt")
+                propose(node, member, callee, score, signal, inv.epoch, True, inv)
+
+    used: set[Any] = set()
+    for _, edge, launch in sorted(candidates, key=lambda c: c[0]):
+        if edge.callee.parent or (launch is not None and launch in used):
+            continue
+        ancestor: _CrossNode | None = edge.caller
+        while ancestor is not None and ancestor is not edge.callee:
+            ancestor = ancestor.parent.caller if ancestor.parent else None
+        if ancestor is not None:
+            continue
+        if launch is not None:
+            used.add(launch)
+        edge.callee.parent = edge
+        edge.caller.children.append(edge)
+
+
+_CROSS_METRICS = (("", 0), ("net", 1), ("weighted", 2))
+
+
+def _cross_key(prefix: str, name: str) -> str:
+    return prefix + name[0].upper() + name[1:] if prefix else name
+
+
+def _cross_shares(tokens: dict[str, int]) -> dict[str, float]:
+    total = sum(tokens.values())
+    return {pid: round(value / total * 100.0, 1) if total else 0.0 for pid, value in tokens.items()}
+
+
+def build_cross_runs(
+    provider_conversations: dict[str, list[dict[str, Any]]],
+    *,
+    specs: Any = None,
+    signals: Callable[[str, str], Any] | None = None,
+    account_for: Callable[[str, dict[str, Any]], tuple[str, str]] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Detect which sessions launched which, across all ordered provider pairs.
+
+    `signals(provider, member_id)` returns (ids, invocations) recorded by a parser. Conversations
+    may instead carry outboundIds {provider: [ids]} and outboundInvocations [{command, epoch, cwd}].
+    Adds crossRun (caller side) and crossLink (callee side) to the conversations in place.
+    """
+    table = _cross_specs(specs)
+    for pid in provider_conversations:
+        table.setdefault(pid, ProviderCrossSpec(id=pid, display_name=""))
+    rank = {pid: index for index, pid in enumerate(table)}
+    names = {pid: _cross_provider_meta(spec)["displayName"] for pid, spec in table.items()}
+    nodes: dict[tuple[str, str], _CrossNode] = {}
+    for pid, conversations in provider_conversations.items():
+        for conv in conversations or []:
+            node = _cross_node(table[pid], conv, signals, table)
+            if node:
+                nodes[node.key] = node
+    _match_cross_edges(nodes, table)
+
+    def ordered(pids: Any) -> list[str]:
+        return sorted(set(pids), key=rank.__getitem__)
+
+    def recent_first(node: _CrossNode) -> tuple[bool, float]:
+        return not node.running, -node.updated
+
+    def direction(caller: str, callee_levels: list[list[str]]) -> tuple[str, str]:
+        levels = [[caller], *callee_levels]
+        return ("->".join("+".join(level) for level in levels),
+                " → ".join(" + ".join(names[pid] for pid in level) for level in levels))
+
+    def account(node: _CrossNode) -> dict[str, str]:
+        aid, name = account_for(node.provider, node.conv) if account_for else (node.conv.get("accountId") or "", "")
+        return {"id": str(aid or ""), "name": str(name or aid or "")}
+
+    runs: list[dict[str, Any]] = []
+    all_edges: list[_CrossEdge] = []
+    totals: list[dict[str, int]] = [{}, {}, {}]
+    for root in nodes.values():
+        if root.parent or not root.children:
+            continue
+        members_of_run = [root]
+        run_edges: list[_CrossEdge] = []
+        for node in members_of_run:  # grows while iterating: breadth-first by depth
+            node.children.sort(key=lambda e: recent_first(e.callee))
+            for edge in node.children:
+                edge.callee.depth = node.depth + 1
+                members_of_run.append(edge.callee)
+                run_edges.append(edge)
+        all_edges.extend(run_edges)
+
+        involved = [root.provider, *(p for p in ordered(n.provider for n in members_of_run) if p != root.provider)]
+        by_provider = {pid: sorted((n for n in members_of_run if n.provider == pid), key=recent_first)
+                       for pid in involved}
+        levels: list[list[str]] = []
+        for depth in range(1, max(n.depth for n in members_of_run) + 1):
+            levels.append(ordered(n.provider for n in members_of_run if n.depth == depth))
+        code, label = direction(root.provider, levels)
+        cross_id = f"cross-{root.id}" if root.provider == "antigravity" else f"cross-{root.provider}-{root.id}"
+        running = any(n.running for n in members_of_run)
+
+        generic: dict[str, Any] = {}
+        legacy: dict[str, Any] = {}
+        for prefix, index in _CROSS_METRICS:
+            tokens = {pid: sum(n.tokens[index] for n in group) for pid, group in by_provider.items()}
+            shares = _cross_shares(tokens)
+            combined = sum(tokens.values())
+            if len(by_provider[root.provider]) == 1:
+                callee_share = round(sum(v for pid, v in shares.items() if pid != root.provider), 1)
+            else:
+                callee_share = round((combined - root.tokens[index]) / combined * 100.0, 1) if combined else 0.0
+            for pid, value in tokens.items():
+                totals[index][pid] = totals[index].get(pid, 0) + value
+            generic[_cross_key(prefix, "providerTokens")] = tokens
+            generic[_cross_key(prefix, "providerShares")] = shares
+            generic[_cross_key(prefix, "calleeSharePct")] = callee_share
+            legacy[_cross_key(prefix, "combinedTokens")] = combined
+            legacy[_cross_key(prefix, "targetBandOk")] = 30.0 <= callee_share <= 70.0
+            for pid in VALID_PROVIDERS:
+                legacy[_cross_key(prefix, f"{pid}Tokens")] = tokens.get(pid, 0)
+                legacy[_cross_key(prefix, f"{pid}SharePct")] = shares.get(pid, 0.0)
+        legacy["externalSharePct"] = generic["calleeSharePct"]
+        for pid in ("codex", "claude"):
+            legacy[f"{pid}Count"] = len(by_provider.get(pid, ()))
+            legacy[f"{pid}SessionIds"] = [n.id for n in by_provider.get(pid, ())]
+
+        def edge_record(edge: _CrossEdge) -> dict[str, Any]:
+            edge_code, edge_label = direction(edge.caller.provider, [[edge.callee.provider]])
+            return {
+                "callerProvider": edge.caller.provider,
+                "callerId": edge.caller.id,
+                "callerTitle": edge.caller.title,
+                "callerMemberId": edge.member.id,
+                "callerRole": edge.member.role,
+                "calleeProvider": edge.callee.provider,
+                "calleeId": edge.callee.id,
+                "calleeTitle": edge.callee.title,
+                "directionCode": edge_code,
+                "directionLabel": edge_label,
+                "confidence": edge.confidence,
+                "matchSignal": edge.signal,
+                "deltaSeconds": round(edge.delta, 1) if edge.delta is not None else None,
+                "depth": edge.callee.depth,
+            }
+
+        def tree_record(node: _CrossNode) -> dict[str, Any]:
+            session = _cross_compact_session(node.spec, node.conv)
+            record = {
+                **{k: session[k] for k in ("id", "title", "projectName", "model", "effort", "status", "isRunning",
+                                           "netTokens", "weightedTokens", "cacheHitPct", "turns", "subagentCount")},
+                "provider": node.provider,
+                "depth": node.depth,
+                "totalTokens": node.tokens[0],
+                "ownTokens": session["totalTokens"],
+                "children": [tree_record(edge.callee) for edge in node.children],
+            }
+            if node.parent:
+                record.update(callerMemberId=node.parent.member.id, callerRole=node.parent.member.role,
+                              callerIsRoot=node.parent.member.is_root, callerMemberTitle=node.parent.member.title,
+                              confidence=node.parent.confidence, matchSignal=node.parent.signal)
+            return record
+
+        shared = {**generic, **legacy, "providersInvolved": involved}
+        for node in members_of_run:
+            if node.children:
+                launchers = {edge.member.id: edge.member.conv for edge in node.children}
+                launchers[node.id] = node.conv
+                for mid, conv in launchers.items():
+                    own = [e for e in node.children if mid == node.id or e.member.id == mid]
+                    callees = ordered(e.callee.provider for e in own)
+                    own_code, own_label = direction(node.provider, [callees])
+                    conv["crossRun"] = {
+                        **shared,
+                        "id": cross_id,
+                        "crossId": cross_id,
+                        "isRunning": running,
+                        "callerProvider": node.provider,
+                        "callerId": node.id,
+                        "callerTitle": node.title,
+                        "calleeProviders": callees,
+                        "calleeIds": [e.callee.id for e in own],
+                        "directionCode": own_code,
+                        "directionLabel": own_label,
+                    }
+                    if node.provider == "antigravity" and mid != node.id:
+                        for pid, key in (("codex", "spawnedCodexIds"), ("claude", "spawnedClaudeIds")):
+                            spawned = [e.callee.id for e in own if e.callee.provider == pid]
+                            if spawned:
+                                conv[key] = spawned
+            if node.parent:
+                caller_is_ag = node.parent.caller.provider == "antigravity"
+                link = {
+                    **shared,
+                    **edge_record(node.parent),
+                    "crossId": cross_id,
+                    "isRunning": running,
+                    "rootProvider": root.provider,
+                    "rootId": root.id,
+                    "rootTitle": root.title,
+                    "rootAgId": root.id if root.provider == "antigravity" else "",
+                    "rootAgTitle": root.title if root.provider == "antigravity" else "",
+                    "spawnerAgId": node.parent.member.id if caller_is_ag else "",
+                    "spawnerRole": node.parent.member.role,
+                }
+                for conv in (node.conv, *_cross_subs(node.conv)):
+                    conv["crossLink"] = link
+
+        sessions = {pid: [_cross_compact_session(n.spec, n.conv) for n in group]
+                    for pid, group in by_provider.items()}
+        accounts = {pid: account(group[0]) for pid, group in by_provider.items()}
+        workers: list[dict[str, Any]] = []
+        if root.provider == "antigravity":
+            for member in root.members:
+                own = [e.callee for e in root.children if e.member.id == member.id]
+                if not own:
+                    continue
+                raw, net, weighted = _cross_token_metrics_ag(member.conv.get("metrics") or member.conv)
+                workers.append({
+                    "agId": member.id, "agRole": member.role, "agTitle": member.title, "isRoot": member.is_root,
+                    "isRunning": member.conv.get("runState") == "RUN_STATE_RUNNING",
+                    "agTokens": raw, "agNetTokens": net, "agWeightedTokens": weighted,
+                    **{f"{pid}Sessions": [_cross_compact_session(n.spec, n.conv) for n in own if n.provider == pid]
+                       for pid in ("claude", "codex")},
+                })
+            workers.sort(key=lambda w: (not w["isRunning"], not w["isRoot"], -w["agTokens"]))
+        started = [n.started for n in members_of_run if n.started > 0.0]
+        updated = max(n.updated for n in members_of_run)
+        runs.append({
+            "id": cross_id,
+            "title": root.title,
+            "status": "RUNNING" if running else "IDLE",
+            "isRunning": running,
+            "startedAt": int(min(started) if started else updated),
+            "updatedAt": int(updated),
+            "callerProvider": root.provider,
+            "callerId": root.id,
+            "callerTitle": root.title,
+            "calleeProviders": list(dict.fromkeys(pid for level in levels for pid in level)),
+            "directionCode": code,
+            "directionLabel": label,
+            "maxDepth": len(levels),
+            "edges": [edge_record(edge) for edge in run_edges],
+            "tree": tree_record(root),
+            "providerCounts": {pid: len(group) for pid, group in by_provider.items()},
+            "providerAccounts": accounts,
+            "providerSessions": sessions,
+            **shared,
+            "rootAntigravityId": root.id if root.provider == "antigravity" else "",
+            **{f"{pid}Account{field.title()}": accounts.get(pid, {}).get(field, "")
+               for pid in VALID_PROVIDERS for field in ("id", "name")},
+            "claudeSessions": sessions.get("claude", []),
+            "spawnerWorkers": workers,
+        })
+    runs.sort(key=lambda run: (not run["isRunning"], -run["updatedAt"]))
+
+    directions: dict[tuple[str, str], int] = {}
+    for edge in all_edges:
+        pair = edge.caller.provider, edge.callee.provider
+        directions[pair] = directions.get(pair, 0) + 1
+    summary: dict[str, Any] = {
+        "totalRuns": len(runs),
+        "runningRuns": sum(run["isRunning"] for run in runs),
+        "providersInvolved": ordered(totals[0]),
+        "directions": [
+            {"callerProvider": a, "calleeProvider": b, "count": count,
+             **dict(zip(("directionCode", "directionLabel"), direction(a, [[b]])))}
+            for (a, b), count in sorted(directions.items(), key=lambda d: (-d[1], rank[d[0][0]], rank[d[0][1]]))
+        ],
+    }
+    for prefix, index in _CROSS_METRICS:
+        tokens = {pid: totals[index][pid] for pid in summary["providersInvolved"]}
+        shares = _cross_shares(tokens)
+        summary[_cross_key(prefix, "providerTokens")] = tokens
+        summary[_cross_key(prefix, "providerShares")] = shares
+        summary[_cross_key(prefix, "combinedTokens")] = sum(tokens.values())
+        for pid in VALID_PROVIDERS:
+            summary[_cross_key(prefix, f"{pid}Tokens")] = tokens.get(pid, 0)
+            if pid != "antigravity":
+                summary["overall" + prefix.title() + pid.title() + "SharePct"] = shares.get(pid, 0.0)
+    return runs, summary
 
 
 _CODEX_ENV_CTX_RE = re.compile(
@@ -637,9 +2304,15 @@ def _normalize_codex_rate_limits(raw: Any) -> dict[str, Any] | None:
                     v = float(used)
                     if math.isfinite(v):
                         used_f = max(0.0, min(100.0, v))
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     used_f = None
-            win_min = int(src.get("window_minutes") or (300 if key == "primary" else 10080))
+            default = 300 if key == "primary" else 10080
+            try:
+                win_min = int(src.get("window_minutes") or default)
+                if not 0 < win_min <= 525600:
+                    win_min = default
+            except (TypeError, ValueError, OverflowError):
+                win_min = default
             resets_at = _parse_epoch_value(src.get("resets_at"))
             out[key] = {
                 "usedPercent": used_f,
@@ -651,65 +2324,128 @@ def _normalize_codex_rate_limits(raw: Any) -> dict[str, Any] | None:
     return out
 
 
+def _is_primary_codex_limit_id(limit_id: str) -> bool:
+    """The main Codex quota is reported as limit_id 'codex', or without an id by older CLIs."""
+    return str(limit_id or "").strip().lower() in ("", "codex")
+
+
+def _codex_window_valid(window: Any) -> bool:
+    return isinstance(window, dict) and window.get("usedPercent") is not None
+
+
+def _codex_account_fingerprint(account: dict[str, Any]) -> tuple[Any, ...]:
+    """Fields whose change must push an SSE snapshot. snapshotAgeSeconds is left out on purpose:
+    it ticks every second and clients derive the live age from lastUpdatedAt."""
+    return tuple(
+        account.get(key)
+        for key in (
+            "id", "name", "active", "planType",
+            "remaining5hPct", "resets5hAt", "reset5hExpired",
+            "remaining7dPct", "resets7dAt", "reset7dExpired",
+            "tokens5h", "tokens7d",
+            "hasPrimaryTelemetry", "hasSecondaryTelemetry", "primaryUpdatedAt", "secondaryUpdatedAt",
+            "hasTelemetry", "lastUpdatedAt", "limitId", "rateLimitReachedType", "quotaSource",
+            "externalUsageDetected", "externalJumpCount", "lastExternalJumpAt",
+            "sharedMode", "sharedAccountEffective", "sharedAccountSource", "externalReason",
+        )
+    )
+
+
+_CODEX_RESET_TOLERANCE = 120
+
+
 def _merge_codex_rate_limits(
     prev_entry: tuple[float, str, dict[str, Any]] | None,
     new_ep: float,
     new_at: str,
     new_rl: dict[str, Any],
 ) -> tuple[float, str, dict[str, Any]]:
-    """Merge Codex rate_limits without letting null-window events (e.g. limit_id='premium')
-    wipe valid primary/secondary windows, and keep max usedPercent within the same resetsAt window
-    (parallel codex exec processes can emit slightly out-of-order headers)."""
+    """Merge two Codex rate_limits observations of one account.
+
+    Each limit_id is its own quota bucket, so windows are only combined within one bucket. Between
+    buckets, a side with real windows beats a null-window event (e.g. limit_id='premium') and the
+    primary 'codex' bucket beats any other. Within a bucket the higher usedPercent of the same
+    resetsAt window wins, because parallel codex exec processes emit slightly out-of-order headers.
+    The returned epoch belongs to the observation that supplied the windows."""
+    new_rl = dict(new_rl)
+    for key in ("primary", "secondary"):
+        if _codex_window_valid(new_rl.get(key)):
+            new_rl.setdefault(key + "UpdatedAt", new_at)
     if prev_entry is None:
-        return (new_ep, new_at, dict(new_rl))
+        return new_ep, new_at, new_rl
 
     prev_ep, prev_at, prev_rl = prev_entry
+    new_is_later = new_ep >= prev_ep
+    later, earlier = (new_rl, prev_rl) if new_is_later else (prev_rl, new_rl)
+    prev_id = str(prev_rl.get("limitId") or "")
+    new_id = str(new_rl.get("limitId") or "")
+    prev_primary = _is_primary_codex_limit_id(prev_id)
+    new_primary = _is_primary_codex_limit_id(new_id)
+    same_bucket = (prev_primary and new_primary) or prev_id.strip().lower() == new_id.strip().lower()
+    prev_has = any(_codex_window_valid(prev_rl.get(k)) for k in ("primary", "secondary"))
+    new_has = any(_codex_window_valid(new_rl.get(k)) for k in ("primary", "secondary"))
+
+    if prev_has != new_has:
+        new_owns = new_has
+    elif prev_primary != new_primary:
+        new_owns = new_primary
+    else:
+        new_owns = new_is_later
+    if new_owns:
+        own_ep, own_at, own_rl, own_id, other_at, other_id = new_ep, new_at, new_rl, new_id, prev_at, prev_id
+    else:
+        own_ep, own_at, own_rl, own_id, other_at, other_id = prev_ep, prev_at, prev_rl, prev_id, new_at, new_id
+
     merged: dict[str, Any] = {
-        "planType": (
-            (new_rl.get("planType") or prev_rl.get("planType") or "")
-            if new_ep >= prev_ep
-            else (prev_rl.get("planType") or new_rl.get("planType") or "")
-        ),
-        "limitId": prev_rl.get("limitId") or new_rl.get("limitId") or "",
-        "rateLimitReachedType": (
-            (new_rl.get("rateLimitReachedType") or prev_rl.get("rateLimitReachedType") or "")
-            if new_ep >= prev_ep
-            else (prev_rl.get("rateLimitReachedType") or new_rl.get("rateLimitReachedType") or "")
-        ),
+        "planType": later.get("planType") or earlier.get("planType") or "",
+        "limitId": own_id or (other_id if same_bucket else ""),
+        "rateLimitReachedType": later.get("rateLimitReachedType") or earlier.get("rateLimitReachedType") or "",
     }
 
+    combine = same_bucket and prev_has and new_has
     for key in ("primary", "secondary"):
-        pw = prev_rl.get(key)
-        nw = new_rl.get(key)
-        p_valid = isinstance(pw, dict) and pw.get("usedPercent") is not None
-        n_valid = isinstance(nw, dict) and nw.get("usedPercent") is not None
-        if not p_valid and not n_valid:
-            merged[key] = nw if isinstance(nw, dict) else (pw if isinstance(pw, dict) else None)
-        elif p_valid and not n_valid:
-            merged[key] = pw
-        elif n_valid and not p_valid:
-            merged[key] = nw
-            if new_rl.get("limitId"):
-                merged["limitId"] = new_rl["limitId"]
-        else:
-            pr = int(pw.get("resetsAt") or 0)
-            nr = int(nw.get("resetsAt") or 0)
-            if nr > pr + 60:
-                merged[key] = nw
-            elif pr > nr + 60:
-                merged[key] = pw
+        pw, nw = prev_rl.get(key), new_rl.get(key)
+        stamp = key + "UpdatedAt"
+        source = own_rl
+        if combine:
+            if not _codex_window_valid(nw):
+                source = prev_rl
+            elif not _codex_window_valid(pw):
+                source = new_rl
             else:
-                # Same reset window: usage is monotonic; take higher usedPercent
-                pu = float(pw["usedPercent"])
-                nu = float(nw["usedPercent"])
-                if nu > pu or (nu == pu and new_ep >= prev_ep):
-                    merged[key] = nw
-                else:
-                    merged[key] = pw
+                pr, nr = pw["resetsAt"], nw["resetsAt"]
+                if abs(nr - pr) > _CODEX_RESET_TOLERANCE:
+                    source = new_rl if nr > pr else prev_rl
+                    merged["rateLimitReachedType"] = source.get("rateLimitReachedType") or ""
+                elif not pr and not nr:
+                    source = new_rl if new_ep >= _parse_epoch_value(prev_rl.get(stamp)) else prev_rl
+                elif pw["usedPercent"] != nw["usedPercent"]:
+                    source = new_rl if nw["usedPercent"] > pw["usedPercent"] else prev_rl
+        merged[key] = source.get(key)
+        merged[stamp] = source.get(stamp) or ""
 
-    if new_ep >= prev_ep:
-        return (new_ep, new_at or prev_at, merged)
-    return (prev_ep, prev_at or new_at, merged)
+    return (own_ep, own_at or other_at, merged)
+
+
+_CODEX_LIFECYCLE_EVENTS = ("task_started", "task_complete", "turn_aborted", "user_message")
+
+
+def _codex_token_count_payload(rec: dict[str, Any]) -> dict[str, Any] | None:
+    """Find the token_count body of a rollout record, whichever wrapper it is nested in."""
+    if rec.get("type") in ("session_meta", "turn_context", "response_item"):
+        return None
+    payload = rec.get("payload")
+    nested = payload.get("msg") if isinstance(payload, dict) else None
+    for body in (payload, nested, rec.get("msg"), rec):
+        if not isinstance(body, dict):
+            continue
+        kind = body.get("type")
+        if kind == "token_count" or (
+            rec.get("type") == "event_msg" and isinstance(body.get("rate_limits"), dict)
+            and kind in (*_CODEX_LIFECYCLE_EVENTS, "quota_update", "rate_limits", "rate_limit_update")
+        ):
+            return body
+    return None
 
 
 class CodexTranscriptState:
@@ -751,16 +2487,25 @@ class CodexTranscriptState:
         "last_rate_limits",
         "last_rate_limits_epoch",
         "last_rate_limits_at",
+        "rate_limit_events", "rate_buckets", "rate_history", "token_hours", "_file_id",
         "turn_count",
         "turns",
         "_pending_tools",
-        "_last_turn_totals_sig",
         "_prev_cum_in",
         "_prev_cum_cached",
         "_prev_cum_out",
         "_prev_cum_reasoning",
         "_prev_cum_total",
+        "outbound",
     )
+
+    @property
+    def outbound_ids(self) -> dict[tuple[str, str], tuple[float, str]]:
+        return self.outbound.ids
+
+    @property
+    def outbound_invocations(self) -> list[OutboundInvocation]:
+        return self.outbound.invocations
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -808,15 +2553,57 @@ class CodexTranscriptState:
         self.last_rate_limits: dict[str, Any] | None = None
         self.last_rate_limits_epoch = 0.0
         self.last_rate_limits_at = ""
+        # Every rate_limits observation: (epoch, timestamp, normalized limits, tokens of its turn).
+        # Tokens are 0 for info=null events, which report the quota before a turn has finished.
+        self.rate_limit_events: list[tuple[float, str, dict[str, Any], int]] = []
+        self.rate_buckets = {}
+        self.rate_history = []
+        # Compact numeric points within each hour retain exact switch and reset boundaries.
+        self.token_hours = {}
+        self._file_id = None
         self.turn_count = 0
         self.turns: list[dict[str, Any]] = []
         self._pending_tools: list[str] = []
-        self._last_turn_totals_sig: tuple[int, int, int] | None = None
         self._prev_cum_in = 0
         self._prev_cum_cached = 0
         self._prev_cum_out = 0
         self._prev_cum_reasoning = 0
         self._prev_cum_total = 0
+        self.outbound = OutboundRecorder("codex")
+
+    def _record_outbound(self, payload: dict[str, Any], epoch: float) -> None:
+        """Collect launches and callee IDs from one tool call or tool output record."""
+        kind = str(payload.get("type") or "")
+        call_id = str(payload.get("call_id") or payload.get("id") or "")
+        if kind.endswith("_output"):
+            self.outbound.output(_flatten_text(payload.get("output")), epoch, call_id)
+            return
+        name = str(payload.get("name") or "shell")
+        raw = payload.get("action") if kind == "local_shell_call" else payload.get("arguments", payload.get("input"))
+        if isinstance(raw, str) and raw.lstrip().startswith("{"):
+            try:
+                raw = json.loads(raw)
+            except ValueError:
+                pass
+        if isinstance(raw, dict):
+            command, cwd = _tool_command(name, raw)
+            self.outbound.call(name, command, cwd or self.cwd, epoch, call_id)
+        elif isinstance(raw, str):
+            # Code-mode tools wrap the shell command in a script: exec_command({cmd: "..."})
+            raw = raw[:_CROSS_MAX_COMMAND]
+            is_script = name != "apply_patch" and re.search(r"\b(?:exec_command|run_command|shell\w*)\s*\(", raw)
+            commands = _JS_COMMAND_RE.findall(raw) if is_script else []
+            cwd = _JS_CWD_RE.search(raw)
+            where = _js_string(cwd[1]) if cwd else self.cwd
+            if commands:
+                self.outbound.call(name, "\n".join(map(_js_string, commands)), where, epoch, call_id)
+            elif re.search(r"bash|shell|command|terminal", name, re.I):
+                self.outbound.call(name, raw, where, epoch, call_id)
+            else:
+                self.outbound.call(name, "", where, epoch, call_id)
+
+        else:
+            self.outbound.call(name, "", self.cwd, epoch, call_id)
 
     def _set_cwd(self, raw_cwd: Any) -> None:
         c = str(raw_cwd or "").strip()
@@ -828,15 +2615,22 @@ class CodexTranscriptState:
             base = os.path.basename(cleaned.replace("\\", "/"))
             self.project_name = base or cleaned
 
-    def update(self) -> bool:
+    def update(self, now=None) -> bool:
         """Read only newly appended lines from Codex rollout jsonl. Returns True if changed."""
+        now = time.time() if now is None else now
+        if self.outbound.rev != _cross_keywords(self.outbound.caller)[0]:
+            self.reset()  # a provider was (un)registered: old lines may now hold signals
         try:
             st = self.path.stat()
         except OSError:
             return False
 
-        if st.st_size == self.size and st.st_mtime_ns == self.mtime_ns:
+        identity = st.st_dev, st.st_ino
+        if self._file_id == identity and st.st_size == self.size and st.st_mtime_ns == self.mtime_ns:
             return False
+        if self._file_id != identity or st.st_size <= self.size:
+            self.reset()
+        self._file_id = identity
 
         is_zst = self.path.name.endswith(".zst")
         if is_zst:
@@ -846,6 +2640,7 @@ class CodexTranscriptState:
                 self.mtime_ns = st.st_mtime_ns
                 return False
             self.reset()
+            self._file_id = identity
             try:
                 proc = subprocess.run(
                     [zstd_exe, "-dc", "--", str(self.path)],
@@ -915,191 +2710,224 @@ class CodexTranscriptState:
                 (b'"response_item"' in line_bytes)
                 and (b'"function_call"' in line_bytes or b'"custom_tool_call"' in line_bytes)
             )
-            if not (is_meta or is_tc or is_ev or is_user_resp or is_tool_resp):
+            # Tool outputs are only parsed when they mention another registered provider
+            is_outbound = (
+                b'"response_item"' in line_bytes
+                and (is_tool_resp or b'_call_output"' in line_bytes or b'"local_shell_call"' in line_bytes)
+                and (is_tool_resp or b'"local_shell_call"' in line_bytes or _has_cross_keyword(line_bytes, "codex"))
+            )
+            # Quota records are never skipped, whatever their spacing or event wrapper. Quoted copies
+            # inside tool output are escaped (\"token_count\"), so they do not match.
+            is_quota = b'"token_count"' in line_bytes or b'"rate_limits"' in line_bytes
+            if not (is_meta or is_tc or is_ev or is_user_resp or is_tool_resp or is_outbound or is_quota):
                 continue
 
             try:
                 rec = json.loads(line_bytes.decode("utf-8", errors="replace"))
-            except json.JSONDecodeError:
+            except (ValueError, RecursionError):
                 continue
             if not isinstance(rec, dict):
                 continue
 
-            changed = True
-            rec_type = rec.get("type") or ""
-            ts_str = str(rec.get("timestamp") or "")
-            ts_ep = _iso_to_epoch(ts_str) if ts_str else 0.0
-            if ts_ep > self.last_activity_epoch:
-                self.last_activity_epoch = ts_ep
-                self.last_activity_at = ts_str
-            payload = rec.get("payload")
-            if not isinstance(payload, dict):
-                continue
+            try:
+                changed = True
+                token_payload = _codex_token_count_payload(rec) if is_quota else None
+                rec_type = "event_msg" if token_payload is not None else (rec.get("type") or "")
+                ts_str = str(rec.get("timestamp") or "")
+                ts_ep = _iso_to_epoch(ts_str) if ts_str else 0.0
+                if ts_ep > now + 30:
+                    continue
+                if ts_ep > self.last_activity_epoch:
+                    self.last_activity_epoch = ts_ep
+                    self.last_activity_at = ts_str
+                payload = token_payload if token_payload is not None else rec.get("payload")
+                if not isinstance(payload, dict):
+                    continue
 
-            if rec_type == "session_meta" and not self.meta_parsed:
-                self.meta_parsed = True
-                sid = str(payload.get("id") or "").strip()
-                if sid:
-                    self.session_id = sid
-                meta_ts = str(payload.get("timestamp") or ts_str or "")
-                if meta_ts:
-                    self.started_at = meta_ts
-                    self.started_epoch = _iso_to_epoch(meta_ts)
-                self._set_cwd(payload.get("cwd"))
-                self.originator = str(payload.get("originator") or "")
-                self.cli_version = str(payload.get("cli_version") or "")
-                src = payload.get("source")
-                if isinstance(src, str):
-                    self.source_type = src
-                elif isinstance(src, dict):
-                    sub = src.get("subagent")
-                    if isinstance(sub, dict):
-                        tspawn = sub.get("thread_spawn")
-                        if isinstance(tspawn, dict):
-                            self.source_type = "thread_spawn"
-                            self.is_subagent = True
-                            self.parent_thread_id = str(tspawn.get("parent_thread_id") or "").strip()
-                            self.agent_nickname = str(tspawn.get("agent_nickname") or "").strip()
-                            self.agent_path = str(tspawn.get("agent_path") or "").strip()
-                            self.agent_role = str(tspawn.get("agent_role") or "").strip()
-                        else:
-                            other = sub.get("other")
-                            self.source_type = f"subagent:{other}" if other else "subagent"
-                    else:
-                        self.source_type = next(iter(src.keys()), "")
-
-            elif rec_type == "turn_context":
-                mod = str(payload.get("model") or "").strip()
-                if mod:
-                    self.model = mod
-                eff = str(payload.get("effort") or "").strip()
-                if eff:
-                    self.effort = eff
-                if not self.cwd:
+                if rec_type == "session_meta" and not self.meta_parsed:
+                    self.meta_parsed = True
+                    sid = str(payload.get("id") or "").strip()
+                    if sid:
+                        self.session_id = sid
+                    meta_ts = str(payload.get("timestamp") or ts_str or "")
+                    if meta_ts:
+                        self.started_at = meta_ts
+                        self.started_epoch = _iso_to_epoch(meta_ts)
                     self._set_cwd(payload.get("cwd"))
-
-            elif rec_type == "response_item":
-                if not self.user_title and payload.get("role") == "user":
-                    raw_txt = _extract_codex_message_text(payload.get("content"))
-                    title = _extract_codex_user_title(raw_txt, max_len=100)
-                    if title:
-                        self.user_title = title
-                elif payload.get("type") in ("function_call", "custom_tool_call"):
-                    tname = str(payload.get("name") or "").strip()[:64]
-                    if tname and len(self._pending_tools) < 24:
-                        self._pending_tools.append(tname)
-
-            elif rec_type == "event_msg":
-                ev_type = str(payload.get("type") or "")
-                if ev_type in ("task_started", "task_complete", "turn_aborted"):
-                    self.last_task_event = ev_type
-                elif ev_type == "user_message" and not self.user_title:
-                    raw_txt = str(payload.get("message") or "")
-                    title = _extract_codex_user_title(raw_txt, max_len=100)
-                    if title:
-                        self.user_title = title
-                elif ev_type == "token_count":
-                    rl_norm = _normalize_codex_rate_limits(payload.get("rate_limits"))
-                    obs_ep = ts_ep if ts_ep > 0.0 else self.mtime
-                    obs_at = ts_str or _epoch_to_iso(obs_ep)
-                    if rl_norm is not None:
-                        prev_entry = (
-                            (self.last_rate_limits_epoch, self.last_rate_limits_at, self.last_rate_limits)
-                            if self.last_rate_limits is not None
-                            else None
-                        )
-                        m_ep, m_at, m_rl = _merge_codex_rate_limits(prev_entry, obs_ep, obs_at, rl_norm)
-                        self.last_rate_limits = m_rl
-                        self.last_rate_limits_epoch = m_ep
-                        self.last_rate_limits_at = m_at
-
-                    info = payload.get("info")
-                    if isinstance(info, dict):
-                        tot_u = info.get("total_token_usage")
-                        last_u = info.get("last_token_usage")
-                        ctx_win = int(info.get("model_context_window") or 0)
-                        if ctx_win > 0:
-                            self.context_window = ctx_win
-
-                        if isinstance(tot_u, dict):
-                            cum_in = int(tot_u.get("input_tokens") or 0)
-                            cum_cached = int(tot_u.get("cached_input_tokens") or 0)
-                            cum_out = int(tot_u.get("output_tokens") or 0)
-                            cum_reas = int(tot_u.get("reasoning_output_tokens") or 0)
-                            cum_tot = int(tot_u.get("total_tokens") or (cum_in + cum_out))
+                    self.originator = str(payload.get("originator") or "")
+                    self.cli_version = str(payload.get("cli_version") or "")
+                    src = payload.get("source")
+                    if isinstance(src, str):
+                        self.source_type = src
+                    elif isinstance(src, dict):
+                        sub = src.get("subagent")
+                        if isinstance(sub, dict):
+                            tspawn = sub.get("thread_spawn")
+                            if isinstance(tspawn, dict):
+                                self.source_type = "thread_spawn"
+                                self.is_subagent = True
+                                self.parent_thread_id = str(tspawn.get("parent_thread_id") or "").strip()
+                                self.agent_nickname = str(tspawn.get("agent_nickname") or "").strip()
+                                self.agent_path = str(tspawn.get("agent_path") or "").strip()
+                                self.agent_role = str(tspawn.get("agent_role") or "").strip()
+                            else:
+                                other = sub.get("other")
+                                self.source_type = f"subagent:{other}" if other else "subagent"
                         else:
-                            cum_in = self.total_input_tokens
-                            cum_cached = self.total_cached_input_tokens
-                            cum_out = self.total_output_tokens
-                            cum_reas = self.total_reasoning_tokens
-                            cum_tot = self.total_tokens
+                            self.source_type = next(iter(src.keys()), "")
 
-                        self.total_input_tokens = cum_in
-                        self.total_cached_input_tokens = cum_cached
-                        self.total_output_tokens = cum_out
-                        self.total_reasoning_tokens = cum_reas
-                        self.total_tokens = cum_tot
+                elif rec_type == "turn_context":
+                    mod = str(payload.get("model") or "").strip()
+                    if mod:
+                        self.model = mod
+                    eff = str(payload.get("effort") or "").strip()
+                    if eff:
+                        self.effort = eff
+                    if not self.cwd:
+                        self._set_cwd(payload.get("cwd"))
 
-                        if isinstance(last_u, dict):
-                            t_in = int(last_u.get("input_tokens") or 0)
-                            t_cached = int(last_u.get("cached_input_tokens") or 0)
-                            t_out = int(last_u.get("output_tokens") or 0)
-                            t_reas = int(last_u.get("reasoning_output_tokens") or 0)
-                            t_tot = int(last_u.get("total_tokens") or (t_in + t_out))
-                        else:
-                            t_in = max(0, cum_in - self._prev_cum_in)
-                            t_cached = max(0, cum_cached - self._prev_cum_cached)
-                            t_out = max(0, cum_out - self._prev_cum_out)
-                            t_reas = max(0, cum_reas - self._prev_cum_reasoning)
-                            t_tot = max(0, cum_tot - self._prev_cum_total)
+                elif rec_type == "response_item":
+                    if not self.user_title and payload.get("role") == "user":
+                        raw_txt = _extract_codex_message_text(payload.get("content"))
+                        title = _extract_codex_user_title(raw_txt, max_len=100)
+                        if title:
+                            self.user_title = title
+                    elif payload.get("type") in ("function_call", "custom_tool_call"):
+                        tname = str(payload.get("name") or "").strip()[:64]
+                        if tname and len(self._pending_tools) < 24:
+                            self._pending_tools.append(tname)
+                    if is_outbound and str(payload.get("type") or "").endswith(("_call", "_call_output")):
+                        self._record_outbound(payload, ts_ep)
 
-                        if t_tot > 0:
-                            self.context_used = t_tot
-
-                        sig = (cum_tot, cum_in, cum_out)
-                        if not (cum_tot > 0 and sig == self._last_turn_totals_sig):
-                            self._last_turn_totals_sig = sig
-                            self._prev_cum_in = cum_in
-                            self._prev_cum_cached = cum_cached
-                            self._prev_cum_out = cum_out
-                            self._prev_cum_reasoning = cum_reas
-                            self._prev_cum_total = cum_tot
-                            self.turn_count += 1
-                            eff_win = self.context_window
-                            t_ctx_pct = (
-                                round(min(100.0, (t_tot / eff_win) * 100.0), 1)
-                                if eff_win > 0
-                                else 0.0
+                elif rec_type == "event_msg":
+                    ev_type = str(payload.get("type") or "")
+                    if ev_type in ("task_started", "task_complete", "turn_aborted"):
+                        self.last_task_event = ev_type
+                    elif ev_type == "user_message" and not self.user_title:
+                        raw_txt = str(payload.get("message") or "")
+                        title = _extract_codex_user_title(raw_txt, max_len=100)
+                        if title:
+                            self.user_title = title
+                    if token_payload is not None:
+                        rl_norm = _normalize_codex_rate_limits(payload.get("rate_limits"))
+                        obs_ep = ts_ep if ts_ep > 0.0 else self.mtime
+                        obs_at = ts_str or _epoch_to_iso(obs_ep)
+                        if rl_norm is not None:
+                            prev_entry = (
+                                (self.last_rate_limits_epoch, self.last_rate_limits_at, self.last_rate_limits)
+                                if self.last_rate_limits is not None
+                                else None
                             )
-                            t_cache_pct = (
-                                round(min(100.0, (t_cached / t_in) * 100.0), 1)
-                                if t_in > 0
-                                else 0.0
-                            )
-                            self.turns.append(
-                                {
-                                    "index": self.turn_count,
-                                    "timestamp": obs_at,
-                                    "epoch": obs_ep,
-                                    "model": self.model,
-                                    "effort": self.effort,
-                                    "inputTokens": t_in,
-                                    "cachedInputTokens": t_cached,
-                                    "outputTokens": t_out,
-                                    "reasoningTokens": t_reas,
-                                    "totalTokens": t_tot,
-                                    "cumulativeTotalTokens": cum_tot,
-                                    "contextUsed": t_tot,
-                                    "contextWindow": eff_win,
-                                    "contextPct": t_ctx_pct,
-                                    "cacheHitPct": t_cache_pct,
-                                    "tools": list(self._pending_tools),
-                                    "rateLimits": rl_norm,
-                                }
-                            )
-                            self._pending_tools = []
-                            if len(self.turns) > 500:
-                                self.turns = self.turns[-500:]
+                            m_ep, m_at, m_rl = _merge_codex_rate_limits(prev_entry, obs_ep, obs_at, rl_norm)
+                            self.last_rate_limits = m_rl
+                            self.last_rate_limits_epoch = m_ep
+                            self.last_rate_limits_at = m_at
+
+                        turn_tokens = 0
+                        info = payload.get("info") if ev_type == "token_count" else None
+                        if isinstance(info, dict):
+                            tot_u = info.get("total_token_usage")
+                            last_u = info.get("last_token_usage")
+                            ctx_win = int(info.get("model_context_window") or 0)
+                            if ctx_win > 0:
+                                self.context_window = ctx_win
+
+                            if isinstance(tot_u, dict):
+                                cum_in = int(tot_u.get("input_tokens") or 0)
+                                cum_cached = int(tot_u.get("cached_input_tokens") or 0)
+                                cum_out = int(tot_u.get("output_tokens") or 0)
+                                cum_reas = int(tot_u.get("reasoning_output_tokens") or 0)
+                                cum_tot = int(tot_u.get("total_tokens") or (cum_in + cum_out))
+                            else:
+                                cum_in = self.total_input_tokens
+                                cum_cached = self.total_cached_input_tokens
+                                cum_out = self.total_output_tokens
+                                cum_reas = self.total_reasoning_tokens
+                                cum_tot = self.total_tokens
+
+                            self.total_input_tokens = cum_in
+                            self.total_cached_input_tokens = cum_cached
+                            self.total_output_tokens = cum_out
+                            self.total_reasoning_tokens = cum_reas
+                            self.total_tokens = cum_tot
+
+                            if isinstance(last_u, dict):
+                                t_in = int(last_u.get("input_tokens") or 0)
+                                t_cached = int(last_u.get("cached_input_tokens") or 0)
+                                t_out = int(last_u.get("output_tokens") or 0)
+                                t_reas = int(last_u.get("reasoning_output_tokens") or 0)
+                                t_tot = int(last_u.get("total_tokens") or (t_in + t_out))
+                            else:
+                                t_in = max(0, cum_in - self._prev_cum_in)
+                                t_cached = max(0, cum_cached - self._prev_cum_cached)
+                                t_out = max(0, cum_out - self._prev_cum_out)
+                                t_reas = max(0, cum_reas - self._prev_cum_reasoning)
+                                t_tot = max(0, cum_tot - self._prev_cum_total)
+
+                            if t_tot > 0:
+                                self.context_used = t_tot
+                            # Last-token usage can be replayed with refreshed quota headers.
+                            turn_tokens = max(0, cum_tot - self._prev_cum_total)
+
+                            if turn_tokens > 0:
+                                if obs_ep >= now - 14 * 86400:
+                                    self.token_hours.setdefault(int(obs_ep // 3600), []).append(
+                                        (obs_ep, t_tot, t_in, t_cached, t_out))
+                                self._prev_cum_in = cum_in
+                                self._prev_cum_cached = cum_cached
+                                self._prev_cum_out = cum_out
+                                self._prev_cum_reasoning = cum_reas
+                                self._prev_cum_total = cum_tot
+                                self.turn_count += 1
+                                eff_win = self.context_window
+                                t_ctx_pct = (
+                                    round(min(100.0, (t_tot / eff_win) * 100.0), 1)
+                                    if eff_win > 0
+                                    else 0.0
+                                )
+                                t_cache_pct = (
+                                    round(min(100.0, (t_cached / t_in) * 100.0), 1)
+                                    if t_in > 0
+                                    else 0.0
+                                )
+                                self.turns.append(
+                                    {
+                                        "index": self.turn_count,
+                                        "timestamp": obs_at,
+                                        "epoch": obs_ep,
+                                        "model": self.model,
+                                        "effort": self.effort,
+                                        "inputTokens": t_in,
+                                        "cachedInputTokens": t_cached,
+                                        "outputTokens": t_out,
+                                        "reasoningTokens": t_reas,
+                                        "totalTokens": t_tot,
+                                        "cumulativeTotalTokens": cum_tot,
+                                        "contextUsed": t_tot,
+                                        "contextWindow": eff_win,
+                                        "contextPct": t_ctx_pct,
+                                        "cacheHitPct": t_cache_pct,
+                                        "tools": list(self._pending_tools),
+                                        "rateLimits": rl_norm,
+                                    }
+                                )
+                                self._pending_tools = []
+                                if len(self.turns) > 500:
+                                    self.turns = self.turns[-500:]
+
+                        if rl_norm is not None:
+                            bucket = str(rl_norm.get("limitId") or "codex").lower().strip()
+                            self.rate_buckets[bucket] = _merge_codex_rate_limits(
+                                self.rate_buckets.get(bucket), obs_ep, obs_at, rl_norm)
+                            event = obs_ep, obs_at, rl_norm, turn_tokens
+                            self.rate_limit_events.append(event)
+                            if obs_ep >= now - 14 * 86400:
+                                self.rate_history.append(event)
+                            if len(self.rate_limit_events) > 500:
+                                del self.rate_limit_events[:-500]
+
+            except (ValueError, TypeError, OverflowError):
+                continue
 
         return changed
 
@@ -1168,6 +2996,7 @@ class CodexTranscriptState:
             "isRunning": running,
             "lastTaskEvent": self.last_task_event,
             "startedAt": self.started_at or _epoch_to_iso(self.started_epoch),
+            "startedEpoch": self.started_epoch,
             "updatedAt": eff_at,
             "updatedEpoch": eff_ep,
             "contextUsed": self.context_used,
@@ -1285,12 +3114,21 @@ class CodexMonitor:
             if st is None:
                 st = CodexTranscriptState(fp)
                 self._states_by_path[key] = st
-            st.update()
+            st.update(now)
         # Prune deleted files
         for stale in list(self._states_by_path.keys()):
             if stale not in live_keys:
                 del self._states_by_path[stale]
         return True
+
+    def outbound_signals(self) -> dict[str, tuple[dict[tuple[str, str], tuple[float, str]], list[OutboundInvocation]]]:
+        """Recorded (ids, invocations) per session ID, only for sessions that have any."""
+        with self._lock:
+            return {
+                st.session_id.lower(): (dict(st.outbound_ids), list(st.outbound_invocations))
+                for st in self._unique_states_locked()
+                if st.outbound_ids or st.outbound_invocations
+            }
 
     def _unique_states_locked(self) -> list[CodexTranscriptState]:
         by_sid: dict[str, CodexTranscriptState] = {}
@@ -1350,7 +3188,8 @@ class CodexMonitor:
         if size < 64:
             return None
         try:
-            with fp.open("rb") as f:
+            with _open_local_file(fp) as f:
+                st_stat = os.fstat(f.fileno())
                 head_bytes = f.read(16384)
                 is_utf16 = (
                     head_bytes.startswith((b"\xff\xfe", b"\xfe\xff"))
@@ -1369,7 +3208,7 @@ class CodexMonitor:
                         tail_len = min(size, 65536)
                         seek_pos = max(2, (size - tail_len) & ~1)
                         f.seek(seek_pos)
-                        tb = f.read()
+                        tb = f.read(65536)
                         if len(tb) % 2:
                             tb = tb[:-1]
                         tail = tb.decode(enc, errors="replace")
@@ -1385,7 +3224,7 @@ class CodexMonitor:
                         tail_bytes = f.read(tail_len)
                     head = head_bytes.decode("utf-8", errors="replace")
                     tail = tail_bytes.decode("utf-8", errors="replace")
-        except OSError:
+        except (OSError, ValueError):
             return None
         m_sid = re.search(
             r"session id:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})",
@@ -1416,16 +3255,13 @@ class CodexMonitor:
         if not user_title:
             user_title = f"{project_name or 'Codex'} ({fp.stem})"
 
-        tok_matches = re.findall(r"tokens used\s*\r?\n\s*([\d,]+)", tail)
+        tok_matches = re.findall(r"tokens used\s*\r?\n\s*(\d[\d,]*)", tail)
         has_finished_tokens = bool(tok_matches)
-        total_tokens = int(tok_matches[-1].replace(",", "")) if tok_matches else 0
         try:
-            st_stat = fp.stat()
-            started_ep = float(getattr(st_stat, "st_ctime", mtime) or mtime)
-            if started_ep > mtime:
-                started_ep = mtime
-        except OSError:
-            started_ep = mtime
+            total_tokens = int(tok_matches[-1].replace(",", "")) if tok_matches else 0
+        except (ValueError, OverflowError):
+            return None
+        started_ep = min(mtime, float(getattr(st_stat, "st_ctime", mtime) or mtime))
 
         return {
             "session_id": sid,
@@ -1441,10 +3277,12 @@ class CodexMonitor:
             "started_epoch": started_ep,
             "mtime": mtime,
             "task_file": str(fp),
+            # scratch/ may also hold logs of sessions started by another tool, so it is weaker evidence
+            "signal": "task_log" if fp.parent.name == "tasks" else "scratch_log",
         }
 
     def _scan_ephemeral_tasks_locked(self, now: float, force: bool = False) -> list[dict[str, Any]]:
-        if not self.brain_dir.exists() or not self.brain_dir.is_dir():
+        if not _safe_directory(self.brain_dir):
             self._ephemeral_items = []
             return []
         if not force and self._last_ephemeral_scan and (now - self._last_ephemeral_scan) < 2.5:
@@ -1456,7 +3294,7 @@ class CodexMonitor:
         try:
             with os.scandir(self.brain_dir) as convs:
                 for entry in convs:
-                    if not entry.is_dir():
+                    if not _safe_directory(entry.path):
                         continue
                     parent_ag_id = entry.name
                     scan_dirs = (
@@ -1464,16 +3302,16 @@ class CodexMonitor:
                         Path(entry.path) / "scratch",
                     )
                     for tasks_dir in scan_dirs:
-                        if not tasks_dir.is_dir():
+                        if not _safe_directory(tasks_dir):
                             continue
                         try:
                             with os.scandir(tasks_dir) as t_it:
                                 for tf in t_it:
-                                    if not tf.is_file() or not tf.name.endswith(".log"):
+                                    if not tf.name.endswith(".log"):
                                         continue
                                     try:
-                                        st = tf.stat()
-                                    except OSError:
+                                        _, st = _inspect_local(tf.path)
+                                    except (OSError, ValueError):
                                         continue
                                     if st.st_mtime < cutoff:
                                         continue
@@ -1483,9 +3321,12 @@ class CodexMonitor:
                                     if cached and cached[0] == st.st_mtime and cached[1] == st.st_size:
                                         parsed = cached[2]
                                     else:
-                                        parsed = self._parse_ephemeral_task_log(
-                                            Path(tf.path), parent_ag_id, st.st_mtime, st.st_size
-                                        )
+                                        try:
+                                            parsed = self._parse_ephemeral_task_log(
+                                                Path(tf.path), parent_ag_id, st.st_mtime, st.st_size
+                                            )
+                                        except (OSError, ValueError, TypeError, OverflowError):
+                                            continue
                                         self._ephemeral_cache[key] = (st.st_mtime, st.st_size, parsed)
                                     if parsed is not None:
                                         found.append(parsed)
@@ -1520,6 +3361,7 @@ class CodexMonitor:
             "cliVersion": ep["cli_version"],
             "sourceType": "ag_task_log",
             "parentAgId": ep["parent_ag_id"],
+            "parentAgSignal": ep["signal"],
             "accountId": account_id,
             "model": ep["model"],
             "effort": ep["effort"],
@@ -1527,6 +3369,7 @@ class CodexMonitor:
             "isRunning": running,
             "lastTaskEvent": "task_started" if running else "task_complete",
             "startedAt": _epoch_to_iso(started_ep),
+            "startedEpoch": started_ep,
             "updatedAt": _epoch_to_iso(mtime),
             "updatedEpoch": mtime,
             "contextUsed": 0,
@@ -1549,6 +3392,65 @@ class CodexMonitor:
             "agentRole": "",
             "isEphemeralLog": True,
         }
+
+    @staticmethod
+    def _detect_external_usage(
+        observations: list[tuple[float, dict[str, Any], int]],
+        activity: list[float | tuple[float, int]],
+        spans: list[tuple[float, float]],
+        tokens_per_pct: dict[str, float] | None = None,
+    ) -> tuple[int, float]:
+        """Count quota jumps that no local work explains. Returns (count, epoch of the latest one).
+
+        observations: (epoch, limits, turn tokens) of one account's primary bucket.
+        activity: epochs (or (epoch, tokens)) of local turns. spans: (start, end) intervals of opaque local work."""
+        observations = sorted(observations, key=lambda o: o[0])
+        # Bare timestamps (legacy callers) and task spans indicate work of unknown size.
+        points = sorted((a if isinstance(a, tuple) else (a, None) for a in activity), key=lambda a: a[0])
+        times = [p[0] for p in points]
+
+        def is_unexplained(start, end, turn_tokens, jump, min_tok_per_pct):
+            if end - start <= 2 or (turn_tokens > 0 and end - start < 120):
+                return False
+            local = 0
+            # Strictly after start (start < ep <= end): the turn at ep == start was already in high[0].
+            for ep, tokens in points[bisect_right(times, start):bisect_right(times, end)]:
+                if tokens is None:
+                    return False
+                local += tokens
+            if max(local, turn_tokens) >= jump * min_tok_per_pct:
+                return False
+            return not any(s <= end and e >= start for s, e in spans)
+
+        floors = {"primary": 25_000.0, "secondary": 80_000.0}
+        rates = tokens_per_pct or {}
+        jumps: set[float] = set()
+        for key, threshold in (("primary", 4.0), ("secondary", 2.0)):
+            observed_rate = float(rates.get(key) or 0.0)
+            # Allow up to ~6.7x higher quota cost per token than window average (uncached/reasoning bursts).
+            min_tok_per_pct = max(floors[key], 0.15 * observed_rate) if observed_rate > 0.0 else floors[key]
+            # Highest usage seen in the current reset window: (used %, epoch, resetsAt)
+            high: tuple[float, float, int] | None = None
+            for ep, limits, turn_tokens in observations:
+                window = limits.get(key)
+                if not _codex_window_valid(window):
+                    continue
+                used = float(window["usedPercent"])
+                resets = int(window.get("resetsAt") or 0)
+                if resets <= 0:
+                    continue
+                if high is None or resets > high[2] + _CODEX_RESET_TOLERANCE:
+                    high = (used, ep, resets)
+                    continue
+                # Late headers from parallel workers report an older window or a lower usage
+                if resets < high[2] - _CODEX_RESET_TOLERANCE or used < high[0]:
+                    continue
+                if used - high[0] >= threshold - 1e-6 and is_unexplained(
+                    high[1], ep, turn_tokens, used - high[0], min_tok_per_pct
+                ):
+                    jumps.add(ep)
+                high = (used, ep, resets)
+        return len(jumps), max(jumps, default=0.0)
 
     def get_snapshot(
         self,
@@ -1576,6 +3478,13 @@ class CodexMonitor:
             w7_cached = 0
             w7_out = 0
             w7_tot = 0
+            w7_ephemeral = 0
+
+            # Evidence for spotting quota used outside this device's logs, per account
+            cutoff_external = now - 14 * 86400.0
+            quota_obs: dict[str, list[tuple[float, dict[str, Any], int]]] = {a: [] for a in turns_by_acc}
+            local_activity: dict[str, list[tuple[float, int]]] = {a: [] for a in turns_by_acc}
+            local_spans: dict[str, list[tuple[float, float]]] = {a: [] for a in turns_by_acc}
 
             raw_items: dict[str, dict[str, Any]] = {}
             for st in states:
@@ -1583,48 +3492,75 @@ class CodexMonitor:
                 sess_acc = self._account_for_epoch(ref_ep, switches_sorted, active_account_id)
                 raw_items[st.session_id] = st.to_summary_dict(now, sess_acc)
 
-                # Attribute each turn & rate_limits observation to the Codex account active at its epoch
-                for trn in st.turns:
-                    t_ep = float(trn.get("epoch") or ref_ep)
-                    t_acc = self._account_for_epoch(t_ep, switches_sorted, active_account_id)
-                    t_tot_val = int(trn.get("totalTokens") or 0)
-                    if t_acc in turns_by_acc:
-                        turns_by_acc[t_acc].append((t_ep, t_tot_val))
-                    if t_ep >= cutoff_7d_global:
-                        w7_in += int(trn.get("inputTokens") or 0)
-                        w7_cached += int(trn.get("cachedInputTokens") or 0)
-                        w7_out += int(trn.get("outputTokens") or 0)
-                        w7_tot += t_tot_val
-                    rl = trn.get("rateLimits")
-                    if isinstance(rl, dict):
-                        latest_rl[t_acc] = _merge_codex_rate_limits(
-                            latest_rl.get(t_acc), t_ep, str(trn.get("timestamp") or ""), rl
-                        )
+                for hour, points in st.token_hours.items():
+                    if hour < int(cutoff_external // 3600):
+                        continue
+                    for t_ep, total, inp, cached, output in points:
+                        if t_ep > now + 30:
+                            continue
+                        aid = self._account_for_epoch(t_ep, switches_sorted, active_account_id)
+                        if aid in turns_by_acc:
+                            turns_by_acc[aid].append((t_ep, total))
+                            if total > 0:
+                                local_activity[aid].append((t_ep, total))
+                        if t_ep >= cutoff_7d_global:
+                            w7_in += inp
+                            w7_cached += cached
+                            w7_out += output
+                            w7_tot += total
 
-                # Also consider session's last_rate_limits (covers null-info token_count events)
-                if st.last_rate_limits is not None:
-                    rl_ep = st.last_rate_limits_epoch or ref_ep
-                    rl_acc = self._account_for_epoch(rl_ep, switches_sorted, active_account_id)
-                    latest_rl[rl_acc] = _merge_codex_rate_limits(
-                        latest_rl.get(rl_acc), rl_ep, st.last_rate_limits_at, st.last_rate_limits
-                    )
+                # Covers info=null events too, which have no turn of their own
+                for obs_ep, obs_at, rl, turn_tokens in st.rate_history:
+                    if obs_ep > now + 30:
+                        continue
+                    rl_acc = self._account_for_epoch(obs_ep, switches_sorted, active_account_id)
+                    latest_rl[rl_acc] = _merge_codex_rate_limits(latest_rl.get(rl_acc), obs_ep, obs_at, rl)
+                    if (
+                        rl_acc in quota_obs
+                        and obs_ep >= cutoff_external
+                        and _is_primary_codex_limit_id(rl.get("limitId") or "")
+                    ):
+                        quota_obs[rl_acc].append((obs_ep, rl, turn_tokens))
+
+                # Keep even a dormant bucket after its detailed readings age out.
+                for obs_ep, obs_at, rl in st.rate_buckets.values():
+                    if obs_ep >= cutoff_external or obs_ep > now + 30:
+                        continue
+                    aid = self._account_for_epoch(obs_ep, switches_sorted, active_account_id)
+                    latest_rl[aid] = _merge_codex_rate_limits(latest_rl.get(aid), obs_ep, obs_at, rl)
 
             # Merge Antigravity-spawned Codex task logs (covers --ephemeral & background codex exec runs)
             ephemeral_items = self._scan_ephemeral_tasks_locked(now, force=False)
             for ep in ephemeral_items:
+                if ep["mtime"] > now + 30:
+                    continue
                 esid = ep["session_id"]
                 if esid in raw_items:
                     # Attach parentAgId hint onto persisted JSONL item so Cross Runs links even if stdout was redirected
-                    if ep.get("parent_ag_id") and not raw_items[esid].get("parentAgId"):
+                    if ep.get("parent_ag_id") and (
+                        not raw_items[esid].get("parentAgId")
+                        or (ep["signal"] == "task_log" and raw_items[esid].get("parentAgSignal") == "scratch_log")
+                    ):
                         raw_items[esid]["parentAgId"] = ep["parent_ag_id"]
+                        raw_items[esid]["parentAgSignal"] = ep["signal"]
                     continue
                 ref_ep = float(ep["mtime"])
                 sess_acc = self._account_for_epoch(ref_ep, switches_sorted, active_account_id)
+                ep_tot = int(ep["total_tokens"] or 0)
+                if ep_tot > 0:
+                    if sess_acc in local_activity:
+                        local_activity[sess_acc].append((ref_ep, ep_tot))
+                elif sess_acc in local_spans:
+                    ep_start = float(ep.get("started_epoch") or 0.0)
+                    if ep_start <= 0.0 or ep_start >= ref_ep:
+                        ep_start = ref_ep - 600.0
+                    local_spans[sess_acc].append((ep_start, ref_ep))
                 raw_items[esid] = self._ephemeral_to_summary(ep, now, sess_acc)
-                if sess_acc in turns_by_acc and int(ep["total_tokens"] or 0) > 0:
-                    turns_by_acc[sess_acc].append((ref_ep, int(ep["total_tokens"])))
-                if ref_ep >= cutoff_7d_global and int(ep["total_tokens"] or 0) > 0:
-                    w7_tot += int(ep["total_tokens"])
+                if sess_acc in turns_by_acc and ep_tot > 0:
+                    turns_by_acc[sess_acc].append((ref_ep, ep_tot))
+                if ref_ep >= cutoff_7d_global and ep_tot > 0:
+                    w7_tot += ep_tot
+                    w7_ephemeral += ep_tot
                 if not available:
                     available = True
 
@@ -1636,26 +3572,34 @@ class CodexMonitor:
                 plan_type = ""
                 last_updated_at = ""
                 has_telemetry = False
+                limit_id = ""
+                reached_type = ""
+                snapshot_age: int | None = None
 
-                rem_5h = 100.0
-                used_5h = 0.0
+                rl = {}
+                rem_5h = used_5h = None
                 resets_5h = 0
                 exp_5h = False
                 win5_sec = 5 * 3600.0
 
-                rem_7d = 100.0
-                used_7d = 0.0
+                rem_7d = used_7d = None
                 resets_7d = 0
                 exp_7d = False
                 win7_sec = 7 * 86400.0
 
                 if rl_entry is not None:
-                    has_telemetry = True
-                    _obs_ep, last_updated_at, rl = rl_entry
+                    obs_ep, last_updated_at, rl = rl_entry
+                    has_telemetry = any(_codex_window_valid(rl.get(k)) for k in ("primary", "secondary"))
+                    if not has_telemetry:
+                        obs_ep, last_updated_at = 0, ""
                     plan_type = str(rl.get("planType") or "")
+                    limit_id = str(rl.get("limitId") or "")
+                    reached_type = str(rl.get("rateLimitReachedType") or "")
+                    if obs_ep > 0.0:
+                        snapshot_age = max(0, int(round(now - obs_ep)))
 
                     p = rl.get("primary")
-                    if isinstance(p, dict):
+                    if _codex_window_valid(p):
                         win5_sec = max(60.0, float(p.get("windowMinutes") or 300) * 60.0)
                         resets_5h = int(p.get("resetsAt") or 0)
                         exp_5h = bool(resets_5h > 0 and now >= resets_5h)
@@ -1667,7 +3611,7 @@ class CodexMonitor:
                             rem_5h = round(max(0.0, min(100.0, 100.0 - used_5h)), 1)
 
                     s = rl.get("secondary")
-                    if isinstance(s, dict):
+                    if _codex_window_valid(s):
                         win7_sec = max(60.0, float(s.get("windowMinutes") or 10080) * 60.0)
                         resets_7d = int(s.get("resetsAt") or 0)
                         exp_7d = bool(resets_7d > 0 and now >= resets_7d)
@@ -1689,11 +3633,25 @@ class CodexMonitor:
                 else:
                     cutoff_7d = now - 7 * 86400.0
 
+                cutoff_5h = min(now, max(now - win5_sec, cutoff_5h))
+                cutoff_7d = min(now, max(now - win7_sec, cutoff_7d))
                 acc_turns = turns_by_acc.get(aid) or []
                 tok_5h = sum(tot for ep, tot in acc_turns if ep >= cutoff_5h)
                 tok_7d = sum(tot for ep, tot in acc_turns if ep >= cutoff_7d)
                 turns_5h = sum(1 for ep, _tot in acc_turns if ep >= cutoff_5h)
                 turns_7d = sum(1 for ep, _tot in acc_turns if ep >= cutoff_7d)
+
+                tokens_per_pct = {
+                    "primary": (tok_5h / used_5h) if (used_5h is not None and used_5h >= 10.0 and tok_5h > 0) else 0.0,
+                    "secondary": (tok_7d / used_7d) if (used_7d is not None and used_7d >= 10.0 and tok_7d > 0) else 0.0,
+                }
+                jump_count, last_jump_ep = self._detect_external_usage(
+                    quota_obs.get(aid) or [],
+                    local_activity.get(aid) or [],
+                    local_spans.get(aid) or [],
+                    tokens_per_pct=tokens_per_pct,
+                )
+                external_reason = "gap_jump" if jump_count > 0 else ""
 
                 is_act = aid == active_account_id
                 accounts_out.append(
@@ -1703,7 +3661,19 @@ class CodexMonitor:
                         "active": is_act,
                         "isActive": is_act,
                         "planType": plan_type,
+                        "limitId": limit_id,
+                        "rateLimitReachedType": reached_type,
+                        "quotaSource": "local_jsonl",
+                        "snapshotAgeSeconds": snapshot_age,
+                        **_resolve_shared_account(
+                            acc.get("sharedMode"), jump_count > 0, jump_count,
+                            _epoch_to_iso(last_jump_ep), external_reason,
+                        ),
                         "hasTelemetry": has_telemetry,
+                        "hasPrimaryTelemetry": rem_5h is not None,
+                        "hasSecondaryTelemetry": rem_7d is not None,
+                        "primaryUpdatedAt": rl.get("primaryUpdatedAt") or None,
+                        "secondaryUpdatedAt": rl.get("secondaryUpdatedAt") or None,
                         "remaining5hPct": rem_5h,
                         "used5hPct": used_5h,
                         "resets5hAt": resets_5h,
@@ -1806,6 +3776,16 @@ class CodexMonitor:
                     "window7dCacheReadTokens": w7_cached,
                     "window7dCacheWriteTokens": 0,
                     "window7dOutputTokens": w7_out,
+                    # Ephemeral task logs only record a total, so it cannot appear in the breakdown above
+                    "window7dEphemeralTokens": w7_ephemeral,
+                    "window7dBreakdownTokens": w7_tot - w7_ephemeral,
+                    "ephemeralTokens": sum(
+                        int(x["totalTokens"]) for x in all_flat if x.get("isEphemeralLog")
+                    ),
+                    "window7dKind": "rolling_7d",
+                    "resetWindow7dTokens": next(
+                        (int(a["tokens7d"]) for a in accounts_out if a["isActive"]), 0
+                    ),
                     "cacheHitPct": sum_hit,
                 },
                 "conversations": conversations,
@@ -2130,6 +4110,7 @@ def _claude_account(raw: dict[str, Any]) -> dict[str, Any]:
         "warnThresholdPct": max(1.0, min(50.0, _claude_number(raw.get("warnThresholdPct"), 15.0))),
         "accountUuid": str(raw.get("accountUuid") or "").strip(),
         "organizationUuid": str(raw.get("organizationUuid") or "").strip(),
+        "sharedMode": _normalize_shared_mode(raw.get("sharedMode")),
     }
     for win in _CLAUDE_WINDOWS:
         limit = int(_claude_number(raw.get("limit" + win)))
@@ -2244,6 +4225,32 @@ def _claude_token_fields(counts: dict[str, Any]) -> None:
                   cacheHitPct=_claude_pct(counts["cacheReadTokens"], prompt))
 
 
+def _claude_reset(source):
+    for key in ("resetsAt", "resets_at"):
+        if key in source:
+            reset = int(_parse_epoch_value(source[key]))
+            return reset if reset > 0 else None
+    return 0  # Missing is a legitimate resetless reading.
+
+
+def _corrected_observations(samples, pct_key, now):
+    corrected = []
+    for row in sorted(samples, key=lambda o: o["at"]):
+        if row["at"] > now + 30:
+            continue
+        while (corrected and not row.get("isReset") and not corrected[-1].get("isReset")
+               and row["at"] - corrected[-1]["at"] <= 60
+               and _claude_number(row.get(pct_key)) > _claude_number(corrected[-1].get(pct_key))):
+            corrected.pop()
+        corrected.append(row)
+    return corrected
+
+
+def _confirmed_resets(events, win, now):
+    return sorted({reset for ep, window, reset in events or ()
+                   if window == win and ep <= now + 30 and ep < reset <= now})
+
+
 class ClaudeTranscriptState:
     """One append-only Claude Code transcript. A response can span many content records."""
 
@@ -2285,12 +4292,22 @@ class ClaudeTranscriptState:
         self._unpriced: set[str] = set()
         self._blocks: dict[str, dict[Any, tuple[str, list[str]]]] = {}
         self.rate_samples: list[tuple[float, str, float, int]] = []
+        self.quota_429_events: list[tuple[float, str, int]] = []  # (epoch, window, resets_at)
         self.model_usage: dict[str, dict[str, Any]] = {}
         self._cost_checkpoints: dict[int, float] = {}
         self._checkpoint_epochs: dict[int, float] = {}
         self._child_costs: dict[int, float] = {}
         self.cost_usd = 0.0
+        self.outbound = OutboundRecorder("claude")
         self._rebuild()
+
+    @property
+    def outbound_ids(self) -> dict[tuple[str, str], tuple[float, str]]:
+        return self.outbound.ids
+
+    @property
+    def outbound_invocations(self) -> list[OutboundInvocation]:
+        return self.outbound.invocations
 
     @property
     def title(self) -> str:
@@ -2305,6 +4322,8 @@ class ClaudeTranscriptState:
         return self.catalog.get(self.model) or _infer_context_window(self.model)
 
     def update(self) -> bool:
+        if self.outbound.rev != _cross_keywords(self.outbound.caller)[0]:
+            self.reset()  # a provider was (un)registered: old lines may now hold signals
         try:
             st = self.path.stat()
             if (st.st_size, st.st_mtime_ns) == (self.size, self.mtime_ns):
@@ -2327,6 +4346,7 @@ class ClaudeTranscriptState:
                         and b'"user"' not in raw
                         and b'"model_call"' not in raw
                         and b'"environment"' not in raw
+                        and b'"quotaLimits"' not in raw
                         and _CLAUDE_SKIP.search(raw)
                     ):
                         continue
@@ -2347,6 +4367,29 @@ class ClaudeTranscriptState:
         if not self.cwd and isinstance(cwd, str) and cwd.strip():
             self.cwd = cwd.strip()
             self.project_name = re.split(r"[\\/]", self.cwd.rstrip("\\/"))[-1] or self.project_name
+
+    def _consume_quota_429(self, rec: dict[str, Any], msg: dict[str, Any], ep: float) -> None:
+        """Record a rejected request's quotaLimits as an exact 0% remaining sample, once per record."""
+        for source in (rec, msg, rec.get("payload"), rec.get("data")):
+            if not isinstance(source, dict):
+                continue
+            limits = source.get("quotaLimits")
+            if not isinstance(limits, dict) or str(limits.get("status") or "").strip().lower() != "rejected":
+                continue
+            api_error = str(rec.get("apiError") or source.get("apiError") or "").strip().lower()
+            if (api_error != "usage_limit_reached" and rec.get("apiErrorStatus") != 429
+                    and source.get("apiErrorStatus") != 429):
+                continue
+            kind = str(limits.get("rateLimitType") or limits.get("rate_limit_type") or "").strip().lower()
+            win = {"five_hour": "5h", "seven_day": "7d", "weekly": "7d"}.get(kind)
+            if win is None:
+                continue
+            reset = _claude_reset(limits)
+            if reset is None or (reset and reset <= ep):
+                continue
+            self.rate_samples.append((ep, win, 100.0, reset))
+            self.quota_429_events.append((ep, win, reset))
+            return
 
     def _consume(self, rec: dict[str, Any]) -> None:
         kind = rec.get("type")
@@ -2387,9 +4430,10 @@ class ClaudeTranscriptState:
                     entry = limits.get(key)
                     if isinstance(entry, dict):
                         used = _claude_number(entry.get("used_percent", entry.get("usedPercent")), -1)
-                        reset = _parse_epoch_value(entry.get("resets_at", entry.get("resetsAt")))
-                        if used >= 0:
+                        reset = _claude_reset(entry)
+                        if used >= 0 and reset is not None and (not reset or reset > ep):
                             self.rate_samples.append((ep, win, min(100.0, used), int(reset)))
+        self._consume_quota_429(rec, msg, ep)
 
         if kind == "session-owner":
             self.account_uuid = str(rec.get("accountUuid") or "")
@@ -2405,6 +4449,9 @@ class ClaudeTranscriptState:
                 self._model_call(rec, att, parent_call, ep)
         elif kind == "user":
             content = msg.get("content")
+            for block in content if isinstance(content, list) else ():
+                if isinstance(block, dict) and block.get("type") == "tool_result":
+                    self.outbound.output(_flatten_text(block.get("content")), ep, str(block.get("tool_use_id") or ""))
             if not rec.get("isMeta") and not (isinstance(content, list) and content and all(
                     isinstance(b, dict) and b.get("type") == "tool_result" for b in content)):
                 self.prompt_count += 1
@@ -2485,8 +4532,13 @@ class ClaudeTranscriptState:
         if not isinstance(content, (list, str)):
             content = []
         text = _claude_preview(content)
-        tools = [b["name"] for b in content if isinstance(b, dict)
-                 and b.get("type") == "tool_use" and isinstance(b.get("name"), str)]
+        tool_blocks = [b for b in content if isinstance(b, dict)
+                       and b.get("type") == "tool_use" and isinstance(b.get("name"), str)]
+        tools = [b["name"] for b in tool_blocks]
+        for block in tool_blocks:
+            command, cwd = _tool_command(block["name"], block.get("input"))
+            self.outbound.call(block["name"], command, cwd or str(rec.get("cwd") or self.cwd), ep,
+                               str(block.get("id") or ""))
         if text or tools:
             blocks = self._blocks.setdefault(turn["messageId"], {})
             index = rec.get("apiBlockIndex")
@@ -2743,6 +4795,20 @@ class ClaudeMonitor:
             state.reconcile_child_costs(children.get(sid))
         return states
 
+    def outbound_signals(self) -> dict[str, tuple[dict[tuple[str, str], tuple[float, str]], list[OutboundInvocation]]]:
+        """Recorded (ids, invocations) per session ID, only for sessions that have any."""
+        with self._lock:
+            newest: dict[str, ClaudeTranscriptState] = {}
+            for state in self._states_by_path.values():
+                prev = newest.get(state.session_id)
+                if prev is None or state.mtime > prev.mtime:
+                    newest[state.session_id] = state
+            return {
+                sid.lower(): (dict(state.outbound_ids), list(state.outbound_invocations))
+                for sid, state in newest.items()
+                if state.outbound_ids or state.outbound_invocations
+            }
+
     @staticmethod
     def _build_cumulative(parent: dict[str, Any], subs: list[dict[str, Any]]) -> dict[str, Any]:
         members = [parent, *subs]
@@ -2766,12 +4832,21 @@ class ClaudeMonitor:
         prefix = []
         pos = running = 0
         numerator = denominator = 0.0
+        cycle = 0
         for i, later in enumerate(samples):
+            if i:
+                prev = samples[i - 1]
+                if (later.get("isReset") or later["remainingPct"] > prev["remainingPct"]
+                        or prev.get("planMultiplier", 1) != later.get("planMultiplier", 1)
+                        or 0 < (prev.get("resetsAt") or 0) <= later["at"]
+                        or (prev.get("resetsAt") and later.get("resetsAt")
+                            and prev["resetsAt"] != later["resetsAt"])):
+                    cycle = i
             while pos < len(ordered) and ordered[pos]["epoch"] <= later["at"]:
                 running += ordered[pos]["weightedTokens"]
                 pos += 1
             prefix.append(running)
-            for j in range(i):
+            for j in range(cycle, i):
                 earlier = samples[j]
                 drop = earlier["remainingPct"] - later["remainingPct"]
                 if drop < 2 or earlier["at"] >= later["at"]:
@@ -2788,12 +4863,117 @@ class ClaudeMonitor:
         return round(max(100_000, min(5_000_000_000, 100 * numerator / denominator)))
 
     @staticmethod
-    def _quota(acc, now, turns, rates, observations, active_id):
+    def _detect_external_usage(acc, now, all_turns_for_acc, observations_for_acc,
+                               events_429_for_acc) -> tuple[int, float, str]:
+        """Find quota use that this device's transcripts cannot explain.
+
+        Only two high-confidence signals count: a manual % drop without any local tokens, and a
+        429 while the calibrated estimate still had at least 20% left.
+        Returns (event count, epoch of the latest event, its reason)."""
+        events: set[tuple[float, str]] = set()
+        epochs: list[float] = []
+        ordered: list[dict[str, Any]] | None = None
+
+        def turns_between(start: float, end: float, include_start: bool = False) -> list[dict[str, Any]]:
+            nonlocal ordered, epochs
+            if ordered is None:
+                ordered = sorted(all_turns_for_acc or [], key=lambda t: float(t.get("epoch") or 0.0))
+                epochs = [float(t.get("epoch") or 0.0) for t in ordered]
+            lo = bisect_left(epochs, start) if include_start else bisect_right(epochs, start)
+            return ordered[lo:bisect_right(epochs, end)]
+
+        obs_by_win: dict[str, list[dict[str, Any]]] = {}
+        for win, max_span, threshold in (("5h", 18_000, 2.0), ("7d", 604_800, 1.5)):
+            samples = _corrected_observations(
+                (o for o in observations_for_acc or [] if o.get("window") == win), "remainingPct", now)
+            boundaries = _confirmed_resets(events_429_for_acc, win, now)
+            obs_by_win[win] = samples
+            fallback_mult = _claude_plan_multiplier(acc, win)
+            for a, b in zip(samples, samples[1:]):
+                if b.get("isReset"):
+                    continue
+                t_a, t_b = _claude_number(a.get("at")), _claude_number(b.get("at"))
+                dt = t_b - t_a
+                # Ignore rapid re-entries (<60s), which are typically manual typo corrections
+                if (dt < 60.0 or dt > max_span or t_b < now - 14 * 86400
+                        or any(t_a < reset <= t_b for reset in boundaries)):
+                    continue
+                # Observations on either side of a reset belong to different cycles
+                reset_a, reset_b = _claude_number(a.get("resetsAt")), _claude_number(b.get("resetsAt"))
+                if (reset_a > 0.0 and reset_a <= t_b) or (reset_b > 0.0 and t_a < reset_b - max_span - 60.0):
+                    continue
+                mult_a = _claude_number(a.get("planMultiplier")) or fallback_mult
+                mult_b = _claude_number(b.get("planMultiplier")) or fallback_mult
+                if abs(mult_a - mult_b) > 1e-6:
+                    continue
+                pct_a = _claude_number(a.get("remainingPct"), -1.0)
+                pct_b = _claude_number(b.get("remainingPct"), -1.0)
+                if pct_b < 0.0 or pct_a - pct_b < threshold - 1e-9:
+                    continue
+                # Turns of a model without a price weigh 0 but are still local activity
+                if sum(t.get("weightedTokens") or t.get("totalTokens") or 0 for t in turns_between(t_a, t_b)) > 0:
+                    continue
+                if ("weightedTokensAtObs" in a and "weightedTokensAtObs" in b
+                        and _claude_number(b["weightedTokensAtObs"]) > _claude_number(a["weightedTokensAtObs"])):
+                    continue
+                events.add((round(t_b, 3), "zero_token_drop"))
+
+        counted_cycles = set()
+        for ep_429, win, reset_429 in sorted(events_429_for_acc or []):
+            if win not in _CLAUDE_WINDOWS or not now - 14 * 86400 <= ep_429 <= now + 30:
+                continue
+            max_span = _CLAUDE_WINDOWS[win]
+            cutoff = ep_429 - max_span
+            samples = [o for o in obs_by_win[win] if _claude_number(o.get("at")) < ep_429]
+            cycle_start = max((o["resetsAt"] for o in samples if o.get("resetsAt")
+                               and cutoff <= o["resetsAt"] <= ep_429), default=cutoff)
+            prior = _confirmed_resets(events_429_for_acc, win, ep_429)
+            cycle_start = max(cycle_start, max(prior, default=0))
+            if reset_429 > 0:
+                cycle_start = max(cycle_start, reset_429 - max_span - 60.0)
+            cycle_before: list[dict[str, Any]] = []
+            for o in samples:
+                if o["at"] >= cycle_start:
+                    if o.get("isReset"):
+                        cycle_before.clear()
+                    if not o.get("resetsAt") or o["resetsAt"] > ep_429:
+                        cycle_before.append(o)
+            if not cycle_before:
+                continue  # without a baseline the default limit alone proves nothing
+            valid_before = cycle_before[-1]
+            recent_before = turns_between(cutoff, ep_429, include_start=True)
+            learned = ClaudeMonitor._learned_limit(cycle_before, recent_before)
+            limit_before = learned or acc["limit" + win]
+            since = [t for t in recent_before if t["epoch"] > valid_before["at"]]
+            if any(t.get("totalTokens", 0) > 0 and not t.get("weightedTokens") for t in since):
+                continue
+            delta_before = sum(t["weightedTokens"] for t in since)
+            if limit_before <= 0 or (not learned and delta_before / limit_before > 0.05):
+                continue
+            cycle_key = (win, reset_429 or valid_before["at"])
+            if cycle_key not in counted_cycles and valid_before["remainingPct"] - delta_before / limit_before * 100.0 >= 20.0:
+                counted_cycles.add(cycle_key)
+                events.add((round(ep_429, 3), "early_429"))
+
+        if not events:
+            return 0, 0.0, ""
+        latest_ep, latest_reason = max(events)
+        return len(events), latest_ep, latest_reason
+
+    @staticmethod
+    def _quota(acc, now, turns, rates, observations, active_id, shared_info=None, events_429=()):
         aid = acc["id"]
-        obs = [o for o in observations if o.get("accountId") == aid]
+        obs = [o for o in observations if o.get("accountId") == aid and o["at"] <= now + 30]
+        rates = {win: sample for win, sample in rates.items()
+                 if sample[0] <= now + 30 and sample[2] >= 0}
+        if shared_info is None:
+            shared_info = _resolve_shared_account(acc.get("sharedMode"), False)
+        shared = shared_info["sharedAccountEffective"]
+        last_sync = max((_claude_number(o.get("at")) for o in obs if not o.get("isReset")), default=0.0)
         out = {**acc, "active": aid == active_id, "isActive": aid == active_id,
                "observations": obs, "planType": acc["plan"], "hasTelemetry": bool(rates),
-               "planLabel": _CLAUDE_PLANS[acc["plan"]]["label"]}
+               "planLabel": _CLAUDE_PLANS[acc["plan"]]["label"],
+               **shared_info, "lastSyncAt": _epoch_to_iso(last_sync)}
         threshold = acc["warnThresholdPct"]
         sources = []
         for win, seconds in _CLAUDE_WINDOWS.items():
@@ -2806,6 +4986,11 @@ class ClaudeMonitor:
             # An expired reset also invalidates older observations with no expiry.
             cycle_start = max((o["resetsAt"] for o in samples if o.get("resetsAt")
                                and o["at"] <= now and cutoff <= o["resetsAt"] <= now), default=cutoff)
+            cycle_start = max(cycle_start, max(_confirmed_resets(events_429, win, now), default=0),
+                              max((o["at"] for o in samples if o.get("isReset") and o["at"] <= now), default=0))
+            epoch, used, reset = rates.get(win, (0, 0, 0))
+            if reset and epoch <= now and cutoff <= reset <= now:
+                cycle_start = max(cycle_start, reset)
             cycle = []
             for o in samples:
                 if cycle_start <= o["at"] <= now:
@@ -2814,11 +4999,12 @@ class ClaudeMonitor:
                     if not o.get("resetsAt") or o["resetsAt"] > now:
                         cycle.append(o)
             valid = cycle[-1] if cycle else None
-            learned = ClaudeMonitor._learned_limit(cycle, recent)
+            # Local tokens explain only part of a shared account's quota, so never learn from it.
+            learned = None if shared else ClaudeMonitor._learned_limit(cycle, recent)
             limit = learned or acc["limit" + win]
-            epoch, used, reset = rates.get(win, (0, 0, 0))
             expired = bool(reset and reset <= now)
-            if win in rates and epoch <= now and (reset > now or (not reset and epoch >= cutoff)):
+            if (win in rates and epoch >= cycle_start and (not valid or valid["at"] <= epoch)
+                    and (reset > now or not reset)):
                 source = "exact"
                 remaining = 100.0 - used
             elif valid:
@@ -2828,7 +5014,10 @@ class ClaudeMonitor:
                 reset, expired = int(valid.get("resetsAt") or 0), False
             else:
                 source = "budget" if acc["plan"] == "custom" else "uncalibrated"
-                remaining = 100.0 - weighted / limit * 100.0
+                current = sum(t["weightedTokens"] for t in recent if t["epoch"] >= cycle_start)
+                remaining = 100.0 - current / limit * 100.0
+                if epoch < cycle_start and not expired:
+                    reset = 0
             remaining = round(max(0.0, min(100.0, remaining)), 1)
             sources.append(source)
             out.update({
@@ -2911,9 +5100,13 @@ class ClaudeMonitor:
         observations: list[dict[str, Any]],
         now: float,
         costs: dict[str, dict[str, Any]] | None = None,
+        excluded_account_ids: set[str] | None = None,
+        events_429_by_acc=None,
     ) -> dict[str, Any]:
         """
         Plan-Normalize OLS estimator for Claude accounts (pure Python stdlib).
+
+        Shared accounts (excluded_account_ids) contribute neither pairs nor priors.
 
         Normalizes token deltas across Claude plans (pro=1, team=3, max-5x=5,
         enterprise=10, max-20x=20) to a Pro 1x reference base, honors reset
@@ -2921,6 +5114,9 @@ class ClaudeMonitor:
         weights + model-family multipliers anchored to cost-table priors.
         """
         eff_costs = costs if costs else _CLAUDE_DEFAULT_COSTS
+        excluded = {str(aid) for aid in excluded_account_ids or ()}
+        if excluded:
+            turns_by_acc = {aid: rows for aid, rows in turns_by_acc.items() if aid not in excluded}
         prior_weights, prior_mults = _claude_ols_priors(eff_costs, turns_by_acc)
 
         acc_by_id = {str(a["id"]): a for a in accounts}
@@ -2934,7 +5130,7 @@ class ClaudeMonitor:
             win = str(o.get("window") or "")
             at = _claude_number(o.get("at"), -1.0)
             pct = _claude_number(o.get("remainingPct"), -1.0)
-            if aid in acc_by_id and win in _CLAUDE_WINDOWS and 0.0 < at <= now + 60.0 and 0.0 <= pct <= 100.0:
+            if aid in acc_by_id and win in _CLAUDE_WINDOWS and 0.0 < at <= now + 30.0 and 0.0 <= pct <= 100.0:
                 valid_obs.append(o)
         valid_obs.sort(key=lambda o: _claude_number(o.get("at")))
 
@@ -2955,13 +5151,14 @@ class ClaudeMonitor:
         for win, max_span in _CLAUDE_WINDOWS.items():
             by_acc: dict[str, list[dict[str, Any]]] = {}
             for o in valid_obs:
-                if o.get("window") == win:
+                if o.get("window") == win and str(o["accountId"]) not in excluded:
                     by_acc.setdefault(str(o["accountId"]), []).append(o)
 
             for aid, acc_obs in by_acc.items():
                 acc_obj = acc_by_id.get(aid)
                 fallback_mult = _claude_plan_multiplier(acc_obj, win)
                 epochs, acc_turns = sorted_turns.get(aid, ([], []))
+                boundaries = _confirmed_resets((events_429_by_acc or {}).get(aid), win, now)
 
                 for i in range(1, len(acc_obs)):
                     a, b = acc_obs[i - 1], acc_obs[i]
@@ -2971,7 +5168,7 @@ class ClaudeMonitor:
                     t_a = _claude_number(a.get("at"))
                     t_b = _claude_number(b.get("at"))
                     dt = t_b - t_a
-                    if dt <= 0.0 or dt > max_span:
+                    if dt <= 0.0 or dt > max_span or any(t_a < r <= t_b for r in boundaries):
                         continue
                     # Honor expired resets: if a's window expired before b, they are different cycles
                     reset_a = _claude_number(a.get("resetsAt"))
@@ -3225,7 +5422,7 @@ class ClaudeMonitor:
             fit_pct = 0.0
 
         non_reset_obs = [o for o in valid_obs if not o.get("isReset")]
-        obs_count = len(non_reset_obs)
+        obs_count = sum(o["accountId"] not in excluded for o in non_reset_obs)
         has_learned = total_pairs >= 1 and (pro_base_5h > 0 or pro_base_7d > 0)
         status = "learned" if has_learned else "insufficient"
 
@@ -3251,6 +5448,8 @@ class ClaudeMonitor:
         return {
             "status": status,
             "canApply": has_learned,
+            "hasLearnedLimit": has_learned,
+            "totalHistoryCount": len(valid_obs),
             "basePlan": "pro",
             "observationCount": obs_count,
             "totalObservationCount": len(valid_obs),
@@ -3265,6 +5464,8 @@ class ClaudeMonitor:
             "tokenWeights": token_weights,
             "modelMultipliers": model_multipliers,
             "anchorFamily": anchor_family,
+            "excludedSharedAccountIds": sorted(excluded),
+            "excludedSharedCount": len(excluded),
             "recent": recent_obs,
         }
 
@@ -3280,6 +5481,7 @@ class ClaudeMonitor:
             turns = {a["id"]: [] for a in accounts}
             all_turns = {a["id"]: [] for a in accounts}
             rates = {a["id"]: {} for a in accounts}
+            events_429 = {a["id"]: [] for a in accounts}
             models = {}
             cutoff_7d = now - _CLAUDE_WINDOWS["7d"]
             w7_in = w7_cw = w7_cr = w7_out = w7_tot = 0
@@ -3297,9 +5499,17 @@ class ClaudeMonitor:
                         if aid in turns:
                             turns[aid].append(t)
                 for ep, win, used, reset in state.rate_samples:
+                    if ep > now + 30:
+                        continue
                     samples = rates.get(resolve(state, ep))
                     if samples is not None and (win not in samples or ep >= samples[win][0]):
                         samples[win] = (ep, used, reset)
+                for event in state.quota_429_events:
+                    if event[0] > now + 30:
+                        continue
+                    acc_events = events_429.get(resolve(state, event[0]))
+                    if acc_events is not None:
+                        acc_events.append(event)
                 for model, usage in state.model_usage.items():
                     row = models.setdefault(model, {"model": model, "sessions": 0,
                                                    "turns": 0, "costUsd": 0.0, **dict.fromkeys(_CLAUDE_COUNTS, 0)})
@@ -3309,9 +5519,17 @@ class ClaudeMonitor:
             for row in models.values():
                 row["costUsd"] = round(row["costUsd"], 6)
             obs_list = claude_observations or []
+            sharing = {}
+            for a in accounts:
+                aid = a["id"]
+                count, last_ep, reason = self._detect_external_usage(
+                    a, now, all_turns[aid], [o for o in obs_list if o.get("accountId") == aid], events_429[aid])
+                sharing[aid] = _resolve_shared_account(
+                    a["sharedMode"], count > 0, count, _epoch_to_iso(last_ep), reason)
+            excluded_ids = {aid for aid, info in sharing.items() if info["sharedAccountEffective"]}
             quotas = [self._quota(a, now, turns[a["id"]], rates[a["id"]], obs_list,
-                                  active_account_id) for a in accounts]
-            ols_estimate = self._ols_estimate(accounts, all_turns, obs_list, now, self._costs)
+                                  active_account_id, sharing[a["id"]], events_429[a["id"]]) for a in accounts]
+            ols_estimate = self._ols_estimate(accounts, all_turns, obs_list, now, self._costs, excluded_ids, events_429)
             active = next(a for a in quotas if a["active"])
             running = sum(i["isRunning"] for i in items.values())
             active_ctx = sum(int(i["contextUsed"]) for i in items.values() if i["isRunning"])
@@ -3409,57 +5627,73 @@ def _detect_claude_projects(claude_dir: Path) -> dict[str, Any]:
 
 
 def _is_disallowed_unc_path(raw: str) -> bool:
-    """Reject outbound SMB/UNC and device paths (\\\\server\\share, \\\\.\\..., \\\\?\\GLOBALROOT\\...) except local drives and local WSL."""
-    s = str(raw or "").strip()
-    if not s:
-        return False
-    norm = s.replace("/", "\\")
-    if not norm.startswith("\\\\"):
-        return False
-    low = norm.lower()
-    if low.startswith("\\\\?\\"):
-        rest = low[4:]
-        if rest.startswith("unc\\"):
-            unc_rest = rest[4:]
-            if (
-                unc_rest.startswith("wsl.localhost\\")
-                or unc_rest.startswith("wsl$\\")
-                or unc_rest in ("wsl.localhost", "wsl$")
-            ):
-                return False
-            return True
-        # Only allow extended-length local drive paths: \\?\C:\...
-        if len(rest) >= 3 and rest[0].isascii() and rest[0].isalpha() and rest[1:3] == ":\\":
-            return False
+    norm = str(raw or "").strip().replace("\\", "/")
+    return norm.startswith(("//", "/??/")) or norm == "/??"
+
+
+_DEVICE_NAME = re.compile(r"(?:NUL|CON|CONIN\$|CONOUT\$|PRN|AUX|COM[\d¹²³]|LPT[\d¹²³])", re.I)
+
+
+def _unsafe_path(raw: str) -> bool:
+    if not raw or "\x00" in raw or _is_disallowed_unc_path(raw):
         return True
-    if (
-        low.startswith("\\\\wsl.localhost\\")
-        or low.startswith("\\\\wsl$\\")
-        or low in ("\\\\wsl.localhost", "\\\\wsl$")
-    ):
+    norm = raw.replace("\\", "/")
+    if re.match(r"^/(?:dev|proc|sys)(?:/|$)", norm, re.I):
+        return True
+    for part in re.sub(r"^[A-Za-z]:/", "", norm).split("/"):
+        if part == ".." or ":" in part or _DEVICE_NAME.fullmatch(part.split(".", 1)[0].rstrip()):
+            return True
+    return False
+
+
+def _inspect_local(raw, *, directory=False):
+    """Check ancestors before descendants. Never resolve through a link or reparse point."""
+    def walk(path):
+        if _unsafe_path(str(path)):
+            raise ValueError("Unsafe local path")
+        for component in (*reversed(path.parents), path):
+            st = os.lstat(component)
+            if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
+                raise ValueError("Links and junctions are not allowed")
+            if component != path and not stat.S_ISDIR(st.st_mode):
+                raise ValueError("Invalid ancestor")
+        if not (stat.S_ISDIR if directory else stat.S_ISREG)(st.st_mode):
+            raise ValueError("Unexpected file type")
+        return st
+
+    name = str(raw).strip()
+    if _unsafe_path(name):
+        raise ValueError("Unsafe local path")
+    path = Path(name).expanduser().absolute()
+    st = walk(path)
+    real = os.path.realpath(path)
+    if _unsafe_path(real):
+        raise ValueError("Unsafe resolved path")
+    if real != str(path):
+        st = walk(Path(real))
+    return real, st
+
+
+@contextmanager
+def _open_local_file(path):
+    real, expected = _inspect_local(path)
+    with open(real, "rb") as stream:
+        actual = os.fstat(stream.fileno())
+        if not stat.S_ISREG(actual.st_mode) or not os.path.samestat(actual, expected):
+            raise ValueError("File changed during inspection")
+        yield stream
+
+
+def _safe_directory(raw):
+    try:
+        _inspect_local(raw, directory=True)
+        return True
+    except (OSError, ValueError, RuntimeError):
         return False
-    return True
 
 
 def _is_disallowed_custom_path(raw: str) -> bool:
-    """Reject raw UNC/SMB paths AND local symlinks/junctions whose resolved target is a disallowed UNC/SMB path."""
-    if _is_disallowed_unc_path(raw):
-        return True
-    s = str(raw or "").strip()
-    if not s:
-        return False
-    try:
-        expanded = Path(s).expanduser()
-        real_str = os.path.realpath(str(expanded))
-        if _is_disallowed_unc_path(real_str):
-            return True
-        if expanded.exists() or expanded.is_symlink():
-            resolved_str = str(expanded.resolve())
-            if _is_disallowed_unc_path(resolved_str):
-                return True
-    except OSError:
-        return True
-    return False
+    return bool(raw) and not _safe_directory(raw)
 
 
 def _default_provider_sources() -> dict[str, dict[str, str]]:
@@ -3492,26 +5726,26 @@ def _resolve_provider_candidate(provider: str, raw_dir: Path) -> Path:
     try:
         if provider == "antigravity":
             c1 = raw_dir / "antigravity" / "brain"
-            if c1.is_dir():
+            if _safe_directory(c1):
                 return c1
             c2 = raw_dir / "brain"
-            if c2.is_dir():
+            if _safe_directory(c2):
                 return c2
             return raw_dir
         if provider == "codex":
             c1 = raw_dir / "sessions"
-            if c1.is_dir():
+            if _safe_directory(c1):
                 return c1
             return raw_dir
         if provider == "claude":
             c1 = raw_dir / "projects"
-            if c1.is_dir():
+            if _safe_directory(c1):
                 return c1
             c2 = raw_dir / "claude" / "projects"
-            if c2.is_dir():
+            if _safe_directory(c2):
                 return c2
             c3 = raw_dir / "claude"
-            if c3.is_dir():
+            if _safe_directory(c3):
                 return c3
             return raw_dir
     except OSError:
@@ -3730,10 +5964,6 @@ def _find_alt_provider_dir(provider: str) -> tuple[Path, str, int] | None:
     return None
 
 
-_CLAUDE_SPAWN_RE = re.compile(
-    rb"(?:\bclaude(?:\.exe)?\s+session(?:[ _-]?id)?|\"session_id\"|--session-id|--resume)"
-    rb"[\s\\'\x22:=]+(" + UUID_RE.pattern.encode() + rb")\b", re.I
-)
 _CLAUDE_COMMAND = re.compile(r"""\bclaude(?:\.exe)?\b["']?(?=\s|$|\|)""", re.I)
 _CLAUDE_CWD = re.compile(
     r"""(?:\bcd(?:\s+/d)?|\b(?:Set|Push)-Location(?:\s+(?:-LiteralPath|-Path))?|--cwd)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))""", re.I
@@ -3764,6 +5994,7 @@ class TranscriptState:
 
     __slots__ = (
         "conv_id",
+        "line_index", "_full_cursor", "_pending_calls",
         "path",
         "offset",
         "size",
@@ -3792,14 +6023,21 @@ class TranscriptState:
         "child_label",
         "parent_id_hint",
         "spawned_child_ids",
-        "spawned_claude_ids",
         "claude_invocations",
-        "spawned_codex_ids",
         "killed_swarm_workers",
         "killed_child_ids",
         "history",
         "pending_ledger_turns",
+        "outbound",
     )
+
+    @property
+    def outbound_ids(self) -> dict[tuple[str, str], tuple[float, str]]:
+        return self.outbound.ids
+
+    @property
+    def outbound_invocations(self) -> list[OutboundInvocation]:
+        return self.outbound.invocations
 
     def __init__(self, conv_id: str, path: Path) -> None:
         self.conv_id = conv_id
@@ -3831,13 +6069,15 @@ class TranscriptState:
         self.child_label = ""
         self.parent_id_hint = ""
         self.spawned_child_ids: set[str] = set()
-        self.spawned_claude_ids: set[str] = set()
         self.claude_invocations: list[tuple[float, str, str]] = []
-        self.spawned_codex_ids: set[str] = set()
         self.killed_swarm_workers: set[str] = set()
         self.killed_child_ids: set[str] = set()
         self.history: list[dict[str, Any]] = []
         self.pending_ledger_turns: list[dict[str, Any]] = []
+        self.outbound = OutboundRecorder("antigravity")
+        self.line_index = 0
+        self._full_cursor = (None, 0, 0)
+        self._pending_calls = []
 
     def reset(self) -> None:
         self.offset = 0
@@ -3867,13 +6107,79 @@ class TranscriptState:
         self.child_label = ""
         self.parent_id_hint = ""
         self.spawned_child_ids = set()
-        self.spawned_claude_ids.clear()
         self.claude_invocations.clear()
-        self.spawned_codex_ids = set()
         self.killed_swarm_workers = set()
         self.killed_child_ids = set()
         self.history = []
         self.pending_ledger_turns = []
+        self.outbound = OutboundRecorder("antigravity")
+        self.line_index = 0
+        self._full_cursor = (None, 0, 0)
+        self._pending_calls = []
+
+    def _full_tool_calls(self, rec, index):
+        calls = rec.get("tool_calls") or []
+        if "tool_calls" not in (rec.get("truncated_fields") or ()) and not any(
+            isinstance(tc, dict) and tc.get("name") == "run_command"
+            and "<truncated " in str(tc.get("args") or "") for tc in calls
+        ):
+            return calls
+        # Requests are in physical line order. A single forward cursor suffices even
+        # for huge sibling files, including gaps with very large GENERIC records.
+        try:
+            with _open_local_file(self.path.with_name("transcript_full.jsonl")) as stream:
+                st = os.fstat(stream.fileno())
+                identity = st.st_dev, st.st_ino
+                previous, line, offset = self._full_cursor
+                if previous != identity or index < line or offset > st.st_size:
+                    line = offset = 0
+                stream.seek(offset)
+                while line <= index:
+                    data = stream.readline(4 * 1024 * 1024)
+                    if not data:
+                        return calls
+                    oversized = not data.endswith(b"\n")
+                    while not data.endswith(b"\n"):
+                        data = stream.readline(65536)
+                        if not data:
+                            return calls
+                    line += 1
+                    self._full_cursor = identity, line, stream.tell()
+                if oversized:
+                    return calls
+                full = json.loads(data)
+                if (isinstance(full, dict) and full.get("type") == "PLANNER_RESPONSE"
+                        and full.get("step_index") == rec.get("step_index")
+                        and isinstance(full.get("tool_calls"), list)):
+                    return full["tool_calls"]
+        except (OSError, ValueError, RecursionError):
+            pass
+        return calls
+
+    def _record_cross_step(self, rec, index):
+        kind = rec.get("type")
+        epoch = _iso_to_epoch(rec.get("created_at"))
+        if kind == "PLANNER_RESPONSE":
+            calls = self._full_tool_calls(rec, index)
+            self._pending_calls.clear()
+            for pos, tc in enumerate(calls):
+                if not isinstance(tc, dict):
+                    continue
+                call_id = str(tc.get("id") or tc.get("call_id") or tc.get("tool_call_id") or f"{index}:{pos}")
+                name = str(tc.get("name") or "")
+                command, cwd = _tool_command(name, tc.get("args"))
+                self.outbound.call(name, command, cwd, epoch, call_id)
+                self._pending_calls.append(call_id)
+            return calls
+        if kind in ("GENERIC", "TOOL_OUTPUT", "TOOL_RESULT", "COMMAND_OUTPUT"):
+            call_id = str(rec.get("tool_call_id") or rec.get("call_id") or rec.get("toolCallId") or "")
+            if not call_id and self._pending_calls:
+                call_id = self._pending_calls[0]
+            if call_id in self._pending_calls:
+                self._pending_calls.remove(call_id)
+            if call_id or kind != "GENERIC" or "output" in rec:
+                self.outbound.output(_flatten_text(rec), epoch, call_id)
+        return []
 
     def update(self) -> bool:
         """Read only newly appended lines from transcript.jsonl. Returns True if changed."""
@@ -3882,14 +6188,28 @@ class TranscriptState:
         except OSError:
             return False
 
-        if st.st_size == self.size and st.st_mtime_ns == self.mtime_ns:
-            return False
-
+        changed = False
         if st.st_size < self.offset:
             self.reset()
-
-        changed = False
         try:
+            if self.outbound.rev != _cross_keywords("antigravity")[0]:
+                # Rebuild signals only. Turn counters and pending ledger writes stay intact.
+                with self.path.open("rb") as stream:
+                    self.outbound = OutboundRecorder("antigravity")
+                    self._pending_calls.clear()
+                    for index, line in enumerate(stream):
+                        if index >= self.line_index:
+                            break
+                        if b'"PLANNER_RESPONSE"' in line or _has_cross_keyword(line, "antigravity") or self._pending_calls:
+                            try:
+                                rec = json.loads(line)
+                            except ValueError:
+                                continue
+                            if isinstance(rec, dict):
+                                self._record_cross_step(rec, index)
+                changed = True
+            if st.st_size == self.size and st.st_mtime_ns == self.mtime_ns:
+                return changed
             with self.path.open("rb") as f:
                 f.seek(self.offset)
                 raw = f.read()
@@ -3899,7 +6219,7 @@ class TranscriptState:
         if not raw:
             self.size = st.st_size
             self.mtime_ns = st.st_mtime_ns
-            return False
+            return changed
 
         # Only consume complete newline-terminated lines so partial writes aren't corrupted
         last_nl = raw.rfind(b"\n")
@@ -3911,7 +6231,9 @@ class TranscriptState:
         self.size = st.st_size
         self.mtime_ns = st.st_mtime_ns
 
-        for line_bytes in chunk.splitlines():
+        for line_bytes in chunk.split(b"\n")[:-1]:
+            index = self.line_index
+            self.line_index += 1
             if not line_bytes.strip():
                 continue
             # Lightweight UUID scan on raw bytes for parent->child link discovery (even in Disk Mode)
@@ -3928,38 +6250,15 @@ class TranscriptState:
                             self.spawned_child_ids.add(u)
                 except Exception:
                     pass
-            # Incremental deterministic Codex CLI session-id detection (zero overhead on normal lines)
-            if (
-                b"session id:" in line_bytes
-                or (
-                    (
-                        b"Session" in line_bytes
-                        or b"SESSION" in line_bytes
-                        or b"ID:" in line_bytes
-                        or b"Id:" in line_bytes
-                    )
-                    and b"session id:" in line_bytes.lower()
-                )
-            ):
-                try:
-                    txt_cdx = line_bytes.decode("utf-8", errors="ignore")
-                    for cu in _CODEX_SPAWN_RE.findall(txt_cdx):
-                        cu_low = cu.lower()
-                        if cu_low != self.conv_id.lower():
-                            self.spawned_codex_ids.add(cu_low)
-                except Exception:
-                    pass
-            if (b"claude" in line_bytes or b"Claude" in line_bytes or b"session_id" in line_bytes
-                    or b"--session-id" in line_bytes or b"--resume" in line_bytes):
-                for match in _CLAUDE_SPAWN_RE.finditer(line_bytes):
-                    sid = match[1].decode().lower()
-                    if sid != self.conv_id.lower():
-                        self.spawned_claude_ids.add(sid)
+            cross_output = _has_cross_keyword(line_bytes, "antigravity")
+            if not cross_output and self._pending_calls and b'"GENERIC"' in line_bytes:
+                self._pending_calls.pop(0)
             # Fast pre-filter: skip heavy json.loads on large GENERIC tool-output lines
             need_sys = not (self.detected_kind and self.parent_id_hint and self.child_label)
             if (
                 b'"PLANNER_RESPONSE"' not in line_bytes
                 and b'"USER_INPUT"' not in line_bytes
+                and not cross_output
                 and (not need_sys or b'"SYSTEM_MESSAGE"' not in line_bytes)
             ):
                 self.step_count += 1
@@ -3972,6 +6271,9 @@ class TranscriptState:
             except json.JSONDecodeError:
                 continue
 
+            if not isinstance(rec, dict):
+                continue
+            calls = self._record_cross_step(rec, index)
             changed = True
             self.step_count += 1
             step_type = rec.get("type", "") or ""
@@ -4039,7 +6341,7 @@ class TranscriptState:
                 if self.base_instructions_tokens == 0 and (inp + cache) > 0:
                     self.base_instructions_tokens = inp + cache
 
-                tool_calls = rec.get("tool_calls") or []
+                tool_calls = calls
                 tools = [
                     str(tc.get("name", ""))
                     for tc in tool_calls
@@ -4330,10 +6632,11 @@ class MonitorEngine:
             os.environ.get("ANTIGRAVITY_LS_ADDRESS", "")
         )
         self.csrf_token = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._codex_monitor = CodexMonitor(self.codex_dir, brain_dir=self.brain_dir)
         self._claude_monitor = ClaudeMonitor(claude_dir)
-        self._discovery_raw_cache: tuple[float, dict[str, dict[str, Any]]] | None = None
+        self._source_revision = 0
+        self._discovery_raw_cache = None
         self._transcripts: dict[str, TranscriptState] = {}
         self._conv_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._last_api_convs: tuple[float, list[dict[str, Any]]] | None = None
@@ -4634,6 +6937,7 @@ class MonitorEngine:
                     "offset7d": 0,
                     "offset5hAt": 0.0,
                     "offset7dAt": 0.0,
+                    "sharedMode": "auto",
                 }
                 for i in range(1, 5)
             ],
@@ -4641,7 +6945,7 @@ class MonitorEngine:
             "observations": [],
             "tabOrder": list(DEFAULT_TAB_ORDER),
             "activeTab": DEFAULT_ACTIVE_TAB,
-            "codexAccounts": [{"id": "codex-1", "name": "Codex 1"}],
+            "codexAccounts": [{"id": "codex-1", "name": "Codex 1", "sharedMode": "auto"}],
             "codexActiveAccountId": "codex-1",
             "codexSwitches": [{"at": now, "accountId": "codex-1"}],
             **self._claude_defaults({}, now),
@@ -4684,9 +6988,11 @@ class MonitorEngine:
                     continue
                 seen_ids.add(cid)
                 name = str(item.get("name") or cid).strip()[:40] or cid
-                clean_codex.append({"id": cid, "name": name})
+                clean_codex.append({
+                    "id": cid, "name": name, "sharedMode": _normalize_shared_mode(item.get("sharedMode")),
+                })
         if not clean_codex:
-            clean_codex = [{"id": "codex-1", "name": "Codex 1"}]
+            clean_codex = [{"id": "codex-1", "name": "Codex 1", "sharedMode": "auto"}]
             seen_ids = {"codex-1"}
         data["codexAccounts"] = clean_codex
 
@@ -4768,8 +7074,9 @@ class MonitorEngine:
                     and ("claudeAccounts" not in data or _valid_acc_list(data["claudeAccounts"]))
                 ):
                     for acc in data["accounts"]:
-                        if isinstance(acc, dict) and acc.get("plan") not in PLAN_BY_ID:
+                        if acc.get("plan") not in PLAN_BY_ID:
                             acc["plan"] = "pro"
+                        acc["sharedMode"] = _normalize_shared_mode(acc.get("sharedMode"))
                     valid_ids = {
                         a["id"] for a in data["accounts"] if isinstance(a, dict) and a.get("id")
                     }
@@ -4992,10 +7299,51 @@ class MonitorEngine:
                 self._invalidate_caches()
             return {"ok": True, "activeAccountId": account_id}
 
+    @staticmethod
+    def _account_patch_error(payload, *, adding=False, codex=False):
+        if adding and ("accountId" in payload or "id" in payload):
+            return "Account IDs are assigned automatically"
+        if "sharedMode" in payload and _shared_mode_error(payload["sharedMode"]):
+            return _shared_mode_error(payload["sharedMode"])
+        if "name" in payload and (not isinstance(payload["name"], str) or not payload["name"].strip()):
+            return "Invalid account name"
+        if "plan" in payload and (codex or not isinstance(payload["plan"], str)
+                                  or payload["plan"].strip() not in PLAN_BY_ID):
+            return "Invalid plan"
+        for key in ("limit5h", "limit7d"):
+            if key in payload:
+                value = payload[key]
+                try:
+                    if (codex or isinstance(value, bool) or not 0 < int(value) <= 2**53 - 1
+                            or isinstance(value, float) and not value.is_integer()):
+                        return f"Invalid {key}"
+                except (ValueError, TypeError, OverflowError):
+                    return f"Invalid {key}"
+        return ""
+
+    def _commit_candidate(self, candidate, *, learn=False, manual=None):
+        """Called under the engine lock. Learning must never expose uncommitted accounts."""
+        if learn or manual:
+            view = copy.copy(self)
+            view._accounts_cfg = candidate
+            if learn:
+                view._apply_learned_to_cfg(view._analyze_observations(), manual)
+            else:
+                view._reanchor_active_offsets()
+        if not self._save_accounts_cfg(candidate):
+            return False
+        self._accounts_cfg = candidate
+        self._invalidate_caches()
+        return True
+
     def add_codex_account(self, payload: dict[str, Any]) -> dict[str, Any]:
         """POST /api/codex/accounts/add — Create a new Codex account profile (1-16 dynamic)."""
+        error = self._account_patch_error(payload, adding=True, codex=True)
+        if error:
+            return {"ok": False, "error": error}
         with self._lock:
-            accounts = list(self._accounts_cfg.get("codexAccounts") or [])
+            candidate_cfg = copy.deepcopy(self._accounts_cfg)
+            accounts = candidate_cfg.setdefault("codexAccounts", [])
             if len(accounts) >= self.MAX_ACCOUNTS:
                 return {"ok": False, "error": f"En fazla {self.MAX_ACCOUNTS} Codex hesabı eklenebilir"}
 
@@ -5016,52 +7364,43 @@ class MonitorEngine:
                     name_num += 1
                 raw_name = f"Codex {name_num}"
 
-            new_acc = {"id": new_id, "name": raw_name}
-            new_accounts = [dict(a) for a in accounts] + [new_acc]
-            candidate_cfg = dict(self._accounts_cfg)
-            candidate_cfg["codexAccounts"] = new_accounts
-            new_active_id = self._accounts_cfg.get("codexActiveAccountId")
-            new_switches = list(self._accounts_cfg.get("codexSwitches") or [])
-            if not new_active_id:
-                new_active_id = new_id
-                new_switches.append({"at": time.time(), "accountId": new_id})
-                if len(new_switches) > MAX_SWITCH_HISTORY:
-                    new_switches = new_switches[-MAX_SWITCH_HISTORY:]
-                candidate_cfg["codexActiveAccountId"] = new_active_id
-                candidate_cfg["codexSwitches"] = new_switches
-            if not self._save_accounts_cfg(candidate_cfg):
-                return {"ok": False, "error": "Yeni Codex hesabı diske kaydedilemedi"}
-            self._accounts_cfg["codexAccounts"] = new_accounts
-            if not self._accounts_cfg.get("codexActiveAccountId"):
-                self._accounts_cfg["codexActiveAccountId"] = new_active_id
-                self._accounts_cfg["codexSwitches"] = new_switches
-            self._invalidate_caches()
+            new_acc = {
+                "id": new_id, "name": raw_name,
+                "sharedMode": _normalize_shared_mode(payload.get("sharedMode")),
+            }
+            accounts.append(new_acc)
+            if not candidate_cfg.get("codexActiveAccountId"):
+                candidate_cfg["codexActiveAccountId"] = new_id
+                switches = candidate_cfg.setdefault("codexSwitches", [])
+                switches.append({"at": time.time(), "accountId": new_id})
+                del switches[:-MAX_SWITCH_HISTORY]
+            if not self._commit_candidate(candidate_cfg):
+                return {"ok": False, "error": "Codex account could not be saved"}
             return {"ok": True, "account": dict(new_acc)}
 
     def update_codex_account(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """POST /api/codex/accounts/update — Rename a Codex account profile."""
+        """POST /api/codex/accounts/update — Rename a Codex account and/or set its sharedMode."""
         acc_id = str(payload.get("accountId") or payload.get("id") or "").strip()
         if not acc_id:
             return {"ok": False, "error": "accountId required"}
-        new_name = str(payload.get("name") or "").strip()[:40]
-        if not new_name:
-            return {"ok": False, "error": "name required"}
+        error = self._account_patch_error(payload, codex=True)
+        if error:
+            return {"ok": False, "error": error}
+        changes = {k: payload[k].strip()[:40] for k in ("name", "sharedMode") if k in payload}
+        if not changes:
+            return {"ok": False, "error": "No account changes supplied"}
         with self._lock:
             accounts = self._accounts_cfg.get("codexAccounts") or []
             idx = next((i for i, a in enumerate(accounts) if a.get("id") == acc_id), -1)
             if idx == -1:
                 return {"ok": False, "error": "Codex account not found"}
             target = accounts[idx]
-            if target.get("name") != new_name:
-                new_accounts = [dict(a) for a in accounts]
-                new_accounts[idx]["name"] = new_name
-                candidate_cfg = dict(self._accounts_cfg)
-                candidate_cfg["codexAccounts"] = new_accounts
-                if not self._save_accounts_cfg(candidate_cfg):
-                    return {"ok": False, "error": "Codex hesap güncellemesi diske kaydedilemedi"}
-                self._accounts_cfg["codexAccounts"] = new_accounts
-                target = new_accounts[idx]
-                self._invalidate_caches()
+            if any(target.get(k) != v for k, v in changes.items()):
+                candidate = copy.deepcopy(self._accounts_cfg)
+                target = candidate["codexAccounts"][idx]
+                target.update(changes)
+                if not self._commit_candidate(candidate):
+                    return {"ok": False, "error": "Codex account could not be saved"}
             return {
                 "ok": True,
                 "accountId": acc_id,
@@ -5268,6 +7607,11 @@ class MonitorEngine:
                 if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{0,128}", value.strip()):
                     raise ValueError("Invalid " + key)
                 changes[key] = value.strip()
+        if payload.get("sharedMode") is not None:
+            mode_error = _shared_mode_error(payload["sharedMode"])
+            if mode_error:
+                raise ValueError(mode_error)
+            changes["sharedMode"] = payload["sharedMode"]
         return _claude_account(changes)
 
     def _edit_claude_account(self, payload, *, add=False):
@@ -5761,14 +8105,22 @@ class MonitorEngine:
         force: bool = False,
     ) -> dict[str, dict[str, Any]]:
         """Cached (~10s TTL) raw provider discovery across all 3 providers."""
-        cached = self._discovery_raw_cache
-        if not force and cached is not None and (now - cached[0]) < PROVIDER_DISCOVERY_TTL:
-            return cached[1]
+        sources = _normalize_provider_sources(sources)
+        key = tuple((pid, row["customPath"], row["visibility"]) for pid, row in sorted(sources.items()))
+        with self._lock:
+            revision = self._source_revision
+            cached = self._discovery_raw_cache
+            if (not force and cached and cached[1:3] == (revision, key)
+                    and 0 <= now - cached[0] < PROVIDER_DISCOVERY_TTL):
+                return cached[3]
         raw_map: dict[str, dict[str, Any]] = {}
         for pid in VALID_PROVIDERS:
             cp = str((sources.get(pid) or {}).get("customPath") or "")
             raw_map[pid] = self._resolve_single_provider_raw(pid, cp)
-        self._discovery_raw_cache = (now, raw_map)
+        with self._lock:
+            if revision == self._source_revision and sources == _normalize_provider_sources(
+                    self._accounts_cfg.get("providerSources")):
+                self._discovery_raw_cache = (now, revision, key, raw_map)
         return raw_map
 
     def _rebind_provider_dirs_locked(self, raw_map: dict[str, dict[str, Any]]) -> bool:
@@ -5807,12 +8159,18 @@ class MonitorEngine:
         force: bool = False,
     ) -> dict[str, dict[str, Any]]:
         """Probe providers (cached 10s) and re-bind active directories if needed."""
-        with self._lock:
-            sources = _normalize_provider_sources(self._accounts_cfg.get("providerSources"))
-        raw_map = self._probe_providers_raw(now, sources, force=force)
-        with self._lock:
-            self._rebind_provider_dirs_locked(raw_map)
-        return raw_map
+        while True:
+            with self._lock:
+                revision = self._source_revision
+                sources = _normalize_provider_sources(self._accounts_cfg.get("providerSources"))
+            raw_map = self._probe_providers_raw(now, sources, force=force)
+            with self._lock:
+                if revision != self._source_revision:
+                    force = False
+                    now = time.time()
+                    continue
+                self._rebind_provider_dirs_locked(raw_map)
+                return raw_map
 
     def _build_providers_payload_locked(
         self,
@@ -5829,6 +8187,38 @@ class MonitorEngine:
 
         if claude_snap is None:
             claude_snap = self._claude_monitor.get_snapshot(now, *self._claude_cfg_locked())
+        if codex_snap is None:
+            codex_snap = self._codex_monitor.get_snapshot(now, *self._get_codex_cfg_copy_locked())
+        ag_sharing = self._detect_ag_external_usage()
+        ag_accounts = []
+        for a in self._accounts_cfg.get("accounts") or []:
+            plan_info = self._get_plan_info(a)
+            ag_accounts.append({
+                **a, "plan": plan_info["id"], "planLabel": plan_info["label"], **ag_sharing[a["id"]],
+            })
+        codex_accounts = []
+        for a in codex_snap.get("accounts") or []:
+            plan_type = str(a.get("planType") or "").strip()
+            codex_accounts.append({
+                **a, "plan": plan_type.lower() or "codex", "planLabel": plan_type or "Codex",
+            })
+        account_summaries = {
+            pid: [
+                {
+                    "id": a["id"],
+                    "name": str(a.get("name") or a["id"]),
+                    "plan": a["plan"],
+                    "planLabel": a["planLabel"],
+                    **_sharing_fields(a),
+                }
+                for a in provider_accounts
+            ]
+            for pid, provider_accounts in (
+                ("antigravity", ag_accounts),
+                ("codex", codex_accounts),
+                ("claude", claude_snap.get("accounts") or []),
+            )
+        }
         items: dict[str, dict[str, Any]] = {}
         for pid in VALID_PROVIDERS:
             r = raw_map[pid]
@@ -5885,6 +8275,7 @@ class MonitorEngine:
                 "detectionSource": det_src,
                 "binaryFound": bin_found,
                 "sessionsCount": sessions_cnt,
+                "accounts": account_summaries[pid],
             }
 
             if pid == "claude":
@@ -5931,6 +8322,14 @@ class MonitorEngine:
             "items": items,
         }
 
+    @staticmethod
+    def _account_sharing_map(providers_payload: dict[str, Any]) -> dict[str, dict[str, str]]:
+        """{provider id: {account id: sharedMode}} from a providers payload."""
+        return {
+            pid: {a["id"]: a["sharedMode"] for a in providers_payload["items"][pid]["accounts"]}
+            for pid in VALID_PROVIDERS
+        }
+
     def get_provider_settings(self) -> dict[str, Any]:
         """GET /api/settings/providers — Return current provider discovery & source settings."""
         now = time.time()
@@ -5942,18 +8341,44 @@ class MonitorEngine:
             "ok": True,
             "providers": providers_payload,
             "providerSources": sources,
+            "accountSharing": self._account_sharing_map(providers_payload),
         }
 
     def set_provider_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """POST /api/settings/providers — Validate & persist provider customPath / visibility atomically."""
+        """POST /api/settings/providers — Validate & persist provider sources and account sharing atomically."""
+        has_sharing = "accountSharing" in payload
+        sharing_updates: dict[str, dict[str, str]] = {}
+        if has_sharing:
+            raw_sharing = payload["accountSharing"]
+            if not isinstance(raw_sharing, dict):
+                return {"ok": False, "error": "accountSharing must be an object"}
+            for k, modes in raw_sharing.items():
+                pid = str(k or "").strip().lower()
+                if pid not in VALID_PROVIDERS:
+                    return {"ok": False, "error": f"Invalid provider id in accountSharing: {k}"}
+                if pid in sharing_updates:
+                    return {"ok": False, "error": f"Duplicate sharing provider: {pid}"}
+                sharing_updates[pid] = {}
+                if not isinstance(modes, dict):
+                    return {"ok": False, "error": f"accountSharing for {pid} must be an object"}
+                for aid, mode in modes.items():
+                    mode_error = _shared_mode_error(mode)
+                    if mode_error:
+                        return {"ok": False, "error": f"{mode_error} for {pid} account {aid}"}
+                    sharing_updates.setdefault(pid, {})[aid] = mode
+
         updates: dict[str, dict[str, Any]] = {}
-        if "providers" in payload and isinstance(payload["providers"], dict):
+        if "providers" in payload:
+            if not isinstance(payload["providers"], dict) or "provider" in payload:
+                return {"ok": False, "error": "Expected a single providers object"}
             for k, v in payload["providers"].items():
                 pid = str(k or "").strip().lower()
                 if pid not in VALID_PROVIDERS:
                     return {"ok": False, "error": f"Invalid provider id: {k}"}
                 if not isinstance(v, dict):
                     return {"ok": False, "error": f"Provider config for {pid} must be an object"}
+                if pid in updates:
+                    return {"ok": False, "error": f"Duplicate provider: {pid}"}
                 updates[pid] = v
         elif "provider" in payload:
             pid = str(payload.get("provider") or "").strip().lower()
@@ -5964,18 +8389,21 @@ class MonitorEngine:
                 single["customPath"] = payload["customPath"]
             if "visibility" in payload:
                 single["visibility"] = payload["visibility"]
-            updates[pid] = single
-        else:
-            return {"ok": False, "error": "providers object or provider field required"}
+            if single or not has_sharing:
+                updates[pid] = single
+        elif not has_sharing or payload.get("providers") is not None:
+            return {"ok": False, "error": "providers object, provider field or accountSharing required"}
 
-        if not updates:
+        if not updates and not sharing_updates:
             return {"ok": False, "error": "No provider updates provided"}
 
         # Validate all requested changes before acquiring lock or writing disk
         validated: dict[str, dict[str, str]] = {}
         for pid, patch in updates.items():
             clean_patch: dict[str, str] = {}
-            if "visibility" in patch and patch["visibility"] is not None:
+            if set(patch) - {"visibility", "customPath"}:
+                return {"ok": False, "error": f"Unsupported provider setting for {pid}"}
+            if "visibility" in patch:
                 if not isinstance(patch["visibility"], str):
                     return {"ok": False, "error": f"visibility for {pid} must be a string"}
                 vis = patch["visibility"].strip().lower()
@@ -5988,37 +8416,13 @@ class MonitorEngine:
 
             if "customPath" in patch:
                 raw_cp = patch["customPath"]
-                if raw_cp is None:
-                    cp = ""
-                elif isinstance(raw_cp, str):
+                if isinstance(raw_cp, str):
                     cp = raw_cp.strip()
                 else:
                     return {"ok": False, "error": f"customPath for {pid} must be a string"}
 
-                if cp:
-                    if _is_disallowed_custom_path(cp):
-                        return {
-                            "ok": False,
-                            "error": "Remote SMB/UNC network paths (including via symlink/junction) are not allowed (only local paths or WSL \\\\wsl.localhost\\...)",
-                        }
-                    try:
-                        expanded = Path(cp).expanduser()
-                        resolved_target = expanded.resolve(strict=True)
-                        if _is_disallowed_unc_path(str(resolved_target)):
-                            return {
-                                "ok": False,
-                                "error": "Remote SMB/UNC network paths (including via symlink/junction) are not allowed (only local paths or WSL \\\\wsl.localhost\\...)",
-                            }
-                        if not resolved_target.is_dir():
-                            return {
-                                "ok": False,
-                                "error": f"Directory does not exist or is not a directory: {cp}",
-                            }
-                    except OSError as exc:
-                        return {
-                            "ok": False,
-                            "error": f"Invalid directory path '{cp}': {exc}",
-                        }
+                if cp and _is_disallowed_custom_path(cp):
+                    return {"ok": False, "error": f"Invalid local directory for {pid} (UNC, devices and links are not allowed)"}
                 clean_patch["customPath"] = cp
 
             if not clean_patch:
@@ -6029,35 +8433,47 @@ class MonitorEngine:
         with self._lock:
             cur_sources = _normalize_provider_sources(self._accounts_cfg.get("providerSources"))
             new_sources = {k: dict(v) for k, v in cur_sources.items()}
-            changed = False
+            sources_changed = False
             for pid, patch in validated.items():
                 for fk, fv in patch.items():
                     if new_sources[pid].get(fk) != fv:
                         new_sources[pid][fk] = fv
-                        changed = True
+                        sources_changed = True
 
-            if changed:
-                candidate_cfg = dict(self._accounts_cfg)
+            candidate_cfg = copy.deepcopy(self._accounts_cfg)
+            if sources_changed:
                 candidate_cfg["providerSources"] = new_sources
-                if not self._save_accounts_cfg(candidate_cfg):
+            sharing_changed: set[str] = set()
+            for pid, modes in sharing_updates.items():
+                cfg_key = {"antigravity": "accounts", "codex": "codexAccounts", "claude": "claudeAccounts"}[pid]
+                new_accounts = candidate_cfg.get(cfg_key) or []
+                by_id = {a["id"]: a for a in new_accounts}
+                for aid, mode in modes.items():
+                    if aid not in by_id:
+                        return {"ok": False, "error": f"Unknown {pid} account id: {aid}"}
+                    if _normalize_shared_mode(by_id[aid].get("sharedMode")) != mode:
+                        by_id[aid]["sharedMode"] = mode
+                        sharing_changed.add(pid)
+                if pid in sharing_changed:
+                    candidate_cfg[cfg_key] = new_accounts
+
+            changed = sources_changed or bool(sharing_changed)
+            if changed:
+                if not self._commit_candidate(candidate_cfg, learn="antigravity" in sharing_changed):
                     return {"ok": False, "error": "Provider settings could not be saved"}
-                self._accounts_cfg["providerSources"] = new_sources
-                self._discovery_raw_cache = None
-                raw_map = self._probe_providers_raw(now, new_sources, force=True)
-                self._rebind_provider_dirs_locked(raw_map)
-                self._invalidate_caches()
-            else:
-                raw_map = self._probe_providers_raw(now, cur_sources, force=False)
+                if sources_changed:
+                    self._source_revision += 1
+                    self._discovery_raw_cache = None
 
-            providers_payload = self._build_providers_payload_locked(now, raw_map=raw_map)
-            final_sources = _normalize_provider_sources(self._accounts_cfg.get("providerSources"))
-
-        return {
-            "ok": True,
-            "changed": changed,
-            "providers": providers_payload,
-            "providerSources": final_sources,
-        }
+        result = {"ok": True, "changed": changed, "providerSources": new_sources}
+        try:
+            result.update(self.get_provider_settings())
+        except Exception as exc:
+            if not changed:
+                raise
+            # Discovery is best-effort after the durable commit. Never invite a retry of the write.
+            result["discoveryWarning"] = f"Provider refresh failed ({type(exc).__name__})"
+        return result
 
     def get_codex_conversation_detail(self, conv_id: str) -> dict[str, Any] | None:
         now = time.time()
@@ -6258,72 +8674,39 @@ class MonitorEngine:
             return {"ok": True, "activeAccountId": account_id}
 
     def update_account(self, payload: dict[str, Any]) -> dict[str, Any]:
+        error = self._account_patch_error(payload)
+        if error:
+            return {"ok": False, "error": error}
         with self._lock:
-            acc_id = payload.get("accountId")
-            updated_acc: dict[str, Any] | None = None
-            if acc_id:
-                for acc in self._accounts_cfg["accounts"]:
-                    if acc["id"] == acc_id:
-                        updated_acc = acc
-                        if "name" in payload and str(payload["name"]).strip():
-                            acc["name"] = str(payload["name"]).strip()[:40]
-                        if "plan" in payload and payload["plan"] is not None:
-                            new_plan = str(payload["plan"]).strip()
-                            if new_plan not in PLAN_BY_ID:
-                                return {"error": f"Invalid plan: {new_plan}"}
-                            old_plan = str(acc.get("plan") or "pro")
-                            old_plan_info = PLAN_BY_ID.get(old_plan, PLAN_BY_ID["pro"])
-                            new_plan_info = PLAN_BY_ID[new_plan]
-                            learned = (
-                                self._analyze_observations()
-                                if (new_plan != "custom" and new_plan != old_plan)
-                                else None
-                            )
-                            acc["plan"] = new_plan
-                            if learned is not None:
-                                new_mult = float(new_plan_info["multiplier"])
-                                old_mult = old_plan_info.get("multiplier")
-                                for lim_key, learn_key, def_lim in (
-                                    ("limit5h", "limit5h", self.DEFAULT_LIMIT_5H),
-                                    ("limit7d", "limit7d", self.DEFAULT_LIMIT_7D),
-                                ):
-                                    learned_base = int(learned.get(learn_key) or 0)
-                                    if learned_base > 0:
-                                        base_lim = float(learned_base)
-                                    elif old_mult is not None and float(old_mult) > 0 and acc.get(lim_key):
-                                        base_lim = float(acc[lim_key]) / float(old_mult)
-                                    else:
-                                        base_lim = float(def_lim)
-                                    acc[lim_key] = max(100_000, int(round(base_lim * new_mult)))
-                        if "limit5h" in payload and payload["limit5h"] is not None and not isinstance(payload["limit5h"], bool):
-                            try:
-                                v5 = int(payload["limit5h"])
-                                if v5 > 0:
-                                    acc["limit5h"] = v5
-                            except (TypeError, ValueError):
-                                pass
-                        if "limit7d" in payload and payload["limit7d"] is not None and not isinstance(payload["limit7d"], bool):
-                            try:
-                                v7 = int(payload["limit7d"])
-                                if v7 > 0:
-                                    acc["limit7d"] = v7
-                            except (TypeError, ValueError):
-                                pass
-                        break
-            self._save_accounts_cfg(self._accounts_cfg)
-            self._invalidate_caches()
-            res: dict[str, Any] = {"ok": True}
-            if updated_acc is not None:
-                res["accountId"] = updated_acc["id"]
-                res["plan"] = updated_acc.get("plan", "pro")
-                res["limit5h"] = updated_acc.get("limit5h", self.DEFAULT_LIMIT_5H)
-                res["limit7d"] = updated_acc.get("limit7d", self.DEFAULT_LIMIT_7D)
-            return res
+            candidate = copy.deepcopy(self._accounts_cfg)
+            aid = payload.get("accountId")
+            acc = next((a for a in candidate["accounts"] if a["id"] == aid), None)
+            if acc is None:
+                return {"ok": False, "error": "Account not found"}
+            learn = False
+            for key in ("name", "plan", "sharedMode"):
+                if key in payload:
+                    value = payload[key].strip()[:40]
+                    if key != "name" and acc.get(key) != value:
+                        learn = True
+                    acc[key] = value
+            limits = {k: int(payload[k]) for k in ("limit5h", "limit7d") if k in payload}
+            acc.update(limits)
+            manual = (aid, limits) if limits else None
+            if not self._commit_candidate(candidate, learn=learn, manual=manual):
+                return {"ok": False, "error": "Account could not be saved"}
+            return {"ok": True, "accountId": aid, "plan": acc.get("plan", "pro"),
+                    "sharedMode": _normalize_shared_mode(acc.get("sharedMode")),
+                    "limit5h": acc["limit5h"], "limit7d": acc["limit7d"]}
 
     def add_account(self, payload: dict[str, Any]) -> dict[str, Any]:
         """POST /api/accounts/add — Create a new account profile."""
         with self._lock:
-            accounts = self._accounts_cfg.setdefault("accounts", [])
+            error = self._account_patch_error(payload, adding=True)
+            if error:
+                return {"ok": False, "error": error}
+            candidate = copy.deepcopy(self._accounts_cfg)
+            accounts = candidate.setdefault("accounts", [])
             if len(accounts) >= self.MAX_ACCOUNTS:
                 return {"error": f"En fazla {self.MAX_ACCOUNTS} hesap eklenebilir"}
 
@@ -6352,48 +8735,29 @@ class MonitorEngine:
                     name_num += 1
                 raw_name = f"Hesap {name_num}"
 
-            learned = self._analyze_observations() if plan_id != "custom" else {}
-            mult = plan_info.get("multiplier")
-            mult_f = float(mult) if mult is not None else 1.0
-
-            def _resolve_limit(field: str, default_lim: int) -> int:
-                raw_lim = payload.get(field)
-                if raw_lim is not None and not isinstance(raw_lim, bool):
-                    try:
-                        v = int(raw_lim)
-                        if v > 0:
-                            return v
-                    except (TypeError, ValueError):
-                        pass
-                if plan_id != "custom":
-                    learned_base = int(learned.get(field) or 0)
-                    base_lim = float(learned_base) if learned_base > 0 else float(default_lim)
-                    return max(100_000, int(round(base_lim * mult_f)))
-                return default_lim
-
+            limits = {k: int(payload[k]) for k in ("limit5h", "limit7d") if k in payload}
             now = time.time()
             new_acc = {
                 "id": new_id,
                 "name": raw_name,
                 "plan": plan_id,
-                "limit5h": _resolve_limit("limit5h", self.DEFAULT_LIMIT_5H),
-                "limit7d": _resolve_limit("limit7d", self.DEFAULT_LIMIT_7D),
+                "limit5h": limits.get("limit5h", self.DEFAULT_LIMIT_5H),
+                "limit7d": limits.get("limit7d", self.DEFAULT_LIMIT_7D),
                 "reset5hEpoch": now,
                 "reset7dEpoch": now,
                 "offset5h": 0,
                 "offset7d": 0,
                 "offset5hAt": 0.0,
                 "offset7dAt": 0.0,
+                "sharedMode": _normalize_shared_mode(payload.get("sharedMode")),
             }
             accounts.append(new_acc)
-            if not self._accounts_cfg.get("activeAccountId"):
-                self._accounts_cfg["activeAccountId"] = new_id
-                self._accounts_cfg.setdefault("switches", []).append(
-                    {"accountId": new_id, "at": now}
-                )
-            self._save_accounts_cfg(self._accounts_cfg)
-            self._invalidate_caches()
-            return {"ok": True, "account": new_acc}
+            if not candidate.get("activeAccountId"):
+                candidate["activeAccountId"] = new_id
+                candidate.setdefault("switches", []).append({"accountId": new_id, "at": now})
+            if not self._commit_candidate(candidate, learn=True, manual=(new_id, limits)):
+                return {"ok": False, "error": "Account could not be saved"}
+            return {"ok": True, "account": dict(new_acc)}
 
     def delete_account(self, payload: dict[str, Any]) -> dict[str, Any]:
         """POST /api/accounts/delete — Remove an account profile (min 1 must remain)."""
@@ -6401,7 +8765,8 @@ class MonitorEngine:
         if not acc_id:
             return {"error": "accountId required"}
         with self._lock:
-            accounts = self._accounts_cfg.get("accounts") or []
+            candidate = copy.deepcopy(self._accounts_cfg)
+            accounts = candidate.get("accounts") or []
             if len(accounts) <= self.MIN_ACCOUNTS:
                 return {"error": "En az 1 hesap kalmalıdır"}
             idx = next((i for i, a in enumerate(accounts) if a.get("id") == acc_id), -1)
@@ -6409,21 +8774,21 @@ class MonitorEngine:
                 return {"error": "Account not found"}
 
             accounts.pop(idx)
-            if self._accounts_cfg.get("activeAccountId") == acc_id:
+            if candidate.get("activeAccountId") == acc_id:
                 new_active_id = accounts[0]["id"]
-                self._accounts_cfg["activeAccountId"] = new_active_id
-                self._accounts_cfg.setdefault("switches", []).append(
+                candidate["activeAccountId"] = new_active_id
+                candidate.setdefault("switches", []).append(
                     {"accountId": new_active_id, "at": time.time()}
                 )
-                if len(self._accounts_cfg["switches"]) > MAX_SWITCH_HISTORY:
-                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-MAX_SWITCH_HISTORY:]
+                if len(candidate["switches"]) > MAX_SWITCH_HISTORY:
+                    candidate["switches"] = candidate["switches"][-MAX_SWITCH_HISTORY:]
 
-            self._save_accounts_cfg(self._accounts_cfg)
-            self._invalidate_caches()
+            if not self._commit_candidate(candidate, learn=True):
+                return {"ok": False, "error": "Account deletion could not be saved"}
             return {
                 "ok": True,
                 "deletedAccountId": acc_id,
-                "activeAccountId": self._accounts_cfg.get("activeAccountId"),
+                "activeAccountId": candidate.get("activeAccountId"),
             }
 
     def reorder_accounts(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -6641,9 +9006,70 @@ class MonitorEngine:
             return t_state.inferred_title
         return conv_id[:8]
 
-    def _analyze_observations(self) -> dict[str, Any]:
+    def _detect_ag_external_usage(self) -> dict[str, dict[str, Any]]:
+        """Resolve the sharing state of every Antigravity account (caller holds self._lock).
+
+        A synced % that drops without any local tokens in between means that the account was
+        used outside this device. Returns {account id: _resolve_shared_account(...)}."""
+        now = time.time()
+        by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for o in self._accounts_cfg.get("observations") or []:
+            key = (str(o.get("accountId") or ""), str(o.get("window") or ""))
+            by_key.setdefault(key, []).append(o)
+
+        def token_counts(obs: dict[str, Any]) -> list[float]:
+            snap = obs.get("snap") or {}
+            return [float(snap.get(k) or 0.0) for k in ("inputTokens", "cacheReadTokens", "outputTokens")]
+
+        result: dict[str, dict[str, Any]] = {}
+        history: _AccountTurns | None = None
+        for acc in self._accounts_cfg.get("accounts") or []:
+            aid = acc["id"]
+            events: set[float] = set()
+            for win, max_span, reset_field, threshold in (
+                ("5h", 5 * 3600.0, "reset5hEpoch", 2.0),
+                ("7d", 7 * 86400.0, "reset7dEpoch", 1.5),
+            ):
+                samples = _corrected_observations(by_key.get((aid, win)) or [], "remainPct", now)
+                reset_ep = float(acc.get(reset_field) or 0.0)
+                fallback_mult = self._get_account_multiplier(acc, win)
+                for a, b in zip(samples, samples[1:]):
+                    if b.get("isReset") or a.get("remainPct") is None or b.get("remainPct") is None:
+                        continue
+                    t_a, t_b = float(a.get("at") or 0.0), float(b.get("at") or 0.0)
+                    dt = t_b - t_a
+                    # Ignore rapid re-entries (<60s), which are typically manual typo corrections
+                    if t_b < now - 14 * 86400 or dt < 60.0 or dt > max_span or (reset_ep > 0.0 and t_a < reset_ep < t_b):
+                        continue
+                    mult_a = float(a.get("planMultiplier") or fallback_mult)
+                    mult_b = float(b.get("planMultiplier") or fallback_mult)
+                    if abs(mult_a - mult_b) > 1e-6:
+                        continue
+                    if float(a["remainPct"]) - float(b["remainPct"]) < threshold - 1e-9:
+                        continue
+                    if any(after > before for before, after in zip(token_counts(a), token_counts(b))):
+                        continue
+                    # Rolled-off turns can hide new ones in the snapshots, so check the interval too
+                    if history is None:
+                        history = self._turns_by_account()
+                    times, rows = history.get(aid, ([], []))
+                    interval = rows[bisect_right(times, t_a):bisect_right(times, t_b)]
+                    if sum(inp + cache + out for _, _, inp, cache, out in interval) > 0:
+                        continue
+                    events.add(round(t_b, 3))
+            result[aid] = _resolve_shared_account(
+                acc.get("sharedMode"), bool(events), len(events),
+                _epoch_to_iso(max(events, default=0.0)), "zero_token_drop" if events else "",
+            )
+        return result
+
+    def _analyze_observations(
+        self, ag_sharing: dict[str, dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         """
         Automatic weighted quota optimizer (pure Python stdlib).
+
+        Shared accounts are left out: local tokens explain only part of their quota.
 
         Learn token weights, relative family costs and Pro limits for both windows.
         Direct interval turns provide only the family mix, not the snapshot delta.
@@ -6654,11 +9080,15 @@ class MonitorEngine:
         """
         obs_list = list(self._accounts_cfg.get("observations") or [])
         obs_list.sort(key=lambda x: float(x.get("at") or 0.0))
+        if ag_sharing is None:
+            ag_sharing = self._detect_ag_external_usage()
+        excluded_ids = {aid for aid, info in ag_sharing.items() if info["sharedAccountEffective"]}
 
         accounts = self._accounts_cfg.get("accounts") or []
         acc_by_id = {a["id"]: a for a in accounts}
         acc_names = {a["id"]: a["name"] for a in accounts}
 
+        included = set(acc_by_id) - excluded_ids
         # Extract reset-aware delta pairs for both 5h and 7d windows
         pairs_by_win: dict[str, list[_QuotaPair]] = {"5h": [], "7d": []}
         singles_by_win: dict[str, list[_QuotaPair]] = {"5h": [], "7d": []}
@@ -6670,7 +9100,10 @@ class MonitorEngine:
             ("5h", 5 * 3600.0, "reset5hEpoch"),
             ("7d", 7 * 86400.0, "reset7dEpoch"),
         ):
-            win_obs = [o for o in obs_list if o.get("window") == win]
+            win_obs = [
+                o for o in obs_list
+                if o.get("window") == win and o.get("accountId") in included
+            ]
             by_acc: dict[str, list[dict[str, Any]]] = {}
             for o in win_obs:
                 by_acc.setdefault(str(o.get("accountId") or ""), []).append(o)
@@ -6893,7 +9326,7 @@ class MonitorEngine:
             consistency_pct = 0.0
 
         non_reset_obs = [o for o in obs_list if not o.get("isReset")]
-        obs_count = len(non_reset_obs)
+        obs_count = sum(o.get("accountId") in included for o in non_reset_obs)
 
         recent_obs = []
         for o in reversed(non_reset_obs[-30:]):
@@ -6907,6 +9340,7 @@ class MonitorEngine:
                     "window": o.get("window", "5h"),
                     "remainPct": o.get("remainPct", 0.0),
                     "snap": o.get("snap", {}),
+                    "excludedFromOls": aid not in included,
                 }
             )
 
@@ -6945,12 +9379,16 @@ class MonitorEngine:
             },
             "limit5h": limit5h,
             "limit7d": limit7d,
+            "hasLearnedLimit": limit5h > 0 or limit7d > 0,
+            "totalHistoryCount": len(obs_list),
             "baseLimit5h": limit5h,
             "baseLimit7d": limit7d,
             "basePlan": "pro",
             "consistencyPct": consistency_pct,
             "observationCount": obs_count,
             "pairCount": total_pairs,
+            "excludedSharedAccountIds": sorted(excluded_ids),
+            "excludedSharedCount": len(excluded_ids),
             "statusText": status_text,
             "recent": recent_obs,
         }
@@ -7056,7 +9494,7 @@ class MonitorEngine:
                 if off_at <= 0.0:
                     a[off_at_field] = float(anchor_obs.get("at") or 0.0)
 
-    def _apply_learned_to_cfg(self, learned: dict[str, Any]) -> None:
+    def _apply_learned_to_cfg(self, learned: dict[str, Any], manual=None) -> None:
         self._accounts_cfg["quotaModel"] = "weighted-v2"
         self._accounts_cfg["weights"] = dict(learned["weights"])
         self._accounts_cfg["modelMultipliers"] = dict(learned.get("modelMultipliers") or {})
@@ -7069,10 +9507,11 @@ class MonitorEngine:
             if mult is None:
                 continue
             mult_f = float(mult)
-            if base_5h > 0:
-                a["limit5h"] = max(100_000, int(round(base_5h * mult_f)))
-            if base_7d > 0:
-                a["limit7d"] = max(100_000, int(round(base_7d * mult_f)))
+            a["limit5h"] = round((base_5h if base_5h > 0 else self.DEFAULT_LIMIT_5H) * mult_f)
+            a["limit7d"] = round((base_7d if base_7d > 0 else self.DEFAULT_LIMIT_7D) * mult_f)
+        if manual:
+            aid, limits = manual
+            next(a for a in self._accounts_cfg["accounts"] if a["id"] == aid).update(limits)
         self._reanchor_active_offsets()
 
     def sync_quota(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -7710,9 +10149,15 @@ class MonitorEngine:
 
         w5h["nextRollOffEpoch"] = (w5h["oldestEpoch"] + 5 * 3600) if w5h["oldestEpoch"] else 0.0
         w7d["nextRollOffEpoch"] = (w7d["oldestEpoch"] + 7 * 86400) if w7d["oldestEpoch"] else 0.0
-        learned = self._analyze_observations()
+        ag_sharing = self._detect_ag_external_usage()
+        learned = self._analyze_observations(ag_sharing)
         acc_windows = self._compute_account_windows(now, learned=learned)
         active_id = self._accounts_cfg.get("activeAccountId", "acc-1")
+        last_sync: dict[str, float] = {}
+        for o in self._accounts_cfg.get("observations") or []:
+            if not o.get("isReset"):
+                aid = str(o.get("accountId") or "")
+                last_sync[aid] = max(last_sync.get(aid, 0.0), float(o.get("at") or 0.0))
         accounts_list = []
         for acc in self._accounts_cfg.get("accounts") or []:
             aid = acc["id"]
@@ -7733,6 +10178,12 @@ class MonitorEngine:
                     "limit7d": l7.get("limit", acc.get("limit7d", self.DEFAULT_LIMIT_7D)),
                     "last5h": l5,
                     "last7d": l7,
+                    **ag_sharing[aid],
+                    "lastSyncAt": _epoch_to_iso(max(
+                        float(acc.get("offset5hAt") or 0.0),
+                        float(acc.get("offset7dAt") or 0.0),
+                        last_sync.get(aid, 0.0),
+                    )),
                 }
             )
         result = {
@@ -7812,6 +10263,8 @@ class MonitorEngine:
             },
             "limit5h": pro_5h,
             "limit7d": pro_7d,
+            "hasLearnedLimit": pro_5h > 0 or pro_7d > 0,
+            "totalHistoryCount": ols.get("totalHistoryCount", obs_count),
             "baseLimit5h": pro_5h,
             "baseLimit7d": pro_7d,
             "basePlan": "pro",
@@ -7819,6 +10272,8 @@ class MonitorEngine:
             "observationCount": obs_count,
             "pairCount": pair_count,
             "canApply": bool(ols.get("canApply")),
+            "excludedSharedAccountIds": list(ols.get("excludedSharedAccountIds") or []),
+            "excludedSharedCount": int(ols.get("excludedSharedCount") or 0),
             "statusText": status_text,
             "recent": recent,
         }
@@ -7862,7 +10317,7 @@ class MonitorEngine:
                 tot = sum(int(x.get("totalTokens") or 0) for x in nodes)
                 ctx = sum(int(x.get("contextUsed") or 0) for x in nodes)
                 hit = round(min(100.0, (cache / raw_in) * 100.0), 1) if raw_in > 0 else 0.0
-            return {
+            totals = {
                 "inputTokens": inp,
                 "cacheReadTokens": cache,
                 "outputTokens": out,
@@ -7870,6 +10325,16 @@ class MonitorEngine:
                 "contextTokens": ctx,
                 "cacheHitPct": hit,
             }
+            if not is_claude:
+                # Part of totalTokens without an input/output split, so the KPI parts add up
+                totals["ephemeralTokens"] = sum(
+                    int(x.get("totalTokens") or 0)
+                    for x in nodes
+                    if x.get("sourceType") == "ag_task_log"
+                    and not x.get("inputTokens")
+                    and not x.get("outputTokens")
+                )
+            return totals
 
         if provider == "claude":
             cld = base_snap.get("claude") or {}
@@ -7921,6 +10386,10 @@ class MonitorEngine:
                             "turns": int(a.get("turns7d") or 0),
                             "nextRollOffEpoch": float(a.get("resets7dAt") or 0),
                         },
+                        **_sharing_fields(a),
+                        "lastSyncAt": str(a.get("lastSyncAt") or ""),
+                        "quotaSource5h": str(a.get("quotaSource5h") or ""),
+                        "quotaSource7d": str(a.get("quotaSource7d") or ""),
                     }
                 )
 
@@ -7987,6 +10456,8 @@ class MonitorEngine:
                             "updateTime": str(s.get("updatedAt") or ""),
                             "createTime": str(s.get("startedAt") or ""),
                             "summary": "",
+                            "crossRun": s.get("crossRun"),
+                            "crossLink": s.get("crossLink"),
                             "metrics": _map_claude_metrics(s),
                         }
                     )
@@ -8017,6 +10488,7 @@ class MonitorEngine:
                         "updateTime": str(c.get("updatedAt") or ""),
                         "createTime": str(c.get("startedAt") or ""),
                         "summary": "",
+                        "crossRun": c.get("crossRun"),
                         "crossLink": c.get("crossLink"),
                         "metrics": parent_metrics,
                         "cumulativeMetrics": cum_metrics,
@@ -8068,19 +10540,31 @@ class MonitorEngine:
                     "planShortLabel": label,
                     "planMultiplier": 1.0,
                     "hasTelemetry": bool(a.get("hasTelemetry")),
+                    **{k: a.get(k) for k in ("hasPrimaryTelemetry", "hasSecondaryTelemetry",
+                                            "primaryUpdatedAt", "secondaryUpdatedAt")},
+                    "lastUpdatedAt": str(a.get("lastUpdatedAt") or ""),
+                    "snapshotAgeSeconds": a.get("snapshotAgeSeconds"),
+                    "quotaSource": str(a.get("quotaSource") or ""),
+                    "used5hPct": a.get("used5hPct"),
+                    "used7dPct": a.get("used7dPct"),
+                    "reset5hExpired": bool(a.get("reset5hExpired")),
+                    "reset7dExpired": bool(a.get("reset7dExpired")),
+                    "limitId": str(a.get("limitId") or ""),
+                    "rateLimitReachedType": str(a.get("rateLimitReachedType") or ""),
+                    **_sharing_fields(a),
                     "limit5h": 0,
                     "limit7d": 0,
                     "last5h": {
                         "effectiveUsed": int(a.get("tokens5h") or 0),
                         "limit": 0,
-                        "remainPct": round(float(a.get("remaining5hPct") if a.get("remaining5hPct") is not None else 100.0), 1),
+                        "remainPct": a.get("remaining5hPct"),
                         "turns": int(a.get("turns5h") or 0),
                         "nextRollOffEpoch": float(a.get("resets5hAt") or 0),
                     },
                     "last7d": {
                         "effectiveUsed": int(a.get("tokens7d") or 0),
                         "limit": 0,
-                        "remainPct": round(float(a.get("remaining7dPct") if a.get("remaining7dPct") is not None else 100.0), 1),
+                        "remainPct": a.get("remaining7dPct"),
                         "turns": int(a.get("turns7d") or 0),
                         "nextRollOffEpoch": float(a.get("resets7dAt") or 0),
                     },
@@ -8153,6 +10637,8 @@ class MonitorEngine:
                         "updateTime": str(s.get("updatedAt") or ""),
                         "createTime": str(s.get("startedAt") or ""),
                         "summary": "",
+                        "crossRun": s.get("crossRun"),
+                        "crossLink": s.get("crossLink"),
                         "metrics": _map_codex_metrics(s),
                     }
                 )
@@ -8183,6 +10669,7 @@ class MonitorEngine:
                     "updateTime": str(c.get("updatedAt") or ""),
                     "createTime": str(c.get("startedAt") or ""),
                     "summary": "",
+                    "crossRun": c.get("crossRun"),
                     "crossLink": c.get("crossLink"),
                     "metrics": parent_metrics,
                     "cumulativeMetrics": cum_metrics,
@@ -8865,589 +11352,65 @@ class MonitorEngine:
                 "claude": claude_snap,
                 "crossRuns": cross_runs,
                 "crossSummary": cross_summary,
+                "providerMeta": get_provider_meta(),
             }
             self._snapshot_cache[cache_key] = (time.time(), snap)
             return self._project_provider_snapshot(snap, provider, range_key)
 
-    def _match_claude_runs(self, top_items, conversations):
-        """Reserve explicit IDs globally before competing for time-based candidates."""
-        claude_root_by_id = {str(member["id"]).lower(): pc for pc in conversations
-                             for member in [pc, *(pc.get("subagents") or [])]}
-        matched = {}
-        claimed = set()
-        if not conversations:
-            return matched
-        members = [(str(root["id"]), str(member["id"]))
-                   for root in top_items if root.get("id")
-                   for member in [*(root.get("children") or []), root] if member.get("id")]
-        commands = []
-        for key in members:
-            ts = self._transcripts.get(key[1])
-            if not ts:
-                continue
-            explicit = []
-            ts_first_ep = _iso_to_epoch(getattr(ts, "first_seen_at", "") or "")
-            for sid in sorted(getattr(ts, "spawned_claude_ids", ())):
-                pc = claude_root_by_id.get(sid.lower())
-                if pc:
-                    pc_upd = float(pc.get("effectiveUpdatedEpoch") or pc.get("updatedEpoch") or 0.0)
-                    if ts_first_ep > 0.0 and pc_upd > 0.0 and ts_first_ep > pc_upd + 60.0:
-                        continue
-                    explicit.append(pc)
-                    if pc["id"] not in claimed:
-                        matched.setdefault(key, []).append(pc)
-                        claimed.add(pc["id"])
-            invocations = list(getattr(ts, "claude_invocations", ()))
-            # The ID may appear only in the command output. Reserve the nearest
-            # corresponding invocation so it cannot also claim a concurrent session.
-            for pc in explicit:
-                start = float(pc.get("startedEpoch") or _parse_epoch_value(pc.get("startedAt")))
-                choices = []
-                for index, (ep, _, snippet) in enumerate(invocations):
-                    named = pc["id"].lower() in snippet.lower()
-                    if named or ep - 5 <= start <= ep + 180:
-                        choices.append((not named, abs(start - ep), index))
-                if choices:
-                    invocations.pop(min(choices)[2])
-            commands.extend((ep, cwd, snippet, key) for ep, cwd, snippet in invocations if ep)
-
-        def normalize(path):
-            return str(path or "").replace("\\", "/").rstrip("/").casefold()
-
-        candidates = []
-        starts = sorted((float(pc.get("startedEpoch") or _parse_epoch_value(pc.get("startedAt"))),
-                         pc["id"], pc) for pc in conversations if pc["id"] not in claimed)
-        epochs = [s[0] for s in starts]
-        for index, (ep, cwd, snippet, key) in enumerate(commands):
-            for start, sid, pc in starts[bisect_left(epochs, ep - 5):bisect_right(epochs, ep + 180)]:
-                title = str(pc.get("title") or "").casefold().rstrip("…")
-                prompt = len(title) >= 4 and title[:48] in snippet.casefold()
-                same_dir = bool(cwd and normalize(cwd) == normalize(pc.get("cwd")))
-                distance = abs(start - ep)
-                score = distance - 180 * same_dir - 180 * prompt
-                candidates.append((score, distance, index, sid, key, pc))
-        used_commands = set()
-        for _, _, index, sid, key, pc in sorted(candidates):
-            if sid not in claimed and index not in used_commands:
-                matched.setdefault(key, []).append(pc)
-                claimed.add(sid)
-                used_commands.add(index)
-        return matched
-
     def _build_cross_runs(
         self,
         top_items: list[dict[str, Any]],
-        codex_snap: dict[str, Any],
+        codex_snap: dict[str, Any] | None,
         claude_snap: dict[str, Any] | None = None,
+        *,
+        extra_providers: dict[str, Any] | None = None,
+        specs: Any = None,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-        """Link Antigravity roots and workers to external CLI sessions."""
-        codex_convs = (codex_snap or {}).get("conversations") or []
-        claude_snap = claude_snap or {}
-        claude_matches = self._match_claude_runs(top_items, claude_snap.get("conversations") or [])
-        claude_names = {a["id"]: a.get("name") or a["id"] for a in claude_snap.get("accounts") or []}
+        """Feed every provider's sessions to build_cross_runs.
 
-        # Map every Codex session ID (both root parents and thread_spawn subagents) -> root Codex parent
-        codex_root_by_id: dict[str, dict[str, Any]] = {}
-        for pc in codex_convs:
-            pid = str(pc.get("id") or "").strip()
-            if not pid:
-                continue
-            codex_root_by_id[pid.lower()] = pc
-            for sc in pc.get("subagents") or []:
-                sid = str(sc.get("id") or "").strip()
-                if sid:
-                    codex_root_by_id[sid.lower()] = pc
-
-        ag_acc_names: dict[str, str] = {
-            str(a.get("id") or ""): str(a.get("name") or a.get("id") or "")
-            for a in (self._accounts_cfg.get("accounts") or [])
+        extra_providers maps a provider ID to its conversations, either as a list or as
+        {"conversations": [...], "accounts": [...], "activeAccountId": "..."}.
+        """
+        blocks: dict[str, dict[str, Any]] = {
+            "antigravity": {
+                "conversations": top_items,
+                "accounts": self._accounts_cfg.get("accounts"),
+                "activeAccountId": self._accounts_cfg.get("activeAccountId") or "acc-1",
+            },
+            "codex": codex_snap or {},
+            "claude": claude_snap or {},
         }
-        codex_acc_names: dict[str, str] = {
-            str(a.get("id") or ""): str(a.get("name") or a.get("id") or "")
-            for a in ((codex_snap or {}).get("accounts") or [])
+        for pid, block in (extra_providers or {}).items():
+            blocks[pid] = block if isinstance(block, dict) else {"conversations": list(block or [])}
+        recorded = {
+            pid: monitor.outbound_signals() if blocks[pid].get("conversations") else {}
+            for pid, monitor in (("codex", self._codex_monitor), ("claude", self._claude_monitor))
         }
-        default_ag_acc = str(self._accounts_cfg.get("activeAccountId") or "acc-1")
-        default_codex_acc = str((codex_snap or {}).get("activeAccountId") or "codex-1")
+        names = {
+            pid: {str(a.get("id") or ""): str(a.get("name") or a.get("id") or "")
+                  for a in block.get("accounts") or []}
+            for pid, block in blocks.items()
+        }
 
-        def _codex_parent_running(pc: dict[str, Any]) -> bool:
-            return bool(
-                pc.get("isRunning")
-                or int((pc.get("cumulative") or {}).get("runningSubagents") or 0) > 0
-            )
+        def signals(provider: str, member_id: str) -> Any:
+            if provider == "antigravity":
+                state = self._transcripts.get(member_id)
+                return (state.outbound_ids, state.outbound_invocations) if state else None
+            return recorded.get(provider, {}).get(member_id.lower())
 
-        def _codex_parent_breakdown(pc: dict[str, Any]) -> tuple[int, int, int, int]:
-            """Return (total, input, cached_input, output) across parent + subagents."""
-            cum = pc.get("cumulative") or {}
-            if cum and cum.get("totalTokens") is not None:
-                tot = int(cum.get("totalTokens") or 0)
-                inp = int(cum.get("inputTokens") or 0)
-                cac = int(cum.get("cachedInputTokens") or 0)
-                out = int(cum.get("outputTokens") or 0)
-                return tot, inp, cac, out
-            tot = int(pc.get("totalTokens") or 0)
-            inp = int(pc.get("inputTokens") or 0)
-            cac = int(pc.get("cachedInputTokens") or 0)
-            out = int(pc.get("outputTokens") or 0)
-            return tot, inp, cac, out
+        def account_for(provider: str, conv: dict[str, Any]) -> tuple[str, str]:
+            aid = str(conv.get("accountId") or blocks[provider].get("activeAccountId") or f"{provider}-1")
+            updated = _cross_updated(conv)
+            if provider == "antigravity" and updated > 0.0:
+                aid = self._account_for_epoch(updated)
+            return aid, names[provider].get(aid, aid)
 
-        def _codex_parent_tokens(pc: dict[str, Any]) -> int:
-            return _codex_parent_breakdown(pc)[0]
-
-        def _codex_metrics_tuple(tot: int, inp: int, cac: int, out: int) -> tuple[int, int, int]:
-            net = max(0, tot - cac)
-            # Ephemeral task logs only report non-cached total (inp==0, out==0); treat them as 1.0x net
-            uncached = max(0, inp - cac) if inp > 0 else net
-            weighted = int(round(cac * 0.1 + uncached * 1.0 + out * 5.0))
-            return tot, net, weighted
-
-        def _ag_metrics_tuple(m: dict[str, Any]) -> tuple[int, int, int]:
-            tot = int(m.get("totalTokens") or 0)
-            inp = int(m.get("totalInputTokens") or 0)
-            cac = int(m.get("totalCacheReadTokens") or 0)
-            out = int(m.get("totalOutputTokens") or 0)
-            net = max(0, tot - cac)
-            uncached = max(0, inp - cac) if inp > 0 else max(0, net - out)
-            weighted = int(round(cac * 0.1 + uncached * 1.0 + out * 5.0))
-            return tot, net, weighted
-
-        def _claude_metrics(pc):
-            values = pc.get("cumulative")
-            members = [values] if values else [pc, *(pc.get("subagents") or [])]
-            total = sum(int(m.get("totalTokens") or 0) for m in members)
-            read = sum(int(m.get("cacheReadTokens", m.get("cachedInputTokens")) or 0) for m in members)
-
-            def equivalent(m):
-                if m.get("weightedTokens") is not None:
-                    return int(m["weightedTokens"])
-                if m.get("costUsd") is not None:
-                    return round(m["costUsd"] * _CLAUDE_TOKENS_PER_USD)
-                return round(0.05 * (m.get("cacheReadTokens", m.get("cachedInputTokens")) or 0)
-                             + (m.get("inputTokens") or 0) + 2 * (m.get("cacheCreationTokens") or 0)
-                             + 5 * (m.get("outputTokens") or 0))
-
-            if values and values.get("weightedTokens") is None and pc.get("weightedTokens") is not None:
-                members = [pc, *(pc.get("subagents") or [])]
-            weighted = sum(equivalent(m) for m in members)
-            return total, total - read, weighted
-
-        def _compact_claude_session(pc):
-            cum = pc.get("cumulative") or pc
-            total, net, weighted = _claude_metrics(pc)
-            running = _codex_parent_running(pc)
-            subs = [_compact_claude_session(sub) for sub in pc.get("subagents") or []]
-            return {
-                **{k: pc.get(k, "") for k in ("id", "title", "projectName", "model", "effort", "agentId", "accountId")},
-                "isRunning": running, "status": "RUNNING" if running else "IDLE",
-                "totalTokens": pc.get("totalTokens", 0), "cumulativeTokens": total,
-                "netTokens": net, "weightedTokens": weighted, "cacheHitPct": cum.get("cacheHitPct", 0),
-                "costUsd": cum.get("costUsd", 0), "turns": cum.get("turns", 0),
-                "subagentCount": len(subs), "subagents": subs,
-            }
-
-        def _calc_split(ag_val, cdx_val, cld_val):
-            combined = ag_val + cdx_val + cld_val
-            shares = [round(value / combined * 100.0, 1) if combined else 0.0
-                      for value in (ag_val, cdx_val, cld_val)]
-            return (*shares, 30.0 <= round(shares[1] + shares[2], 1) <= 70.0)
-
-        def _compact_codex_session(pc: dict[str, Any]) -> dict[str, Any]:
-            cum = pc.get("cumulative") or {}
-            subs = pc.get("subagents") or []
-            pc_run = _codex_parent_running(pc)
-            ct, ci, cc, co = _codex_parent_breakdown(pc)
-            _, c_net, c_weighted = _codex_metrics_tuple(ct, ci, cc, co)
-            sub_list: list[dict[str, Any]] = []
-            for sc in subs:
-                st_tot = int(sc.get("totalTokens") or 0)
-                st_in = int(sc.get("inputTokens") or 0)
-                st_cac = int(sc.get("cachedInputTokens") or 0)
-                st_out = int(sc.get("outputTokens") or 0)
-                _, s_net, s_weighted = _codex_metrics_tuple(st_tot, st_in, st_cac, st_out)
-                sub_list.append(
-                    {
-                        "id": str(sc.get("id") or ""),
-                        "title": str(sc.get("title") or str(sc.get("id") or "")[:8]),
-                        "model": str(sc.get("model") or ""),
-                        "effort": str(sc.get("effort") or ""),
-                        "status": "RUNNING" if bool(sc.get("isRunning")) else "IDLE",
-                        "isRunning": bool(sc.get("isRunning")),
-                        "totalTokens": st_tot,
-                        "netTokens": s_net,
-                        "weightedTokens": s_weighted,
-                        "cacheHitPct": float(sc.get("cacheHitPct") or 0.0),
-                        "turns": int(sc.get("turns") or 0),
-                        "agentNickname": str(sc.get("agentNickname") or ""),
-                        "agentRole": str(sc.get("agentRole") or ""),
-                    }
-                )
-            return {
-                "id": str(pc.get("id") or ""),
-                "title": str(pc.get("title") or str(pc.get("id") or "")[:8]),
-                "projectName": str(pc.get("projectName") or ""),
-                "model": str(pc.get("model") or ""),
-                "effort": str(pc.get("effort") or ""),
-                "status": "RUNNING" if pc_run else "IDLE",
-                "isRunning": pc_run,
-                "totalTokens": int(pc.get("totalTokens") or 0),
-                "cumulativeTokens": ct,
-                "netTokens": c_net,
-                "weightedTokens": c_weighted,
-                "cacheHitPct": float(
-                    cum.get("cacheHitPct") if cum and cum.get("cacheHitPct") is not None else (pc.get("cacheHitPct") or 0.0)
-                ),
-                "turns": int(
-                    cum.get("turns") if cum and cum.get("turns") is not None else (pc.get("turns") or 0)
-                ),
-                "subagentCount": len(subs),
-                "subagents": sub_list,
-            }
-
-        cross_runs: list[dict[str, Any]] = []
-        global_matched_codex: dict[str, dict[str, Any]] = {}
-        codex_link_best_dist: dict[str, float] = {}
-
-        for root_ag in top_items:
-            root_id = str(root_ag.get("id") or "")
-            if not root_id:
-                continue
-            children = root_ag.get("children") or []
-
-            # Inspect children first so a worker's spawned Codex session isn't misattributed to root if echoed on board
-            assigned_in_run: set[str] = set()
-            matched_codex_by_id: dict[str, dict[str, Any]] = {}
-            spawner_by_codex_id: dict[str, tuple[str, str]] = {}
-            matched_claude = []
-            spawner_by_claude_id = {}
-            spawner_workers: list[dict[str, Any]] = []
-
-            members_ordered: list[tuple[dict[str, Any], bool]] = [
-                (ch, False) for ch in children
-            ] + [(root_ag, True)]
-
-            for mem, is_root in members_ordered:
-                mid = str(mem.get("id") or "")
-                ts_m = self._transcripts.get(mid)
-                raw_spawned = set(getattr(ts_m, "spawned_codex_ids", ()))
-                mid_low = mid.lower()
-                for pc_cand in codex_convs:
-                    if str(pc_cand.get("parentAgId") or "").lower() == mid_low:
-                        cid_cand = str(pc_cand.get("id") or "").strip().lower()
-                        if cid_cand:
-                            raw_spawned.add(cid_cand)
-                worker_claude = claude_matches.get((root_id, mid), [])
-                if not raw_spawned and not worker_claude:
-                    continue
-
-                worker_codex: list[dict[str, Any]] = []
-                for raw_cid in raw_spawned:
-                    pc = codex_root_by_id.get(raw_cid.lower())
-                    if pc is None:
-                        continue
-                    pc_id = str(pc.get("id") or "")
-                    pc_low = pc_id.lower()
-                    if pc_low in assigned_in_run:
-                        continue
-                    assigned_in_run.add(pc_low)
-                    matched_codex_by_id[pc_low] = pc
-                    worker_codex.append(pc)
-
-                if not worker_codex and not worker_claude:
-                    continue
-
-                worker_codex.sort(
-                    key=lambda p: (
-                        0 if _codex_parent_running(p) else 1,
-                        -float(p.get("effectiveUpdatedEpoch") or p.get("updatedEpoch") or 0.0),
-                    )
-                )
-
-                ag_role = (
-                    "ANA"
-                    if is_root
-                    else (
-                        str(mem.get("childLabel") or "").strip()
-                        or str(mem.get("title") or "").strip()
-                        or ("Swarm" if mem.get("childKind") == "swarm" else "Alt Ajan")
-                    )
-                )
-                for pc in worker_codex:
-                    spawner_by_codex_id[str(pc.get("id") or "").lower()] = (mid, ag_role)
-
-                for pc in worker_claude:
-                    spawner_by_claude_id[pc["id"]] = (mid, ag_role)
-                    matched_claude.append(pc)
-                if not is_root and worker_claude:
-                    mem["spawnedClaudeIds"] = [pc["id"] for pc in worker_claude]
-                if not is_root and worker_codex:
-                    mem["spawnedCodexIds"] = [str(pc.get("id") or "") for pc in worker_codex]
-
-                w_tot, w_net, w_weighted = _ag_metrics_tuple(mem.get("metrics") or {})
-                spawner_workers.append(
-                    {
-                        "agId": mid,
-                        "agRole": ag_role,
-                        "agTitle": str(mem.get("title") or mid[:8]),
-                        "isRoot": is_root,
-                        "isRunning": bool(mem.get("runState") == "RUN_STATE_RUNNING"),
-                        "agTokens": w_tot,
-                        "agNetTokens": w_net,
-                        "agWeightedTokens": w_weighted,
-                        "claudeSessions": [_compact_claude_session(pc) for pc in worker_claude],
-                        "codexSessions": [_compact_codex_session(pc) for pc in worker_codex],
-                    }
-                )
-
-            if not matched_codex_by_id and not matched_claude:
-                continue
-
-            # Order spawnerWorkers: running first, then root, then by agTokens desc
-            spawner_workers.sort(
-                key=lambda w: (
-                    0 if w["isRunning"] else 1,
-                    0 if w["isRoot"] else 1,
-                    -int(w["agTokens"]),
-                )
-            )
-
-            matched_codex_list = sorted(
-                matched_codex_by_id.values(),
-                key=lambda p: (
-                    0 if _codex_parent_running(p) else 1,
-                    -float(p.get("effectiveUpdatedEpoch") or p.get("updatedEpoch") or 0.0),
-                ),
-            )
-            for pc_low, pc in matched_codex_by_id.items():
-                global_matched_codex[pc_low] = pc
-
-            cum_ag = root_ag.get("cumulativeMetrics") or root_ag.get("metrics") or {}
-            ag_tokens, ag_net_tokens, ag_weighted_tokens = _ag_metrics_tuple(cum_ag)
-
-            codex_tokens = 0
-            codex_net_tokens = 0
-            codex_weighted_tokens = 0
-            for pc in matched_codex_list:
-                ct, ci, cc, co = _codex_parent_breakdown(pc)
-                t_tot, t_net, t_w = _codex_metrics_tuple(ct, ci, cc, co)
-                codex_tokens += t_tot
-                codex_net_tokens += t_net
-                codex_weighted_tokens += t_w
-
-            matched_claude.sort(key=lambda p: (not _codex_parent_running(p),
-                                              -float(p.get("effectiveUpdatedEpoch") or p.get("updatedEpoch") or 0)))
-            metrics = [_claude_metrics(pc) for pc in matched_claude]
-            claude_tokens = sum(m[0] for m in metrics)
-            claude_net_tokens = sum(m[1] for m in metrics)
-            claude_weighted_tokens = sum(m[2] for m in metrics)
-            combined_tokens = ag_tokens + codex_tokens + claude_tokens
-            ag_share_pct, codex_share_pct, claude_share_pct, target_band_ok = _calc_split(
-                ag_tokens, codex_tokens, claude_tokens)
-            net_combined_tokens = ag_net_tokens + codex_net_tokens + claude_net_tokens
-            net_ag_share_pct, net_codex_share_pct, net_claude_share_pct, net_target_band_ok = _calc_split(
-                ag_net_tokens, codex_net_tokens, claude_net_tokens)
-            weighted_combined_tokens = ag_weighted_tokens + codex_weighted_tokens + claude_weighted_tokens
-            (weighted_ag_share_pct, weighted_codex_share_pct,
-             weighted_claude_share_pct, weighted_target_band_ok) = _calc_split(
-                ag_weighted_tokens, codex_weighted_tokens, claude_weighted_tokens)
-            claude_fields = {
-                "claudeCount": len(matched_claude), "claudeSessionIds": [p["id"] for p in matched_claude],
-                "claudeTokens": claude_tokens, "claudeSharePct": claude_share_pct,
-                "netClaudeTokens": claude_net_tokens, "netClaudeSharePct": net_claude_share_pct,
-                "weightedClaudeTokens": claude_weighted_tokens, "weightedClaudeSharePct": weighted_claude_share_pct,
-                "externalSharePct": round(codex_share_pct + claude_share_pct, 1),
-            }
-
-            ag_running = bool(
-                root_ag.get("runState") == "RUN_STATE_RUNNING"
-                or int(root_ag.get("activeChildrenCount") or 0) > 0
-            )
-            codex_running = any(_codex_parent_running(pc) for pc in matched_codex_list)
-            is_running = ag_running or codex_running or any(_codex_parent_running(p) for p in matched_claude)
-
-            ag_upd_ep = float(root_ag.get("effectiveUpdateEpoch") or root_ag.get("updateEpoch") or 0.0)
-            upd_ep = max(
-                [ag_upd_ep]
-                + [
-                    float(pc.get("effectiveUpdatedEpoch") or pc.get("updatedEpoch") or 0.0)
-                    for pc in matched_codex_list + matched_claude
-                ]
-            )
-            start_candidates: list[float] = []
-            for iso_cand in (
-                root_ag.get("createTime"),
-                (root_ag.get("metrics") or {}).get("firstSeenAt"),
-            ):
-                ep_c = _iso_to_epoch(iso_cand)
-                if ep_c > 0.0:
-                    start_candidates.append(ep_c)
-            for pc in matched_codex_list + matched_claude:
-                ep_c = _iso_to_epoch(pc.get("startedAt"))
-                if ep_c > 0.0:
-                    start_candidates.append(ep_c)
-            started_at = int(min(start_candidates)) if start_candidates else int(upd_ep)
-            updated_at = int(upd_ep)
-
-            ag_acc_id = self._account_for_epoch(ag_upd_ep) if ag_upd_ep > 0.0 else default_ag_acc
-            ag_acc_name = ag_acc_names.get(ag_acc_id, ag_acc_id)
-            codex_acc_id = str(matched_codex_list[0].get("accountId") or default_codex_acc) if matched_codex_list else ""
-            codex_acc_name = codex_acc_names.get(codex_acc_id, codex_acc_id)
-            claude_acc_id = str(matched_claude[0].get("accountId") or claude_snap.get("activeAccountId") or "claude-1") if matched_claude else ""
-
-            cross_id = f"cross-{root_id}"
-            root_title = str(root_ag.get("title") or root_id[:8])
-            codex_session_ids = [str(pc.get("id") or "") for pc in matched_codex_list]
-
-            # Attach crossRun badge on root Antigravity conversation
-            root_ag["crossRun"] = {
-                "id": cross_id,
-                "codexCount": len(matched_codex_list),
-                "codexTokens": codex_tokens,
-                "combinedTokens": combined_tokens,
-                "codexSharePct": codex_share_pct,
-                "antigravitySharePct": ag_share_pct,
-                "targetBandOk": target_band_ok,
-                "netCodexSharePct": net_codex_share_pct,
-                "netAntigravitySharePct": net_ag_share_pct,
-                "netTargetBandOk": net_target_band_ok,
-                "weightedCodexSharePct": weighted_codex_share_pct,
-                "weightedAntigravitySharePct": weighted_ag_share_pct,
-                "weightedTargetBandOk": weighted_target_band_ok,
-                "isRunning": is_running,
-                **claude_fields,
-                "codexSessionIds": codex_session_ids,
-            }
-
-            # Keep Codex's closest-root tie-break. Claude has already been claimed globally.
-            linked_sessions = [(pc, False) for pc in matched_codex_list]
-            linked_sessions.extend((pc, True) for pc in matched_claude)
-            for pc, is_claude in linked_sessions:
-                if is_claude:
-                    spawner_ag_id, spawner_role = spawner_by_claude_id[pc["id"]]
-                else:
-                    pc_id_low = str(pc.get("id") or "").lower()
-                    pc_ep = float(pc.get("effectiveUpdatedEpoch") or pc.get("updatedEpoch") or 0.0)
-                    dist = abs(ag_upd_ep - pc_ep)
-                    prev_dist = codex_link_best_dist.get(pc_id_low)
-                    if prev_dist is not None and dist >= prev_dist:
-                        continue
-                    codex_link_best_dist[pc_id_low] = dist
-                    spawner_ag_id, spawner_role = spawner_by_codex_id.get(pc_id_low, (root_id, "ANA"))
-                cross_link = {
-                    **claude_fields,
-                    "crossId": cross_id,
-                    "rootAgId": root_id,
-                    "rootAgTitle": root_title,
-                    "spawnerAgId": spawner_ag_id,
-                    "spawnerRole": spawner_role,
-                    "antigravityTokens": ag_tokens,
-                    "codexTokens": codex_tokens,
-                    "codexSharePct": codex_share_pct,
-                    "targetBandOk": target_band_ok,
-                    "netCodexSharePct": net_codex_share_pct,
-                    "netTargetBandOk": net_target_band_ok,
-                    "weightedCodexSharePct": weighted_codex_share_pct,
-                    "weightedTargetBandOk": weighted_target_band_ok,
-                }
-                pc["crossLink"] = cross_link
-                for sc in pc.get("subagents") or []:
-                    sc["crossLink"] = cross_link
-
-            cross_runs.append(
-                {
-                    "id": cross_id,
-                    "rootAntigravityId": root_id,
-                    "title": root_title,
-                    "status": "RUNNING" if is_running else "IDLE",
-                    "isRunning": is_running,
-                    "startedAt": started_at,
-                    "updatedAt": updated_at,
-                    "antigravityTokens": ag_tokens,
-                    "codexTokens": codex_tokens,
-                    **claude_fields,
-                    "claudeAccountId": claude_acc_id,
-                    "claudeAccountName": claude_names.get(claude_acc_id, claude_acc_id),
-                    "claudeSessions": [_compact_claude_session(pc) for pc in matched_claude],
-                    "providersInvolved": ["antigravity"] + (["codex"] if matched_codex_list else [])
-                                         + (["claude"] if matched_claude else []),
-                    "combinedTokens": combined_tokens,
-                    "antigravitySharePct": ag_share_pct,
-                    "codexSharePct": codex_share_pct,
-                    "targetBandOk": target_band_ok,
-                    "netAntigravityTokens": ag_net_tokens,
-                    "netCodexTokens": codex_net_tokens,
-                    "netCombinedTokens": net_combined_tokens,
-                    "netAntigravitySharePct": net_ag_share_pct,
-                    "netCodexSharePct": net_codex_share_pct,
-                    "netTargetBandOk": net_target_band_ok,
-                    "weightedAntigravityTokens": ag_weighted_tokens,
-                    "weightedCodexTokens": codex_weighted_tokens,
-                    "weightedCombinedTokens": weighted_combined_tokens,
-                    "weightedAntigravitySharePct": weighted_ag_share_pct,
-                    "weightedCodexSharePct": weighted_codex_share_pct,
-                    "weightedTargetBandOk": weighted_target_band_ok,
-                    "antigravityAccountId": ag_acc_id,
-                    "antigravityAccountName": ag_acc_name,
-                    "codexAccountId": codex_acc_id,
-                    "codexAccountName": codex_acc_name,
-                    "codexCount": len(matched_codex_list),
-                    "codexSessionIds": codex_session_ids,
-                    "spawnerWorkers": spawner_workers,
-                }
-            )
-
-        cross_runs.sort(
-            key=lambda cr: (
-                0 if cr["isRunning"] else 1,
-                -int(cr["updatedAt"]),
-            )
+        return build_cross_runs(
+            {pid: block.get("conversations") or [] for pid, block in blocks.items()},
+            specs=specs,
+            signals=signals,
+            account_for=account_for,
         )
-
-        sum_ag = sum(int(cr["antigravityTokens"]) for cr in cross_runs)
-        sum_cdx = sum(_codex_parent_tokens(pc) for pc in global_matched_codex.values())
-        sum_cld = sum(cr["claudeTokens"] for cr in cross_runs)
-        sum_comb = sum_ag + sum_cdx + sum_cld
-        overall_cdx_pct = round((sum_cdx / sum_comb) * 100.0, 1) if sum_comb > 0 else 0.0
-
-        sum_net_ag = sum(int(cr.get("netAntigravityTokens") or 0) for cr in cross_runs)
-        sum_net_cdx = 0
-        sum_w_cdx = 0
-        for pc in global_matched_codex.values():
-            ct, ci, cc, co = _codex_parent_breakdown(pc)
-            cn = max(0, ct - cc)
-            cu = max(0, ci - cc) if ci > 0 else cn
-            sum_net_cdx += cn
-            sum_w_cdx += int(round(cc * 0.1 + cu * 1.0 + co * 5.0))
-        sum_net_cld = sum(cr["netClaudeTokens"] for cr in cross_runs)
-        sum_net_comb = sum_net_ag + sum_net_cdx + sum_net_cld
-        overall_net_cdx_pct = round((sum_net_cdx / sum_net_comb) * 100.0, 1) if sum_net_comb > 0 else 0.0
-
-        sum_w_ag = sum(int(cr.get("weightedAntigravityTokens") or 0) for cr in cross_runs)
-        sum_w_cld = sum(cr["weightedClaudeTokens"] for cr in cross_runs)
-        sum_w_comb = sum_w_ag + sum_w_cdx + sum_w_cld
-        overall_w_cdx_pct = round((sum_w_cdx / sum_w_comb) * 100.0, 1) if sum_w_comb > 0 else 0.0
-
-        cross_summary = {
-            "totalRuns": len(cross_runs),
-            "runningRuns": sum(1 for cr in cross_runs if cr["isRunning"]),
-            "antigravityTokens": sum_ag,
-            "codexTokens": sum_cdx,
-            "combinedTokens": sum_comb,
-            "claudeTokens": sum_cld,
-            "overallClaudeSharePct": _claude_pct(sum_cld, sum_comb),
-            "overallCodexSharePct": overall_cdx_pct,
-            "netAntigravityTokens": sum_net_ag,
-            "netCodexTokens": sum_net_cdx,
-            "netCombinedTokens": sum_net_comb,
-            "netClaudeTokens": sum_net_cld,
-            "overallNetClaudeSharePct": _claude_pct(sum_net_cld, sum_net_comb),
-            "overallNetCodexSharePct": overall_net_cdx_pct,
-            "weightedAntigravityTokens": sum_w_ag,
-            "weightedCodexTokens": sum_w_cdx,
-            "weightedCombinedTokens": sum_w_comb,
-            "weightedClaudeTokens": sum_w_cld,
-            "overallWeightedClaudeSharePct": _claude_pct(sum_w_cld, sum_w_comb),
-            "overallWeightedCodexSharePct": overall_w_cdx_pct,
-        }
-        return cross_runs, cross_summary
 
     @staticmethod
     def _project_codex_detail_to_ag(detail: dict[str, Any]) -> dict[str, Any]:
@@ -9608,6 +11571,20 @@ class MonitorEngine:
             if res is not None:
                 return res
         return None
+
+
+def _cross_fingerprint(snap):
+    """Only stable, user-visible cross-run fields belong in the SSE signature."""
+    fields = ("id", "status", "updatedAt", "antigravityTokens", "codexTokens", "codexCount",
+              "claudeTokens", "claudeCount", "claudeSharePct", "codexSharePct", "callerProvider",
+              "calleeProviders", "providersInvolved", "providerTokens")
+    edge_fields = ("callerProvider", "callerId", "calleeProvider", "calleeId", "confidence",
+                   "callerMemberId", "callerRole", "matchSignal", "deltaSeconds")
+    return snap.get("providerMeta"), [
+        (tuple(run.get(k) for k in fields),
+         [tuple(edge.get(k) for k in edge_fields) for edge in run.get("edges") or []])
+        for run in snap.get("crossRuns") or []
+    ]
 
 
 def make_handler(engine: MonitorEngine):
@@ -10086,6 +12063,7 @@ def make_handler(engine: MonitorEngine):
                                         (prv_items.get(pid) or {}).get("detectionSource"),
                                         (prv_items.get(pid) or {}).get("binaryFound"),
                                         (prv_items.get(pid) or {}).get("sessionsCount"),
+                                        (prv_items.get(pid) or {}).get("accounts"),
                                     )
                                     for pid in VALID_PROVIDERS
                                 },
@@ -10101,6 +12079,12 @@ def make_handler(engine: MonitorEngine):
                                     a.get("limit7d"),
                                     a["last5h"].get("remainPct"),
                                     a["last7d"].get("remainPct"),
+                                    a.get("sharedMode"),
+                                    a.get("sharedAccountEffective"),
+                                    a.get("sharedAccountSource"),
+                                    a.get("externalUsageDetected"),
+                                    a.get("externalJumpCount"),
+                                    a.get("externalReason"),
                                 )
                                 for a in (wu.get("accounts") or [])
                             ],
@@ -10139,21 +12123,7 @@ def make_handler(engine: MonitorEngine):
                                 "activeAccountId": cdx.get("activeAccountId"),
                                 "summary": cdx.get("summary"),
                                 "accounts": [
-                                    (
-                                        ca.get("id"),
-                                        ca.get("name"),
-                                        ca.get("active"),
-                                        ca.get("planType"),
-                                        ca.get("remaining5hPct"),
-                                        ca.get("resets5hAt"),
-                                        ca.get("reset5hExpired"),
-                                        ca.get("remaining7dPct"),
-                                        ca.get("resets7dAt"),
-                                        ca.get("reset7dExpired"),
-                                        ca.get("tokens5h"),
-                                        ca.get("tokens7d"),
-                                    )
-                                    for ca in (cdx.get("accounts") or [])
+                                    _codex_account_fingerprint(ca) for ca in (cdx.get("accounts") or [])
                                 ],
                                 "convs": [
                                     (
@@ -10195,21 +12165,7 @@ def make_handler(engine: MonitorEngine):
                                           for c in cld.get("conversations", [])],
                             },
                             "crossSummary": snap.get("crossSummary"),
-                            "crossRuns": [
-                                (
-                                    cr.get("id"),
-                                    cr.get("status"),
-                                    cr.get("updatedAt"),
-                                    cr.get("antigravityTokens"),
-                                    cr.get("codexTokens"),
-                                    cr.get("codexCount"),
-                                    cr.get("claudeTokens"),
-                                    cr.get("claudeCount"),
-                                    cr.get("claudeSharePct"),
-                                    cr.get("codexSharePct"),
-                                )
-                                for cr in (snap.get("crossRuns") or [])
-                            ],
+                            "crossRuns": _cross_fingerprint(snap),
                         }
                         sig = json.dumps(sig_payload, separators=(",", ":"))
                         now = time.time()
@@ -10286,7 +12242,17 @@ def make_handler(engine: MonitorEngine):
             path = parsed.path
             qs = parse_qs(parsed.query)
             try:
-                length = int(self.headers.get("Content-Length", "0"))
+                lengths = self.headers.get_all("Content-Length", ["0"])
+                if len(lengths) != 1 or not re.fullmatch(r"[0-9]+", lengths[0].strip()):
+                    self.close_connection = True
+                    self._send_json({"error": "Invalid Content-Length"}, status=400)
+                    return
+                digits = lengths[0].strip().lstrip("0") or "0"
+                if len(digits) > 7 or int(digits) > 1_048_576:
+                    self.close_connection = True
+                    self._send_json({"error": "Payload Too Large"}, status=413)
+                    return
+                length = int(digits)
                 raw = self.rfile.read(length) if length > 0 else b"{}"
                 payload = json.loads(raw.decode("utf-8", errors="replace"))
             except Exception:

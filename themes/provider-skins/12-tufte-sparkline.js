@@ -19,7 +19,7 @@
   }
 
   function recentNotes(data, h) {
-    const { visibleProviders, recentByProvider, hasCross, crossSummary, crossRuns } = data;
+    const { visibleProviders, recentByProvider, hasCross, crossSummary } = data;
     const recent = visibleProviders.map((key, i) => note(i + 1, `
       <div data-tm-provider="${key}" data-tm-part="recent-provider">
         <h3>${h.label(key)}</h3>
@@ -28,15 +28,10 @@
       </div>`)).join("");
     let split = "";
     if (hasCross) {
-      const sum = field => crossRuns.reduce((n, run) => n + (h.num(run[field]) ?? 0), 0);
-      const cdx = h.num(crossSummary.codexTokens) ?? sum("codexTokens");
-      const cld = h.num(crossSummary.claudeTokens) ?? sum("claudeTokens");
-      const total = h.num(crossSummary.combinedTokens) ?? (cdx + cld + sum("antigravityTokens"));
-      const share = (known, tokens) => h.num(known) ?? (total > 0 ? 100 * tokens / total : null);
-      const cdxShare = share(crossSummary.overallCodexSharePct, cdx);
-      const cldShare = share(crossSummary.overallClaudeSharePct, cld) ?? 0;
+      const cdx = h.num(crossSummary.overallCodexSharePct) ?? 0, cld = h.num(crossSummary.overallClaudeSharePct) ?? 0;
+      const shares = h.splitTextForSummary?.(crossSummary) ?? h.splitText(100 - cdx - cld, cdx, cld);
       split = note(visibleProviders.length + 1, `<h3 data-param="cross_split">${h.t("Ortak çalışmalarda token payı", "Token share across joint runs")}</h3>
-        <span class="tm-number">${cdxShare == null ? "—" : h.splitText(100 - cdxShare - cldShare, cdxShare, cldShare)}</span>`);
+        <span class="tm-number">${h.esc(shares)}</span>`);
     }
     return `<section class="tm-section" data-tm-region="overview-recent">
       <div class="tm-section-head" data-tm-part="section-head"><h2>${h.t("Son etkinlik", "Recent activity")}</h2></div>

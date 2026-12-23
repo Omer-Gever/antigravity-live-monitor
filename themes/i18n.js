@@ -1434,20 +1434,20 @@
     [/^(\/\/\s*)?(\d+)\s*sa\s+önce$/i, "$1$2h ago"],
     [/^(\/\/\s*)?(\d+)\s*(?:gün|g)\s+önce$/i, "$1$2d ago"],
     [/^(\/\/\s*)?(?:şimdi|az önce)$/i, "$1just now"],
-    [/^(\/\/\s*)?(\d+)\s*adım$/i, function (_m, p, n) { return (p || "") + n + (n === "1" ? " step" : " steps"); }],
+    [/^(\/\/\s*)?([\d.,]+)\s*adım$/i, function (_m, p, n) { return (p || "") + n + (n === "1" ? " step" : " steps"); }],
 
     // 1b. Drawer chart ceiling & context fullness banners
     [/^(?:Max|Tavan|TEPE|Tepe|MAKS|Maks):?\s*([^\s(]+)\s*\((\d+)\s*(?:tur|TUR|t)\)$/i, function (_m, v, n) { return "Peak: " + v + " (" + n + (n === "1" ? " turn)" : " turns)"); }],
     [/^(?:TAVAN|Tavan)\s+([^\s]+)$/i, "CAP $1"],
     [/^TEPE:\s*([^\s/]+)\s*\/\/\s*(\d+)\s*TUR$/i, function (_m, v, n) { return "PEAK: " + v + " // " + n + (n === "1" ? " TURN" : " TURNS"); }],
-    [/^\((\d+)\s*tur\)$/i, function (_m, n) { return "(" + n + (n === "1" ? " turn)" : " turns)"); }],
+    [/^\(([\d.,]+)\s*tur\)$/i, function (_m, n) { return "(" + n + (n === "1" ? " turn)" : " turns)"); }],
     [/^Tur\s+(\d+)$/i, "Turn $1"],
     [/^Bağlam Penceresi (?:Vektör )?Dağılımı\s*\(%(\d+(?:\.\d+)?)\s*Dolu\)$/i, "Context Window Allocation ($1% Full)"],
     [/^Bağlam Penceresi Menzil Dağılımı\s*\((.+)\)$/i, "Context Window Range Split ($1)"],
     [/^BAĞLAM DOLULUĞU:\s*%(\d+(?:\.\d+)?)$/i, "CONTEXT LOAD: $1%"],
     [/^BAĞLAM YÜKÜ:\s*([^\s]+)\s*tok$/i, "CONTEXT LOAD: $1 tok"],
     [/^YÜK:\s*%(\d+(?:\.\d+)?)$/i, "LOAD: $1%"],
-    [/^5S YÜK:\s*%(\d+(?:\.\d+)?)\s*\|\s*7G:\s*%(\d+(?:\.\d+)?)$/i, "5H LOAD:$1% | 7D:$2%"],
+    [/^5S YÜK:\s*(≥\s*)?%(\d+(?:\.\d+)?)\s*\|\s*7G:\s*(≥\s*)?%(\d+(?:\.\d+)?)$/i, "5H LOAD:$1$2% | 7D:$3$4%"],
     [/^AKTİF:\s*(\d+)\s*SÜREÇ\s*\|\s*\+(\d+)\s*ALT BİRİM$/i, "ACTIVE: $1 PROC | +$2 SUBUNITS"],
     [/^TOPLAM İZLENEN:\s*(\d+)\s*ANA\s*\+\s*(\d+)\s*İŞÇİ$/i, "TOTAL TRACKED: $1 MAIN + $2 WORKERS"],
     [/^HESAP-(\d+)\s*\/\/\s*AKTİF KAYIT BİRİMİ$/i, "ACC-$1 // ACTIVE RECORDING UNIT"],
@@ -1462,9 +1462,16 @@
     [/^Seçili Hesap Kalibrasyonu\s*\((.+)\)$/i, "Selected Account Calibration ($1)"],
     [/^(.+?)\s*—\s*Denetim Faceplate açmak için tıklayın$/i, "$1 — Click to open Inspector Faceplate"],
     [
-      /^(.+?)\s*—\s*5S Kalan:\s*%([\d.]+)\s*\|\s*7G Kalan:\s*%([\d.]+)\s*—\s*Şalteri kapatmak için tıklayın$/i,
-      function (_m, head, p5, p7) {
-        return head.replace(/\(Özel\)/gi, "(Custom)") + " — 5H Left: " + p5 + "% | 7D Left: " + p7 + "% — Click to close breaker";
+      /^(.+?)\s*—\s*5S Kalan:\s*(≤\s*)?%([\d.]+)\s*\|\s*7G Kalan:\s*(≤\s*)?%([\d.]+)\s*—\s*Şalteri kapatmak için tıklayın$/i,
+      function (_m, head, b5, p5, b7, p7) {
+        return head.replace(/\(Özel\)/gi, "(Custom)") + " — 5H Left: " + (b5 || "") + p5 + "% | 7D Left: " + (b7 || "") + p7 + "% — Click to close breaker";
+      }
+    ],
+    // Compact quota segment of theme 08. "5s %74 · 7g ≤ %66" is translated segment by segment.
+    [
+      /^(?:(5)s|(7)g)\s*(≤\s*)?(?:%\s*([\d.,]+)|([\d.,]+)\s*%)$/i,
+      function (_m, five, _seven, bound, before, after) {
+        return (five ? "5h " : "7d ") + (bound || "") + (before || after) + "%";
       }
     ],
     [/^5s\s*\(([^)]+)\)$/i, "5h ($1)"],
@@ -1561,14 +1568,15 @@
     [/^Toplam:\s*([^\s]+)(?:\s*token|\s*tok)?$/i, "Total: $1 tokens"],
 
     // 5. Steps, turns, agent counts, hierarchy
-    [/^([·•]\s*)?(\d+)\s*adım$/i, function (_m, p, n) { return (p || "") + n + (n === "1" ? " step" : " steps"); }],
-    [/^(\d+)\s*(?:model turu|tur)$/i, function (_m, n) { return n + (n === "1" ? " turn" : " turns"); }],
-    [/^(\d+)\s*Hesap$/i, function (_m, n) { return n + (n === "1" ? " Account" : " Accounts"); }],
-    [/^(\d+)\s*SÜREÇ$/i, function (_m, n) { return n + (n === "1" ? " PROCESS" : " PROCESSES"); }],
-    [/^(\d+)\s*KAYIT$/i, function (_m, n) { return n + (n === "1" ? " RECORD" : " RECORDS"); }],
-    [/^(\d+)\s*ana sohbet(?:\s+listeleniyor)?$/i, function (_m, n) { return n + " main chats"; }],
-    [/^(\d+)\s*Swarm$/i, "$1 Swarm"],
-    [/^(\d+)\s*(?:Alt Ajan|Alt Birim|Alt|Ajan)$/i, function (_m, n) { return n + (n === "1" ? " Subagent" : " Subagents"); }],
+    // Turkish groups thousands with a dot ("1.461 tur").
+    [/^([·•]\s*)?([\d.,]+)\s*adım$/i, function (_m, p, n) { return (p || "") + n + (n === "1" ? " step" : " steps"); }],
+    [/^([\d.,]+)\s*(?:model turu|tur)$/i, function (_m, n) { return n + (n === "1" ? " turn" : " turns"); }],
+    [/^([\d.,]+)\s*Hesap$/i, function (_m, n) { return n + (n === "1" ? " Account" : " Accounts"); }],
+    [/^([\d.,]+)\s*SÜREÇ$/i, function (_m, n) { return n + (n === "1" ? " PROCESS" : " PROCESSES"); }],
+    [/^([\d.,]+)\s*KAYIT$/i, function (_m, n) { return n + (n === "1" ? " RECORD" : " RECORDS"); }],
+    [/^([\d.,]+)\s*ana sohbet(?:\s+listeleniyor)?$/i, function (_m, n) { return n + " main chats"; }],
+    [/^([\d.,]+)\s*Swarm$/i, "$1 Swarm"],
+    [/^([\d.,]+)\s*(?:Alt Ajan|Alt Birim|Alt|Ajan)$/i, function (_m, n) { return n + (n === "1" ? " Subagent" : " Subagents"); }],
     [/^\+(\d+)\s*(?:aktif|akt|AKTİF|AKT)$/i, "+$1 active"],
     [/^ALT AJAN\s*\((\d+)\)$/i, "SUBAGENT ($1)"],
     [/^(▸\s*)?Aç\s*\((\d+)\)$/i, function (_m, p, n) { return (p || "") + "Expand (" + n + ")"; }],

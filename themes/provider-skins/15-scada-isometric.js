@@ -30,6 +30,13 @@
     </svg>`;
   }
 
+  // On a shared account the estimated remainder is an upper bound. An exact 0% from Claude is still a fact.
+  function remaining(account, provider, h) {
+    const q = h.quotaInfo(account, "5h", provider), left = h.num(q.value);
+    const estimated = provider === "antigravity" || (provider === "claude" && !(q.source === "exact" && left === 0));
+    return { left, bound: left != null && account?.sharedAccountEffective === true && estimated ? "≤" : "" };
+  }
+
   // "overview" draws one breaker per provider. "codex" and "claude" draw one per account.
   function bus(data, h, mode = "overview") {
     const accountBus = mode === "codex" || mode === "claude";
@@ -38,15 +45,16 @@
       const state = selected ? h.t("KAPALI", "CLOSED") : h.t("AÇIK", "OPEN");
       const action = `data-action="switch" data-account="${h.esc(a.id)}" aria-pressed="${selected}" aria-disabled="${data.saving}"`;
       // Claude feeders also read the 5h remainder. Whole numbers fit the fixed 90px plate.
-      const left = mode === "claude" ? h.num(h.quotaInfo(a, "5h", "claude").value) : null;
-      const reading = left == null ? state : `${state} ${h.pct(Math.round(left))}`;
+      const { left, bound } = mode === "claude" ? remaining(a, "claude", h) : { left: null };
+      const reading = left == null ? state : `${state} ${bound}${h.pct(Math.round(left))}`;
       return breaker(action, h.esc(`${feeder(i)} · ${a.name} · ${reading}`), feeder(i), reading, selected);
     }) : data.visibleProviders.map(key => {
       const count = data.counts[key] || 0;
-      const left = key === "claude" && !h.claudeReady() ? null : h.quotaInfo(data.activeAccounts[key], "5h", key).value;
-      const label = `${h.label(key)} · ${h.pct(left)} · ${count} ${h.t("çalışan", "running")}`;
+      const { left, bound } = key === "claude" && !h.claudeReady() ? { left: null, bound: "" }
+        : remaining(data.activeAccounts[key], key, h);
+      const label = `${h.label(key)} · ${bound}${h.pct(left)} · ${count} ${h.t("çalışan", "running")}`;
       return breaker(`data-tab="${key}"`, h.esc(label), tags[key] + " " + codes[key],
-        `${h.pct(left)} / ${count}`, count > 0);
+        `${bound}${h.pct(left)} / ${count}`, count > 0);
     });
     if (!nodes.length) return "";
     const source = { codex: "CODEX BUS", claude: "CLAUDE BUS" }[mode] || "HOST TELEMETRY";

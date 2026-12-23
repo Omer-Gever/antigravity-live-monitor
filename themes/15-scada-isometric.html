@@ -1952,6 +1952,14 @@
         const load7 = Math.max(0, Math.min(100, 100 - rem7));
         const highLoad = load5 >= 65 || load7 >= 65;
 
+        // Local tokens explain only part of a shared account's usage: more may be used and less may be left.
+        // Codex percentages come from the provider, and so does an exact 0% from Claude.
+        const isShared = acc.sharedAccountEffective === true && snap.activeProvider !== "codex";
+        const bound5 = isShared && !(acc.quotaSource5h === "exact" && rem5 === 0);
+        const bound7 = isShared && !(acc.quotaSource7d === "exact" && rem7 === 0);
+        const max5 = bound5 ? "≤" : "", max7 = bound7 ? "≤" : "";
+        const min5 = bound5 ? "≥" : "", min7 = bound7 ? "≥" : "";
+
         const wireIn = "#4DA3FF";
         const swColor = isClosed ? "#5CE68A" : "#6C737E";
         const cardStroke = isClosed ? (highLoad ? "#FFB84D" : "#5CE68A") : (highLoad ? "#B37F34" : "#4A4F57");
@@ -1974,7 +1982,7 @@
           : `<line x1="564" y1="${y}" x2="594" y2="${y}" stroke="#4A4F57" stroke-width="1.2" stroke-dasharray="3 3" />`;
 
         return `<g class="svg-breaker-node" data-svg-switch="${esc(acc.id)}">
-          <title>${esc(acc.name)} (${esc(pShort)}) — 5S Kalan: %${rem5.toFixed(1)} | 7G Kalan: %${rem7.toFixed(1)} — Şalteri kapatmak için tıklayın</title>
+          <title>${esc(acc.name)} (${esc(pShort)}) — 5S Kalan: ${max5}%${rem5.toFixed(1)} | 7G Kalan: ${max7}%${rem7.toFixed(1)} — Şalteri kapatmak için tıklayın</title>
           <line x1="250" y1="${y}" x2="276" y2="${y}" stroke="${wireIn}" stroke-width="2" />
           <circle cx="250" cy="${y}" r="3" fill="${wireIn}" />
           <circle cx="276" cy="${y}" r="2.5" fill="#E6E8EB" />
@@ -1987,7 +1995,7 @@
           <text x="557" y="${y - 2}" text-anchor="end" fill="${highLoad ? "#FFB84D" : "#E6E8EB"}" font-family="Consolas, monospace" font-size="10" font-weight="700">${isClosed ? "KAPALI" : "AÇIK"}</text>
           <rect x="330" y="${y + 3}" width="${barW}" height="6" fill="#181A1E" stroke="#4A4F57" stroke-width="0.8" />
           <rect x="330" y="${y + 3}" width="${fill5W}" height="6" fill="${fill5Color}" />
-          <text x="394" y="${y + 9}" fill="#E6E8EB" font-family="Consolas, monospace" font-size="9.5">5S YÜK:%${load5.toFixed(0)} | 7G:%${load7.toFixed(0)}</text>
+          <text x="394" y="${y + 9}" fill="#E6E8EB" font-family="Consolas, monospace" font-size="9.5">5S YÜK:${min5}%${load5.toFixed(0)} | 7G:${min7}%${load7.toFixed(0)}</text>
           ${outWire}
         </g>`;
       }).join("");

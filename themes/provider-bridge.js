@@ -27,13 +27,97 @@
 
   document.documentElement.dataset.tmActiveProvider = activeProvider;
 
+  // The provider whose snapshot is painted in the theme's DOM. During a switch it trails activeProvider
+  // until the theme is handed the matching snapshot, so headings and card details never describe the other
+  // provider. A theme with a paused stream keeps its old cards, and this value, until it resumes.
+  let renderedProvider = activeProvider;
+  const isSwitching = () => renderedProvider !== activeProvider;
+  function syncSwitchingFlag() {
+    const data = document.documentElement.dataset;
+    if (isSwitching()) data.tmProviderSwitching = "true";
+    else delete data.tmProviderSwitching;
+  }
+
   const nativeFetch = window.fetch.bind(window);
   const NativeEventSource = window.EventSource;
   let lastRange = "7d";
   let switchSeq = 0;
   let lastSnapshotPromise = Promise.resolve(null);
-  let lastSnapshotText = null;
-  let lastSnapshotProvider = null;
+
+  // Snapshots of the active provider by range: the newest one, and whether a new listener should get it.
+  const snapshotCache = new Map();
+  // Newest serverEpoch accepted for each provider and range. Survives provider switches.
+  const acceptedEpochs = new Map();
+  // No request stays in flight this long, so an older epoch after that means the server clock was set back.
+  const REORDER_MS = 60000;
+  const MAX_REFETCH = 8;
+  const snapshotKey = (provider, range) => provider + "|" + range;
+  // Keeps counting when the wall clock is wrong or changes.
+  const nowMono = () => typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+
+  // Read from each snapshot: provider names, the providers on screen and the cross-run data of each row.
+  let providerMeta = {};
+  let tabProviders = VALID_PROVIDERS;
+  let visibleProviders = [];
+  let crossById = new Map();
+  let capturedText = null;
+  let codexAccounts = new Map();
+  let renderedAccounts = new Map();
+  let lastLearning = null;
+  let serverEpoch = 0;
+  let serverEpochAt = 0;
+
+  const isKnownProvider = id => tabProviders.includes(id) || Object.hasOwn(providerMeta, id);
+
+  // Checks a snapshot that arrived for the active provider and remembers it when it is the newest one.
+  // Status: "other" for another provider's data, "stale" when a newer snapshot was already accepted, else "ok".
+  function acceptSnapshot(text, range, replay = false) {
+    let snap = null;
+    if (typeof text === "string" && text) {
+      try { snap = JSON.parse(text); } catch { /* Non-JSON payload passes through. */ }
+    }
+    if (!snap || typeof snap !== "object") return { status: "ok", snap: null };
+    if (snap.activeProvider && snap.activeProvider !== activeProvider) return { status: "other", snap };
+
+    const key = snapshotKey(activeProvider, range), at = nowMono();
+    const epoch = Number(snap.serverEpoch) > 0 ? Number(snap.serverEpoch) : 0;
+    const accepted = acceptedEpochs.get(key);
+    if (epoch && accepted && epoch < accepted.epoch && at - accepted.at < REORDER_MS) return { status: "stale", snap };
+    if (epoch && epoch !== accepted?.epoch) acceptedEpochs.set(key, { epoch, at });
+    if (epoch > serverEpoch || (epoch && at - serverEpochAt >= REORDER_MS)) {
+      serverEpoch = epoch;
+      serverEpochAt = at;
+    }
+    if (Array.isArray(snap.conversations)) {
+      snapshotCache.set(key, { text, snap, replay: replay || !!snapshotCache.get(key)?.replay });
+    }
+    return { status: "ok", snap };
+  }
+
+  // Call only when the theme is handed this accepted snapshot; it paints it in the same task.
+  function captureSnapshot(text, snap) {
+    if (text === capturedText || !snap || !Array.isArray(snap.conversations)) return;
+    capturedText = text;
+    const meta = snap.providerMeta || {};
+    providerMeta = Array.isArray(meta) ? Object.fromEntries(meta.filter(m => m?.id).map(m => [m.id, m])) : meta;
+    tabProviders = [...new Set([...VALID_PROVIDERS, ...Object.keys(snap.providers?.items || {})])];
+    visibleProviders = Array.isArray(snap.providers?.visibleProviders) ? snap.providers.visibleProviders : [];
+    crossById = new Map();
+    for (const conv of snap.conversations) {
+      for (const node of [conv, ...(Array.isArray(conv?.children) ? conv.children : [])]) {
+        if (node?.id && (node.crossRun || node.crossLink)) {
+          crossById.set(String(node.id), { run: node.crossRun, link: node.crossLink });
+        }
+      }
+    }
+    const accounts = Array.isArray(snap.windowUsage?.accounts) ? snap.windowUsage.accounts : [];
+    renderedAccounts = new Map(accounts.map(a => [String(a?.id), a]));
+    codexAccounts = activeProvider === "codex" ? renderedAccounts : new Map();
+    lastLearning = snap.windowUsage?.learning || null;
+    renderedProvider = activeProvider;
+    syncSwitchingFlag();
+    schedulePolish();
+  }
 
   function parseRelativeUrl(input) {
     try {
@@ -86,7 +170,6 @@
     }
     nextInit.headers = headers;
 
-    const reqSeq = switchSeq;
     const isImplicitSnapshot = !explicitProvider && urlObj.pathname === "/api/snapshot";
 
     let promise;
@@ -97,33 +180,50 @@
       promise = nativeFetch(rewrittenUrl, nextInit);
     }
 
-    if (!isImplicitSnapshot) return promise;
-
-    // Guard against a late /api/snapshot response from a previous provider overwriting the newly active tab.
-    return promise.then(res => {
-      if (reqSeq !== switchSeq || targetProvider !== activeProvider) {
-        const currentUrl = withProviderParam(urlObj, activeProvider);
-        const retryHeaders = new Headers(nextInit.headers);
-        retryHeaders.set("X-TM-Provider", activeProvider);
-        return nativeFetch(currentUrl, { ...nextInit, headers: retryHeaders, cache: "no-store" });
-      }
-      return res;
-    });
+    return isImplicitSnapshot ? currentSnapshotResponse(promise, urlObj, nextInit) : promise;
   };
 
-  function payloadMatchesActive(rawData) {
-    if (typeof rawData !== "string" || !rawData) return true;
-    try {
-      const parsed = JSON.parse(rawData);
-      if (parsed && parsed.activeProvider && parsed.activeProvider !== activeProvider) {
-        return false;
+  function snapshotResponse(text) {
+    if (typeof Response === "function") {
+      return new Response(text, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
+    }
+    return { ok: true, status: 200, text: async () => text, json: async () => JSON.parse(text), clone: () => snapshotResponse(text) };
+  }
+
+  // Resolves to a snapshot of the provider that is active when the response is handed over. The tab may change
+  // again during any request, and a slow response may be older than what the live stream already delivered.
+  async function currentSnapshotResponse(promise, urlObj, init) {
+    const range = urlObj.searchParams.get("range") || "7d";
+    for (let attempt = 0; ; attempt++) {
+      const seq = switchSeq, provider = activeProvider;
+      const isCurrent = () => seq === switchSeq && provider === activeProvider;
+      const res = await promise;
+      if (isCurrent() && !res.ok) return res;
+      const text = isCurrent() ? await (typeof res.clone === "function" ? res.clone() : res).text() : null;
+      if (isCurrent()) {
+        const { status, snap } = acceptSnapshot(text, range);
+        const newest = status === "ok" ? { text, snap }
+          : status === "stale" ? snapshotCache.get(snapshotKey(provider, range)) : null;
+        if (newest) {
+          // A live stream reports its own deliveries. Without one, the theme paints this response.
+          if (!hasLiveListener()) captureSnapshot(newest.text, newest.snap);
+          return status === "ok" && typeof res.clone === "function" ? res : snapshotResponse(newest.text);
+        }
       }
-    } catch { /* Non-JSON payload passes through. */ }
-    return true;
+      if (attempt >= MAX_REFETCH) {
+        const cached = snapshotCache.get(snapshotKey(activeProvider, range));
+        if (cached) return snapshotResponse(cached.text);
+        throw new Error("No snapshot available for the active provider");
+      }
+      const headers = new Headers(init.headers);
+      headers.set("X-TM-Provider", activeProvider);
+      promise = nativeFetch(withProviderParam(urlObj, activeProvider), { ...init, headers, cache: "no-store" });
+    }
   }
 
   // Track active theme EventSource instances so setProvider() can push instant snapshots and swap streams.
   const activeStreams = new Set();
+  const hasLiveListener = () => Array.from(activeStreams).some(stream => stream.hasListener());
 
   function createProxyEventSource(rawUrl, config) {
     const parsed = parseRelativeUrl(rawUrl);
@@ -134,6 +234,7 @@
     }
 
     updateLastRange(parsed);
+    const range = parsed.searchParams.get("range") || "7d";
     // listeners: Map<eventType, Map<originalFn, { wrapped, opts }>>
     const listeners = new Map();
     let real = null;
@@ -152,9 +253,27 @@
       }
       return function guardedSnapshot(ev) {
         if (closed || boundGen !== realGen) return;
-        if (!payloadMatchesActive(ev?.data)) return;
-        return fn.call(proxy, ev);
+        return deliver(ev, fn);
       };
+    }
+
+    function deliver(ev, fn) {
+      const { status, snap } = acceptSnapshot(ev?.data, range);
+      if (status !== "ok") return;
+      captureSnapshot(ev?.data, snap);
+      return fn.call(proxy, ev);
+    }
+
+    // A provider switch may have fetched a snapshot before this listener attached.
+    function replayTo(type, fn, isAttached) {
+      const key = snapshotKey(activeProvider, range), seqAtAttach = switchSeq;
+      if (!snapshotCache.get(key)?.replay) return;
+      queueMicrotask(() => {
+        const cached = snapshotCache.get(key);
+        if (closed || seqAtAttach !== switchSeq || !cached || !isAttached()) return;
+        captureSnapshot(cached.text, cached.snap);
+        try { fn.call(proxy, new MessageEvent(type, { data: cached.text })); } catch { /* ignore */ }
+      });
     }
 
     const proxy = {
@@ -178,9 +297,10 @@
         if (real) {
           const gen = realGen;
           real.onmessage = onmessageHandler
-            ? (ev => { if (!closed && gen === realGen && payloadMatchesActive(ev?.data)) onmessageHandler.call(proxy, ev); })
+            ? (ev => { if (!closed && gen === realGen) deliver(ev, onmessageHandler); })
             : null;
         }
+        if (onmessageHandler) replayTo("message", fn, () => onmessageHandler === fn);
       },
       get onerror() { return onerrorHandler; },
       set onerror(fn) {
@@ -200,15 +320,7 @@
         const wrapped = wrapListener(type, fn, realGen);
         map.set(fn, { wrapped, opts });
         if (real) real.addEventListener(type, wrapped, opts);
-        // If a provider switch already fetched a fresh snapshot before this listener attached, replay it immediately.
-        if ((type === "snapshot" || type === "message") && lastSnapshotText && lastSnapshotProvider === activeProvider) {
-          const snapText = lastSnapshotText;
-          const seqAtAttach = switchSeq;
-          queueMicrotask(() => {
-            if (closed || seqAtAttach !== switchSeq || !payloadMatchesActive(snapText)) return;
-            try { fn.call(proxy, new MessageEvent(type, { data: snapText })); } catch { /* ignore */ }
-          });
-        }
+        if (type === "snapshot" || type === "message") replayTo(type, fn, () => map.has(fn));
       },
       removeEventListener(type, fn, opts) {
         const map = listeners.get(type);
@@ -244,7 +356,7 @@
       const es = config !== undefined ? new NativeEventSource(nextUrl, config) : new NativeEventSource(nextUrl);
       real = es;
       if (onopenHandler) es.onopen = ev => { if (!closed && gen === realGen) onopenHandler.call(proxy, ev); };
-      if (onmessageHandler) es.onmessage = ev => { if (!closed && gen === realGen && payloadMatchesActive(ev?.data)) onmessageHandler.call(proxy, ev); };
+      if (onmessageHandler) es.onmessage = ev => { if (!closed && gen === realGen) deliver(ev, onmessageHandler); };
       if (onerrorHandler) es.onerror = ev => { if (!closed && gen === realGen) onerrorHandler.call(proxy, ev); };
       for (const [type, map] of listeners.entries()) {
         for (const [fn, entry] of map.entries()) {
@@ -255,8 +367,12 @@
       }
     }
 
-    function emitSnapshot(jsonText) {
-      if (closed || !payloadMatchesActive(jsonText)) return;
+    const hasListener = () => !closed && !!(listeners.get("snapshot")?.size || listeners.get("message")?.size || onmessageHandler);
+
+    // Hands an accepted snapshot to the theme. Does nothing when nobody listens.
+    function emitSnapshot(jsonText, snap) {
+      if (!hasListener()) return;
+      captureSnapshot(jsonText, snap);
       const snapEvent = new MessageEvent("snapshot", { data: jsonText });
       const msgEvent = new MessageEvent("message", { data: jsonText });
       const snapListeners = listeners.get("snapshot");
@@ -278,7 +394,8 @@
 
     const streamRecord = {
       proxy,
-      getRange: () => parsed.searchParams.get("range") || lastRange || "7d",
+      range,
+      hasListener,
       reconnect: bindReal,
       emitSnapshot
     };
@@ -301,12 +418,12 @@
 
   function providerTitleText(provider) {
     const names = { antigravity: "Antigravity", codex: "Codex", claude: "Claude" };
-    const name = names[provider] || "Antigravity";
+    const name = names[provider] || providerMeta[provider]?.displayName || provider || "Antigravity";
     return getLang() === "en" ? `${name} Accounts` : `${name} Hesapları`;
   }
 
   function refreshHeadings() {
-    const text = providerTitleText(activeProvider);
+    const text = providerTitleText(renderedProvider);
     const nodes = document.querySelectorAll("[data-tm-accounts-title]");
     for (const el of nodes) {
       if (el.children.length === 0) {
@@ -339,11 +456,316 @@
     );
   }
 
+  function ensureStyle(id, css) {
+    if (document.getElementById(id) || !document.head) return;
+    const style = document.createElement("style");
+    style.id = id;
+    style.textContent = css;
+    document.head.appendChild(style);
+  }
+
+  const FRESH_SECONDS = 900;
+  const EXTERNAL_SECONDS = 1800;
+
+  const SHARING_MODES = ["auto", "shared", "single"];
+  const sharedModeOf = account => SHARING_MODES.includes(account?.sharedMode) ? account.sharedMode : "auto";
+
+  // Age, clock time and duration of a record written at `at` (epoch seconds).
+  function describeAge(at, en, options) {
+    const now = (options.now ?? Date.now()) / 1000;
+    const reference = Number(options.serverEpoch ?? serverEpoch) || 0;
+    // Unchanged snapshots are not sent again, so the server's clock is carried forward from its last reading.
+    const elapsed = options.elapsedSeconds ?? (reference === serverEpoch ? (nowMono() - serverEpochAt) / 1000 : 0);
+    const serverNow = reference > 0 ? reference + Math.max(0, Number(elapsed) || 0) : 0;
+    // A browser clock behind the server would understate the age or hold it at zero.
+    const age = Math.max(0, Math.floor(Math.max(now, serverNow) - at));
+
+    const locale = en ? "en-US" : "tr-TR";
+    const date = new Date(at * 1000);
+    const time = date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const sameDay = date.toDateString() === new Date(now * 1000).toDateString();
+    const clock = sameDay ? time : `${date.toLocaleDateString(locale, { day: "2-digit", month: "short" })} ${time}`;
+
+    const minutes = Math.floor(age / 60), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+    const [d, h, m] = en ? ["d", "h", "m"] : ["g", "s", "dk"];
+    const duration = days ? `${days}${d} ${hours % 24}${h}` : hours ? `${hours}${h} ${minutes % 60}${m}` : `${minutes}${m}`;
+    const stale = age >= FRESH_SECONDS;
+    return { age, stale, when: clock + (stale ? (en ? ` (${duration} ago)` : ` (${duration} önce)`) : "") };
+  }
+
+  // Age and wording of an account's latest local quota record. Another device is only mentioned when the
+  // server found a quota jump that no local session explains, and never for accounts marked as single-user.
+  function codexFreshness(account, options = {}) {
+    const mode = sharedModeOf(account);
+    const rawExt = account?.externalUsageDetected === true;
+    const effective = typeof account?.sharedAccountEffective === "boolean" ? account.sharedAccountEffective
+      : mode === "shared" ? true : mode === "single" ? false : rawExt;
+    const forcedShared = mode === "shared";
+    const jumpCount = Number(account?.externalJumpCount || 0);
+    const en = (options.lang || getLang()) === "en";
+    const at = Date.parse(account?.lastUpdatedAt || "") / 1000;
+    const sharedLabel = en ? "Shared account" : "Paylaşımlı hesap";
+    const sharedTitle = en
+      ? "Marked as shared account. Offline local logs only include this device's sessions."
+      : "Paylaşımlı hesap olarak işaretli. Çevrimdışı yerel kayıtlar yalnızca bu cihazdaki oturumları içerir.";
+    if (!Number.isFinite(at) || at <= 0) {
+      return forcedShared ? { age: 0, stale: false, external: false, shared: true, showOnCard: true, state: "shared",
+        text: sharedLabel, title: sharedTitle } : null;
+    }
+    const { age, stale, when } = describeAge(at, en, options);
+    const external = effective && mode !== "single" && rawExt && age >= EXTERNAL_SECONDS;
+    // The server treats the account as shared although nobody marked it, so say so without raising an alarm.
+    const autoShared = account.sharedAccountEffective === true && mode === "auto" && rawExt && !external;
+
+    let text = `${en ? "Last seen:" : "Son kayıt:"} ${when}`;
+    if (forcedShared) text = `${sharedLabel} · ${text}`;
+    else if (autoShared) text = `${en ? "Shared (auto)" : "Paylaşımlı (oto)"} · ${text}`;
+    if (external) text += en ? " · External device activity detected" : " · Diğer cihaz etkinliği algılandı";
+
+    let title = en ? "Latest local quota record (offline JSONL)" : "En son yerel kota kaydı (çevrimdışı JSONL)";
+    if (external) {
+      title = en ? "The quota changed while no local session was running. Local offline logs only include this device's sessions and update on the next local session."
+        : "Kota, yerel oturum çalışmazken değişti. Çevrimdışı yerel kayıtlar yalnızca bu cihazdaki oturumları içerir ve bir sonraki yerel oturumda güncellenir.";
+    } else if (forcedShared) title = sharedTitle;
+    else if (autoShared) {
+      title = en ? "Detected automatically as a shared account. If only you use it, choose Single in Settings."
+        : "Otomatik algılama bu hesabı paylaşımlı sayıyor. Yalnızca siz kullanıyorsanız Ayarlar'dan Tek Kişi'yi seçin.";
+    }
+    if ((external || forcedShared || autoShared) && jumpCount > 0) title += en ? ` (${jumpCount} jumps)` : ` (${jumpCount} sıçrama)`;
+
+    return { age, stale, external, shared: forcedShared, showOnCard: stale || forcedShared || autoShared,
+      state: external ? "external" : forcedShared ? "shared" : stale ? "stale" : "fresh", text, title };
+  }
+
+  // Antigravity and Claude estimate the quota from local tokens. On a shared account that is only an upper bound.
+  function sharedAccountLine(account, provider, options = {}) {
+    if (!account || account.sharedAccountEffective !== true) return null;
+    const en = (options.lang || getLang()) === "en";
+    let at = Date.parse(account.lastSyncAt || "") / 1000;
+    if (!(at > 0)) {
+      at = Math.max(0, ...[account.lastObservation5h, account.lastObservation7d]
+        .map(o => o && !o.isReset ? Number(o.at) || 0 : 0));
+    }
+    let text = en ? "Shared · Upper bound" : "Paylaşımlı · Üst sınır";
+    if (at > 0) text += ` · ${en ? "Synced:" : "Eşitleme:"} ${describeAge(at, en, options).when}`;
+
+    let title = en
+      ? "The displayed % is an upper bound (≤) based only on this device's local offline tokens. This account is excluded from OLS learning."
+      : "Gösterilen %, yalnızca bu cihazdaki çevrimdışı yerel tokenlara dayanan bir üst sınırdır (≤). Bu hesap OLS öğrenmesine dahil edilmez.";
+    const detected = account.externalUsageDetected === true;
+    if (detected) {
+      const reason = {
+        zero_token_drop: en ? "quota dropped without local tokens" : "yerel token olmadan kota düştü",
+        early_429: en ? "limit reached earlier than local usage explains (429)" : "yerel kullanımın açıkladığından erken limite ulaşıldı (429)"
+      }[account.externalReason];
+      const count = Number(account.externalJumpCount || 0);
+      const detail = [reason, count > 0 && (en ? `${count} events` : `${count} olay`)].filter(Boolean).join(" · ");
+      title += (en ? " External usage detected" : " Dış kullanım algılandı") + (detail ? `: ${detail}.` : ".");
+    }
+    return { state: sharedModeOf(account) !== "shared" && detected ? "external" : "shared", text, title, shared: true, showOnCard: true };
+  }
+
+  // width:0 with min-width:100% fills the card without widening it, also in the pill row of theme 08.
+  const CARD_CSS = `.tm-codex-freshness.tm-native-freshness{display:block;box-sizing:border-box;flex:0 0 auto;width:0;min-width:100%;
+margin:0;font-size:10.5px;line-height:1.4;font-variant-numeric:tabular-nums;text-align:start;white-space:normal;overflow-wrap:anywhere;opacity:.8}
+.acc-pill-strip:has(> .tm-native-freshness){flex-wrap:wrap}
+.tm-native-freshness[data-tm-state="external"]{color:color-mix(in srgb,currentColor 55%,#d98a00);opacity:1}
+.tm-native-freshness[data-tm-state="shared"]{color:color-mix(in srgb,currentColor 75%,#d98a00);opacity:.9}
+.tm-shared-cal-note{display:block;box-sizing:border-box;flex:0 1 auto;min-width:0;margin:2px 0 0;font-size:10.5px;line-height:1.4;
+font-variant-numeric:tabular-nums;text-align:start;white-space:normal;overflow-wrap:anywhere;opacity:.9;
+color:color-mix(in srgb,currentColor 75%,#d98a00)}
+html[data-tm-theme="14"] .tm-native-freshness[data-tm-state="external"], html[data-tm-theme="14"] .tm-native-freshness[data-tm-state="shared"], html[data-tm-theme="14"] .tm-shared-cal-note{color:inherit}
+.tm-native-bound{white-space:nowrap}
+[data-tm-upper-bound="1"] .meter-line{grid-template-columns:36px 72px 60px minmax(0,1fr)}
+[data-tm-upper-bound="1"] .eink-meter-row{grid-template-columns:30px 148px 66px minmax(0,1fr)}
+[data-tm-upper-bound="1"] .isa-bar-row{grid-template-columns:22px 76px 60px minmax(0,1fr)}
+[data-tm-upper-bound="1"] .burette-line{grid-template-columns:52px 1fr 52px}
+[data-tm-upper-bound="1"] .nx-led-row{grid-template-columns:22px 1fr 48px}
+[data-tm-upper-bound="1"] .led-meter-row{grid-template-columns:34px 1fr 46px}
+html[data-tm-provider-switching="true"] [data-account-id]:not(#tmProviderWorkspace *){opacity:.6;pointer-events:none}`;
+
+  const BOUND = "≤ ";
+  const PCT = "(?:%\\s?\\d+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?\\s?%)";
+  const BOUND_SKIP = ".tm-native-freshness,select,option,input,button,script,style";
+  // The element holding the account name in themes 01 to 20. A name may look like a percentage.
+  const ACCOUNT_NAMES = ".ticket-name,.acc-mod-name,.acc-name-btn,.cart-name,.acc-title,.acc-name-label,.sb-acc-name,.strip-name," +
+    ".bay-acc-title,.acc-name-text,.slip-name,.ch-name,.plate-name,.acc-title-text,.bay-name,.bl-name,.nx-acc-title,.acc-name," +
+    ".account-name,[data-account-name],[data-act=rename],[data-act=start-rename],[data-bay-act=start-rename]";
+
+  function boundTextNodes(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (node.nodeValue && !parent?.closest(BOUND_SKIP) && !parent?.closest(ACCOUNT_NAMES)) nodes.push(node);
+    }
+    return nodes;
+  }
+
+  // Finds window labels ("5s", "5 Saatlik", "7d", "Haftalık") and percentages. A countdown such as "5s 12dk" is no label.
+  const WINDOW_OR_PCT = new RegExp([
+    "(?<five>(?<![\\p{L}\\d.,])5\\s?-?\\s?(?:s|h|saat\\p{L}*|hours?)(?![\\p{L}\\d])(?!\\s*\\d+\\s*(?:dk|m)))",
+    "(?<seven>(?<![\\p{L}\\d.,])7\\s?-?\\s?(?:g|d|gün\\p{L}*|days?)(?![\\p{L}\\d])(?!\\s*\\d+\\s*[sh])|haftal\\p{L}*|weekly)",
+    `(?<pct>${PCT})`
+  ].join("|"), "giu");
+
+  function windowOfAttributes(el) {
+    const d = el.dataset || {};
+    const names = [d.tmSpan, d.span, d.window, d.param, el.id, typeof el.className === "string" ? el.className : ""].join(" ");
+    const five = /(?:^|\D)5[hs](?![a-z0-9])/i.test(names), seven = /(?:^|\D)7[dg](?![a-z0-9])/i.test(names);
+    return five === seven ? "" : five ? "5h" : "7d";
+  }
+
+  // The quota window ("5h" or "7d") of every percentage in each text node: from the text before it in the node,
+  // the elements around it, the row label in front of it, or else its position on the card.
+  function percentWindows(root, nodes) {
+    let rowLabel = "", seen = 0;
+    return nodes.map(node => {
+      const windows = [];
+      let inline = "";
+      for (const { groups } of node.nodeValue.matchAll(WINDOW_OR_PCT)) {
+        if (!groups.pct) {
+          inline = groups.five ? "5h" : "7d";
+          continue;
+        }
+        let span = inline;
+        for (let el = node.parentElement; !span && el && el !== root; el = el.parentElement) span = windowOfAttributes(el);
+        windows.push(span || rowLabel || (seen === 0 ? "5h" : "7d"));
+        seen++;
+        inline = rowLabel = ""; // A label belongs to the first percentage after it.
+      }
+      if (inline) rowLabel = inline;
+      return windows;
+    });
+  }
+
+  // Marks the percentages of a shared account as an upper bound. Pass null to remove the marks again.
+  function syncUpperBound(root, account) {
+    if (typeof document.createTreeWalker !== "function") return;
+    if (!account) {
+      if (root.dataset.tmUpperBound !== "1") return;
+      for (const node of boundTextNodes(root)) {
+        if (node.nodeValue === BOUND) {
+          node.parentElement.classList.remove("tm-native-bound");
+          node.remove();
+        } else {
+          const plain = node.nodeValue.replace(new RegExp(`≤ (?=${PCT})`, "g"), "");
+          if (plain !== node.nodeValue) node.nodeValue = plain;
+        }
+      }
+      delete root.dataset.tmUpperBound;
+      return;
+    }
+    // An exact 0% from the provider is a fact, not an estimate. Each window has its own source.
+    const isExactZero = span => {
+      const left = account["last" + span]?.remainPct ?? account[`remaining${span}Pct`];
+      return renderedProvider === "claude" && account["quotaSource" + span] === "exact" && left != null && Number(left) === 0;
+    };
+    const exactZero = { "5h": isExactZero("5h"), "7d": isExactZero("7d") };
+    const isZero = pct => parseFloat(pct.replace(/[%\s]/g, "").replace(",", ".")) === 0;
+    const nodes = boundTextNodes(root), windows = percentWindows(root, nodes);
+    for (const [i, node] of nodes.entries()) {
+      const value = node.nodeValue;
+      const keepsPlain = (pct, index) => exactZero[windows[i][index]] && isZero(pct);
+      const lead = value.match(/^\s*/)[0].length;
+      const first = value.slice(lead).match(new RegExp("^" + PCT))?.[0];
+      if (first) {
+        // A separate text node leaves the original text intact, so i18n.js can still translate it.
+        const prev = node.previousSibling;
+        const marked = prev?.nodeType === 3 && prev.nodeValue.endsWith(BOUND);
+        if (!marked && !keepsPlain(first, 0)) {
+          node.parentElement.classList.add("tm-native-bound");
+          node.parentElement.insertBefore(document.createTextNode(BOUND), node);
+        } else if (marked && keepsPlain(first, 0) && prev.nodeValue === BOUND) prev.remove();
+      }
+      let index = 0;
+      const next = value.replace(new RegExp(`(≤\\s*)?(${PCT})`, "g"), (match, mark, pct, offset) => {
+        const plain = keepsPlain(pct, index++);
+        if (first && offset === lead) return match;
+        return plain ? pct : mark ? match : BOUND + pct;
+      });
+      if (next !== value) node.nodeValue = next;
+    }
+    if (root.dataset.tmUpperBound !== "1") root.dataset.tmUpperBound = "1";
+  }
+
+  // Adds a freshness or sharing line to the native account cards when there is something worth telling.
+  function renderAccountFreshness() {
+    if (!document.body || window.__agDndDragging) return;
+    const lines = new Set(document.querySelectorAll(".tm-native-freshness"));
+    const isCodex = renderedProvider === "codex";
+    const boundAccount = id => {
+      const account = isCodex ? null : renderedAccounts.get(String(id));
+      return account?.sharedAccountEffective === true ? account : null;
+    };
+    for (const card of document.querySelectorAll("[data-account-id]")) {
+      if (card.closest("#tmProviderWorkspace")) continue;
+      const shared = boundAccount(card.dataset.accountId);
+      syncUpperBound(card, shared);
+      const info = isCodex ? codexFreshness(codexAccounts.get(card.dataset.accountId)) : sharedAccountLine(shared, renderedProvider);
+      if (!info?.showOnCard) continue;
+      // Themes 06 and 13 keep the card padding on an inner element.
+      const host = card.querySelector(".acc-inner, .plate-body") || card;
+      let line = host.querySelector(".tm-native-freshness");
+      if (line) lines.delete(line);
+      else {
+        line = document.createElement("div");
+        line.className = "tm-codex-freshness tm-native-freshness";
+        line.setAttribute("data-i18n-skip", "1");
+        host.appendChild(line);
+      }
+      if (line.textContent !== info.text) line.textContent = info.text;
+      if (line.title !== info.title) line.title = info.title;
+      if (line.dataset.tmState !== info.state) line.dataset.tmState = info.state;
+    }
+    for (const line of lines) line.remove();
+    // Theme 08 shows the focused account's gauges in a bay outside its card.
+    const gauges = document.querySelector("#featuredBay .bay-gauges");
+    if (gauges) syncUpperBound(gauges, boundAccount(document.getElementById("bayPlanSel")?.dataset.acc));
+  }
+
+  // Tells next to the native calibration bar that shared accounts do not feed the learning engine.
+  function renderCalibrationSharedNote() {
+    const [note, ...extra] = document.querySelectorAll(".tm-shared-cal-note");
+    for (const el of extra) el.remove();
+    const select = document.getElementById("syncAccSelect");
+    const status = document.getElementById("modelStatusText");
+    const container = status ? status.parentElement : select?.closest?.("div, section, form");
+    const anyShared = renderedProvider !== "codex" &&
+      ([...renderedAccounts.values()].some(a => a?.sharedAccountEffective === true) || Number(lastLearning?.excludedSharedCount) > 0);
+    if (!anyShared || !container) {
+      note?.remove();
+      return;
+    }
+    const en = getLang() === "en";
+    const text = select && renderedAccounts.get(select.value)?.sharedAccountEffective === true
+      ? (en ? "Shared account — excluded from OLS learning" : "Bu hesap paylaşımlı — OLS öğrenmesine dahil edilmez")
+      : (en ? "Shared accounts are excluded from OLS learning" : "Paylaşımlı hesaplar OLS öğrenmesine dahil edilmez");
+    let el = note;
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "tm-shared-cal-note";
+      el.setAttribute("data-i18n-skip", "1");
+    }
+    if (el.textContent !== text) el.textContent = text;
+    if (el.parentElement !== container) {
+      if (status) status.after(el);
+      else container.appendChild(el);
+    }
+  }
+  document.addEventListener("change", event => {
+    if (event.target?.id === "syncAccSelect" && !isSwitching()) renderCalibrationSharedNote();
+  });
+
   function polishCodexDom() {
     refreshHeadings();
-    if (!document.body) return;
+    // Until the new snapshot is painted the cards still belong to the previous provider.
+    if (!document.body || isSwitching()) return;
+    renderAccountFreshness();
+    renderCalibrationSharedNote();
 
-    const isCodex = activeProvider === "codex";
+    const isCodex = renderedProvider === "codex";
     // Manage plan <select> disabled state cleanly when switching between Codex and AG/Claude.
     const planSelects = document.querySelectorAll(
       '#accountsGrid select, #accountsContainer select, #accountsList select, #accGrid select, #accountRack select, #channelRack select, .accounts-grid select, .account-grid select, .acc-matrix select, .hanko-slips-grid select, .account-items select, .account-cards select, .bay-grid select, .channel-rack-pane select'
@@ -403,6 +825,63 @@
     }
   }
 
+  const CROSS_ROWS = ["toggle-expand", "toggle-group", "open-drawer", "open-sheet", "inspect-id", "row-id"]
+    .map(name => `tr[data-${name}]`).join(",");
+  // The line that holds the title in each theme. The line below it has room for the badge.
+  const TITLE_LINES = ".conv-heading,.t-title,.chat-line-1,.chat-head-line,.chat-name-row,.proc-name-line,.chat-heading," +
+    ".chat-title,.conv-title-line,.mission-title,.conv-name-row,.conv-headline,.proc-title,.title-flex,.proc-title-row," +
+    ".session-main,.proc-line";
+  // Colour and typeface come from the theme's own secondary line.
+  const CROSS_CSS = `.tm-native-cross.tm-native-cross{all:unset;box-sizing:border-box;display:inline-block;flex:none;max-width:70%;
+margin-inline-end:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-weight:600;line-height:1.25;
+border-bottom:1px dotted currentColor;cursor:pointer}
+.tm-native-cross.tm-native-cross:hover{border-bottom-style:solid}
+.tm-native-cross.tm-native-cross:focus-visible{outline:1px solid currentColor;outline-offset:-1px}`;
+
+  function decorateCrossRows() {
+    const describe = window.TM_PROVIDER_TABS?.crossBadgeInfo;
+    if (!document.body || typeof describe !== "function" || window.__agDndDragging) return;
+    const show = visibleProviders.length >= 2;
+    const seen = new Set();
+    for (const row of document.querySelectorAll(CROSS_ROWS)) {
+      if (row.closest("#tmProviderWorkspace")) continue;
+      const d = row.dataset;
+      const id = d.toggleExpand || d.toggleGroup || d.openDrawer || d.openSheet || d.inspectId || d.rowId;
+      // An expanded conversation repeats its id in a second row; only the first one gets a badge.
+      const cross = show && !seen.has(id) ? crossById.get(id) : null;
+      seen.add(id);
+      const info = cross ? describe(cross.run, cross.link) : null;
+      const sig = info ? JSON.stringify(info) : "";
+      const old = row.querySelector(".tm-native-cross");
+      if ((old?.dataset.tmSig || "") === sig) continue;
+      old?.remove();
+      const line = info && row.querySelector(TITLE_LINES);
+      if (!line) continue;
+      ensureStyle("tmNativeCrossCss", CROSS_CSS);
+      const badge = document.createElement("button");
+      badge.type = "button";
+      badge.className = "tm-native-cross";
+      badge.dataset.tmSig = sig;
+      badge.dataset.tmCross = info.crossId;
+      badge.title = info.title;
+      badge.textContent = info.text;
+      if (line.nextElementSibling) line.nextElementSibling.prepend(badge);
+      else line.after(badge);
+    }
+  }
+
+  // Capture phase, so the row underneath does not expand or open its drawer as well.
+  document.addEventListener("click", event => {
+    const badge = event.target?.closest?.(".tm-native-cross");
+    if (!badge) return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.TM_PROVIDER_TABS?.jumpToCrossRun(badge.dataset.tmCross);
+  }, true);
+  document.addEventListener("keydown", event => {
+    if ((event.key === "Enter" || event.key === " ") && event.target?.closest?.(".tm-native-cross")) event.stopPropagation();
+  }, true);
+
   let polishScheduled = false;
   function schedulePolish() {
     if (polishScheduled) return;
@@ -410,6 +889,7 @@
     queueMicrotask(() => {
       polishScheduled = false;
       polishCodexDom();
+      decorateCrossRows();
     });
   }
 
@@ -453,7 +933,7 @@
 
   function pushSnapshotForProvider(provider, seq, shouldSyncDocked = false) {
     const streamArr = Array.from(activeStreams);
-    const range = streamArr.length ? streamArr[streamArr.length - 1].getRange() : (lastRange || "7d");
+    const range = streamArr.length ? streamArr[streamArr.length - 1].range : (lastRange || "7d");
     const snapUrl = `/api/snapshot?range=${encodeURIComponent(range)}&provider=${encodeURIComponent(provider)}`;
     const req = nativeFetch(snapUrl, {
       cache: "no-store",
@@ -462,15 +942,17 @@
       .then(res => (res.ok ? res.text() : null))
       .then(text => {
         if (!text || seq !== switchSeq || provider !== activeProvider) return null;
-        if (!payloadMatchesActive(text)) return null;
-        lastSnapshotText = text;
-        lastSnapshotProvider = provider;
-        for (const stream of Array.from(activeStreams)) {
-          stream.emitSnapshot(text);
+        // With a paused stream this only fills the cache, so the page keeps describing the cards it shows.
+        const { status, snap } = acceptSnapshot(text, range, true);
+        if (status === "other") return null;
+        if (status === "ok") {
+          for (const stream of Array.from(activeStreams)) {
+            if (stream.range === range) stream.emitSnapshot(text, snap);
+          }
         }
         schedulePolish();
-        if (shouldSyncDocked) syncDockedInspector(seq, provider);
-        try { return JSON.parse(text); } catch { return null; }
+        if (shouldSyncDocked && !isSwitching()) syncDockedInspector(seq, provider);
+        return status === "ok" ? snap : null;
       })
       .catch(() => null);
     lastSnapshotPromise = req;
@@ -478,14 +960,15 @@
   }
 
   function setProvider(provider) {
-    const next = VALID_PROVIDERS.includes(provider) ? provider : "antigravity";
+    const next = isKnownProvider(provider) ? provider : "antigravity";
     const changed = next !== activeProvider;
+    capturedText = null;
     const seq = ++switchSeq;
     activeProvider = next;
-    lastSnapshotText = null;
-    lastSnapshotProvider = null;
+    snapshotCache.clear();
     document.documentElement.dataset.tmActiveProvider = next;
-    refreshHeadings();
+    // The heading stays on renderedProvider until the theme is handed the new provider's data.
+    syncSwitchingFlag();
     if (changed) {
       closeNativeDrawers();
       try { window.scrollTo(0, 0); } catch { /* ignore */ }
@@ -551,7 +1034,12 @@
   }
 
   async function openNativeDrawer(provider, convId) {
-    const target = VALID_PROVIDERS.includes(provider) ? provider : activeProvider;
+    // Without a native tab there are no rows to click, so the shared drawer shows the session.
+    if (provider && !tabProviders.includes(provider) && window.TM_PROVIDER_TABS?.openSessionDrawer) {
+      window.TM_PROVIDER_TABS.openSessionDrawer(provider, convId);
+      return true;
+    }
+    const target = tabProviders.includes(provider) ? provider : activeProvider;
     if (window.TM_PROVIDER_TABS && typeof window.TM_PROVIDER_TABS.setTab === "function") {
       window.TM_PROVIDER_TABS.setTab(target);
     } else {
@@ -586,6 +1074,9 @@
       }
     });
     obs.observe(document.body, { childList: true, subtree: true });
+    ensureStyle("tmNativeCardCss", CARD_CSS);
+    // The record keeps ageing while no new snapshot arrives.
+    setInterval(() => { if (!isSwitching()) renderAccountFreshness(); }, 30000);
     schedulePolish();
   }
 
@@ -599,9 +1090,15 @@
   window.__TM_BRIDGE = {
     __loaded: true,
     getProvider: () => activeProvider,
+    getRenderedProvider: () => renderedProvider,
+    isSwitching,
+    codexFreshness,
+    sharedAccountLine,
+    refreshSnapshot: () => pushSnapshotForProvider(activeProvider, switchSeq, false),
     setProvider,
     openNativeDrawer,
     refreshHeadings,
-    polishCodexDom
+    polishCodexDom,
+    decorateCrossRows
   };
 })();

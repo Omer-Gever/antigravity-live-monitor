@@ -65,10 +65,10 @@
   function renderCrossSection(runs, summary, h) {
     const running = h.num(summary.runningRuns) ?? runs.filter(h.running).length;
     const total = h.num(summary.combinedTokens) || 0;
-    const cdx = h.num(summary.overallCodexSharePct) ?? (total ? 100 * (h.num(summary.codexTokens) || 0) / total : 0);
-    const cld = h.num(summary.overallClaudeSharePct) ?? (total ? 100 * (h.num(summary.claudeTokens) || 0) / total : 0);
+    const cdx = h.num(summary.overallCodexSharePct) ?? 0, cld = h.num(summary.overallClaudeSharePct) ?? 0;
+    const split = h.splitTextForSummary?.(summary) ?? h.splitText(100 - cdx - cld, cdx, cld);
     const controls = `<span class="tm-tag">${h.esc(h.crossLabel(runs))} · ${h.esc(summary.totalRuns ?? runs.length)}</span>${h.live(running)}
-      ${total ? `<span class="tm-tag" data-param="cross_split">${h.splitText(100 - cdx - cld, cdx, cld)}</span>` : ""}`;
+      ${total ? `<span class="tm-tag" data-param="cross_split">${h.esc(split)}</span>` : ""}`;
     return bay(3, h.t("ÇAPRAZ BAĞLANTI", "CROSS LINK"), "overview-cross",
       `<div class="tm-panel" data-tm-part="cross-list">${runs.map(h.crossItem).join("")}</div>`,
       controls, "cross_runs");
