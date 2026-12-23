@@ -6598,10 +6598,17 @@ class MonitorEngine:
     """Combines ConversationService API + incremental transcript.jsonl tailing."""
 
     PRIOR_W_IN = 1.0
-    PRIOR_W_CACHE = 0.027
-    PRIOR_W_OUT = 1.0
-    DEFAULT_LIMIT_5H = 10_100_000
-    DEFAULT_LIMIT_7D = 29_500_000
+    PRIOR_W_CACHE = 0.034
+    PRIOR_W_OUT = 4.53
+    DEFAULT_LIMIT_5H = 9_026_146
+    DEFAULT_LIMIT_7D = 34_517_672
+    DEFAULT_ANCHOR_FAMILY = "gemini-4-neon"
+    DEFAULT_MODEL_MULTIPLIERS: dict[str, float] = {
+        "gemini-4-neon": 1.0,
+        "gemini-4-hydrogen": 0.53,
+        "gemini-helium": 0.61,
+        "gemini-4-carbon": 4.24,
+    }
     MIN_ACCOUNTS = 1
     MAX_ACCOUNTS = 16
 
@@ -6917,8 +6924,8 @@ class MonitorEngine:
             "uiLang": DEFAULT_UI_LANG,
             "autoStart": True,
             "quotaModel": "weighted-v2",
-            "modelMultipliers": {},
-            "anchorFamily": "",
+            "modelMultipliers": dict(self.DEFAULT_MODEL_MULTIPLIERS),
+            "anchorFamily": self.DEFAULT_ANCHOR_FAMILY,
             "weights": {
                 "input": self.PRIOR_W_IN,
                 "cache": self.PRIOR_W_CACHE,
@@ -9260,7 +9267,7 @@ class MonitorEngine:
         log_f = [0.0] * len(active_fams)
         if total_pairs >= 2:
             # Empty multiplier map is exactly the all-zero log multiplier grid.
-            grid_c = (0.0, 0.015, 0.027, 0.05, 0.10, 0.15, 0.25, 0.40, 0.60, 0.80, 1.0)
+            grid_c = (0.0, 0.015, 0.027, 0.034, 0.05, 0.10, 0.15, 0.25, 0.40, 0.60, 0.80, 1.0)
             grid_o = (1.0, 2.0, 3.0, 4.0, 5.0, 6.5, 8.0, 10.0, 12.5, 15.0)
             best_loss = _loss(best_wc, best_wo, [])
             for gc in grid_c:
@@ -9291,10 +9298,18 @@ class MonitorEngine:
 
         best_wc = round(best_wc, 3)
         best_wo = round(best_wo, 2)
-        model_multipliers = {anchor_family: 1.0} if anchor_family else {}
-        model_multipliers.update(
-            (f, round(math.exp(lf), 2)) for f, lf in zip(active_fams, log_f)
-        )
+        if active_fams:
+            model_multipliers = {anchor_family: 1.0} if anchor_family else {}
+            model_multipliers.update(
+                (f, round(math.exp(lf), 2)) for f, lf in zip(active_fams, log_f)
+            )
+            if anchor_family == self.DEFAULT_ANCHOR_FAMILY:
+                for fam, mult in self.DEFAULT_MODEL_MULTIPLIERS.items():
+                    model_multipliers.setdefault(fam, mult)
+        else:
+            model_multipliers = dict(self.DEFAULT_MODEL_MULTIPLIERS)
+            if not anchor_family:
+                anchor_family = self.DEFAULT_ANCHOR_FAMILY
 
         def _estimate_limit(pairs: list[_QuotaPair], singles: list[_QuotaPair]) -> int:
             alpha = _fit_alpha(pairs or singles, best_wc, best_wo, model_multipliers if pairs else {})
@@ -9346,9 +9361,16 @@ class MonitorEngine:
 
         # Compact Turkish status line
         if obs_count == 0:
+            models = [f"{_short_family_label(anchor_family)} 1.0x"] if anchor_family else []
+            models.extend(
+                f"{_short_family_label(f)} {m:.2f}x"
+                for f, m in model_multipliers.items()
+                if f != anchor_family
+            )
+            models_str = (" | Modeller: " + " · ".join(models)) if len(models) > 1 else ""
             status_text = (
-                f"Otomatik ağırlık (varsayılan): In 1.0x · Cache {best_wc:.2f}x · "
-                f"Out {best_wo:.1f}x • Gözlem bekleniyor"
+                f"Otomatik ağırlık (varsayılan): In 1.0x · Cache {best_wc:.3f}x · "
+                f"Out {best_wo:.2f}x{models_str} • Gözlem bekleniyor"
             )
         else:
             w_part = f"In 1.0x · Cache {best_wc:.2f}x · Out {best_wo:.1f}x"
