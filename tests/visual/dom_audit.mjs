@@ -38,7 +38,9 @@ export async function auditPage(backgroundPNG) {
     if (!styles.has(el)) styles.set(el, getComputedStyle(el));
     return styles.get(el);
   };
-  const roots = [...document.querySelectorAll('#tmProviderTabBar,#tmProviderWorkspace')];
+  // An open dialog covers the page, so only the dialog can be judged.
+  const dialog = document.querySelector('#tmSwitchFix:not([hidden])');
+  const roots = dialog ? [dialog] : [...document.querySelectorAll('#tmProviderTabBar,#tmProviderWorkspace')];
   const masked = new Set();
   const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const nonempty = r => r.right > r.left && r.bottom > r.top;
@@ -160,7 +162,7 @@ export async function auditPage(backgroundPNG) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     examined++;
-    const input = el.matches('input,textarea,select');
+    const input = el.matches('input:not([type=checkbox]),textarea,select');
     const placeholder = input && !el.value && !!el.placeholder;
     const texts = [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
     const text = (input ? el.selectedOptions?.[0]?.text || el.value || el.placeholder || '' :
@@ -171,7 +173,10 @@ export async function auditPage(backgroundPNG) {
     const dx = scrollWidth - clientWidth, dy = scrollHeight - clientHeight;
     const cut = s.textOverflow === 'ellipsis' && s.whiteSpace === 'nowrap' && s.overflowX === 'hidden';
     const allowed = cut && clientWidth >= 24 && el !== root;
-    if (dx > 1) {
+    // A timeline that only scrolls sideways (theme 20) keeps its later blocks outside on purpose.
+    const strip = el.closest('.tm-sf-starts');
+    const sideways = strip && style(strip).overflowY === 'hidden' && /^(auto|scroll)$/.test(style(strip).overflowX);
+    if (dx > 1 && !(sideways && el === strip)) {
       const defect = { ...describe(), scrollWidth, clientWidth };
       if (cut && !allowed) defect.tinyEllipsis = true;
       (allowed ? ellipsis : issues.overflow).push(defect);
@@ -180,7 +185,7 @@ export async function auditPage(backgroundPNG) {
     const clipY = dy > 3 && /^(hidden|clip)$/.test(s.overflowY);
     if ((clipX || clipY) && (text || el.textContent.trim()))
       issues.clipping.push({ ...describe(), x: clipX ? dx : 0, y: clipY ? dy : 0, clientWidth, clientHeight });
-    if (r.right > innerWidth + 1 || r.left < -1)
+    if ((r.right > innerWidth + 1 || r.left < -1) && !(sideways && el !== strip))
       issues.offscreen.push({ ...describe(), left: round(r.left), right: round(r.right), viewportWidth: innerWidth });
 
     // Geometry above includes laid-out rows below the fold. For paint and collision

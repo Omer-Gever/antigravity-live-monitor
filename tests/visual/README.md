@@ -9,7 +9,7 @@ python tests/visual/make_contact_sheet.py tests/visual/output-before/screens --t
 python tests/visual/make_contact_sheet.py tests/visual/output-before/screens --tab overview
 ```
 
-The defaults cover every numbered theme, `--tabs codex,overview`, `--viewports 1440x900,1280x800,900x700` and `--concurrency 4`. Use `--tabs antigravity` to audit the shared bar on the native view. `--capture-ref` adds one native 1440×900 view per theme. Structural comparisons require 1440×900.
+The defaults cover every numbered theme, `--tabs codex,overview`, `--viewports 1440x900,1280x800,900x700` and `--concurrency 4`. Use `--tabs antigravity` to audit the shared bar on the native view and `--tabs switchfix` for the account switch correction dialog, which shows fixed synthetic answers. `--capture-ref` adds one native 1440×900 view per theme. Structural comparisons require 1440×900.
 
 The default directory is `tests/visual/output`. `--tag` labels the report. Use a separate `--out` under `tests/visual/` for each run you want to keep. Reusing a directory replaces matching files and can leave older screenshots for other themes. The sheet helper accepts `--viewport` and `--out` for a custom PNG path.
 

@@ -67,6 +67,7 @@
   let codexAccounts = new Map();
   let renderedAccounts = new Map();
   let lastLearning = null;
+  let accountSwitch = null;
   let serverEpoch = 0;
   let serverEpochAt = 0;
 
@@ -118,6 +119,8 @@
     renderedAccounts = new Map(accounts.map(a => [String(a?.id), a]));
     codexAccounts = activeProvider === "codex" ? renderedAccounts : new Map();
     lastLearning = snap.windowUsage?.learning || null;
+    // Only Antigravity depends on switches that the user records by hand.
+    accountSwitch = activeProvider === "antigravity" ? snap.accountSwitch || null : null;
     renderedProvider = activeProvider;
     syncSwitchingFlag();
     schedulePolish();
@@ -595,7 +598,14 @@
   // width:0 with min-width:100% fills the card without widening it, also in the pill row of theme 08.
   const CARD_CSS = `.tm-codex-freshness.tm-native-freshness{display:block;box-sizing:border-box;flex:0 0 auto;width:0;min-width:100%;
 margin:0;font-size:10.5px;line-height:1.4;font-variant-numeric:tabular-nums;text-align:start;white-space:normal;overflow-wrap:anywhere;opacity:.8}
-.acc-pill-strip:has(> .tm-native-freshness){flex-wrap:wrap}
+.acc-pill-strip:has(> :is(.tm-native-freshness,.tm-native-switch)){flex-wrap:wrap}
+.tm-native-switch{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;box-sizing:border-box;flex:0 0 auto;width:0;min-width:100%;
+margin:0;font-size:10.5px;line-height:1.4;font-variant-numeric:tabular-nums;text-align:start;cursor:default}
+.tm-native-switch > span{opacity:.8}
+.tm-native-switch > button:not(#_){all:unset;box-sizing:border-box;padding:4px 0;font:inherit;color:inherit;text-decoration:underline;
+text-underline-offset:2px;cursor:pointer}
+.tm-native-switch > button:not(#_):hover{text-decoration-thickness:2px}
+.tm-native-switch > button:not(#_):focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .tm-native-freshness[data-tm-state="external"]{color:color-mix(in srgb,currentColor 55%,#d98a00);opacity:1}
 .tm-native-freshness[data-tm-state="shared"]{color:color-mix(in srgb,currentColor 75%,#d98a00);opacity:.9}
 .tm-shared-cal-note{display:block;box-sizing:border-box;flex:0 1 auto;min-width:0;margin:2px 0 0;font-size:10.5px;line-height:1.4;
@@ -752,6 +762,46 @@ html[data-tm-provider-switching="true"] [data-account-id]:not(#tmProviderWorkspa
     if (gauges) syncUpperBound(gauges, boundAccount(document.getElementById("bayPlanSel")?.dataset.acc));
   }
 
+  // Tells on the active Antigravity card since when it counts, with a way to correct a late or forgotten switch.
+  function renderSwitchLine() {
+    if (!document.body || window.__agDndDragging) return;
+    const lines = new Set(document.querySelectorAll(".tm-native-switch"));
+    const shown = accountSwitch?.at > 0 && accountSwitch.accountCount > 1 && renderedProvider === "antigravity";
+    for (const card of shown ? document.querySelectorAll("[data-account-id]") : []) {
+      if (card.dataset.accountId !== String(accountSwitch.accountId) || card.closest("#tmProviderWorkspace")) continue;
+      const en = getLang() === "en", at = new Date(accountSwitch.at * 1000);
+      const today = at.toDateString() === new Date().toDateString();
+      const time = at.toLocaleString(en ? "en-US" : "tr-TR", { ...(today ? {} : { day: "numeric", month: "short" }),
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      const host = card.querySelector(".acc-inner, .plate-body") || card;
+      let line = host.querySelector(".tm-native-switch");
+      if (line) lines.delete(line);
+      else {
+        line = document.createElement("div");
+        line.className = "tm-native-switch";
+        line.setAttribute("data-i18n-skip", "1");
+        line.setAttribute("data-no-drag", "1");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.tmSwitchFix = "1";
+        // The card must not take this as a click on itself.
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          window.dispatchEvent(new CustomEvent("tm:open-switch-fix"));
+        });
+        line.append(document.createElement("span"), button);
+        host.appendChild(line);
+      }
+      const [text, button] = line.children;
+      const label = (en ? "Active since " : "Son geçiş ") + time, action = en ? "Correct" : "Düzelt";
+      const hint = en ? "Changed the account at another time? Correct the recorded switch." : "Hesabı başka bir saatte mi değiştirdin? Kayıtlı geçişi düzelt.";
+      if (text.textContent !== label) text.textContent = label;
+      if (button.textContent !== action) button.textContent = action;
+      if (button.title !== hint) button.title = hint;
+    }
+    for (const line of lines) line.remove();
+  }
+
   // Tells next to the native calibration bar that shared accounts do not feed the learning engine.
   function renderCalibrationSharedNote() {
     const [note, ...extra] = document.querySelectorAll(".tm-shared-cal-note");
@@ -790,6 +840,7 @@ html[data-tm-provider-switching="true"] [data-account-id]:not(#tmProviderWorkspa
     // Until the new snapshot is painted the cards still belong to the previous provider.
     if (!document.body || isSwitching()) return;
     renderAccountFreshness();
+    renderSwitchLine();
     renderCalibrationSharedNote();
 
     const isCodex = renderedProvider === "codex";
@@ -1115,7 +1166,11 @@ border-bottom:1px dotted currentColor;cursor:pointer}
     obs.observe(document.body, { childList: true, subtree: true });
     ensureStyle("tmNativeCardCss", CARD_CSS);
     // The record keeps ageing while no new snapshot arrives.
-    setInterval(() => { if (!isSwitching()) renderAccountFreshness(); }, 30000);
+    setInterval(() => {
+      if (isSwitching()) return;
+      renderAccountFreshness();
+      renderSwitchLine();
+    }, 30000);
     schedulePolish();
   }
 
@@ -1248,7 +1303,11 @@ border-bottom:1px dotted currentColor;cursor:pointer}
     isSwitching,
     codexFreshness,
     sharedAccountLine,
-    refreshSnapshot: () => pushSnapshotForProvider(activeProvider, switchSeq, false),
+    refreshSnapshot: () => {
+      // A paused theme has no stream to push into. Its own refresh button loads one snapshot, as its account actions do.
+      if (!hasLiveListener()) document.getElementById("refreshBtn")?.click();
+      return pushSnapshotForProvider(activeProvider, switchSeq, false);
+    },
     setProvider,
     openNativeDrawer,
     refreshHeadings,

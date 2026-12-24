@@ -5,6 +5,7 @@ All tests run strictly inside temporary directories and never read or modify liv
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import shutil
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import urllib.error
 import urllib.request
@@ -748,6 +750,43 @@ class AntigravitySharedAndHttpTests(unittest.TestCase):
         self.assertEqual(a2_after["sharedMode"], "shared")
         self.assertTrue(a2_after["sharedAccountEffective"])
 
+    def test_switch_correction_over_http_reaches_the_stream(self) -> None:
+        st, _ = self._req("POST", "/api/accounts/switch", {"accountId": "acc-2"})
+        self.assertEqual(st, 200)
+        st, ctx = self._req("GET", "/api/accounts/switch/context?provider=antigravity")
+        self.assertEqual((st, ctx["activeAccountId"], len(ctx["accounts"])), (200, "acc-2", 5))
+        events: list[dict] = []
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/events?limit=5&range=7d", timeout=8) as resp:
+            def next_event() -> dict:
+                for raw in resp:
+                    if raw.startswith(b"data: "):
+                        return json.loads(raw[6:])
+                self.fail("stream ended")
+            events.append(next_event())
+            # No turn moves, so only the time of the switch differs.
+            body = {"accountId": "acc-2", "from": ctx["baseAt"] - 60, "rev": ctx["rev"]}
+            q = f"accountId=acc-2&from={body['from']!r}&rev={body['rev']}"
+            st, preview = self._req("GET", f"/api/accounts/switch/preview?provider=antigravity&{q}")
+            self.assertEqual((st, preview["movedTurns"]), (200, 0))
+            for other in ("codex", "claude"):
+                for method, path in (("POST", "correct"), ("POST", "undo"), ("GET", "context"), ("GET", "preview")):
+                    st, res = self._req(method, f"/api/accounts/switch/{path}?provider={other}", body if method == "POST" else None)
+                    self.assertEqual((st, res["code"]), (400, "provider"))
+            st, res = self._req("POST", "/api/accounts/switch/correct?provider=antigravity", body)
+            self.assertEqual((st, res["ok"]), (200, True))
+            fixed = res
+            events.append(next_event())
+        self.assertEqual(events[1]["accountSwitch"]["at"], body["from"])
+        self.assertTrue(events[1]["accountSwitch"]["canUndo"])
+        st, res = self._req("POST", "/api/accounts/switch/undo?provider=antigravity", {"rev": ctx["rev"]})
+        self.assertEqual((st, res["code"]), (400, "stale"))
+        st, res = self._req("POST", "/api/accounts/switch/undo?provider=antigravity", {"rev": fixed["rev"]})
+        self.assertEqual((st, res["rev"], res["baseAt"]), (200, ctx["rev"], ctx["baseAt"]))
+        for q in ("before=x", "before=nan"):
+            self.assertEqual(self._req("GET", f"/api/accounts/switch/context?provider=antigravity&{q}")[0], 400)
+        st, res = self._req("GET", "/api/accounts/switch/preview?provider=antigravity&accountId=acc-2&from=x&rev=1")
+        self.assertEqual((st, res["code"]), (400, "time"))
+
 
 NODE_UI_HARNESS = r"""
 const fs = require("fs"), vm = require("vm");
@@ -1225,6 +1264,7 @@ class AtomicBackendTests(unittest.TestCase):
                                     (e.add_account, {}), (e.delete_account, {"accountId": "acc-1"}),
                                     (e.add_codex_account, {"name": "New"}),
                                     (e.update_codex_account, {"accountId": "codex-1", "sharedMode": "shared"}),
+                                    (e.switch_account, "acc-2"),
                                     (e.set_provider_settings, {"accountSharing": {"antigravity": {"acc-1": "shared"}}})):
                 with self.subTest(action=action.__name__):
                     self.assertFalse(action(payload).get("ok"))
@@ -1317,6 +1357,422 @@ class AtomicBackendTests(unittest.TestCase):
         )
         self.assertEqual(eng_obs._accounts_cfg["weights"], {"input": 1.0, "cache": 0.027, "output": 1.0})
         self.assertEqual(eng_obs._accounts_cfg["accounts"][0]["limit5h"], 10_100_000)
+
+
+class SwitchCorrectionTests(unittest.TestCase):
+    """A switch that was recorded late, early or not at all, compared with one pressed on time."""
+
+    T0 = 1_760_000_000.0
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.enterContext(mock.patch.object(Path, "home", return_value=self.root))
+        self.enterContext(mock.patch.dict(os.environ, {"ANTIGRAVITY_LS_ADDRESS": "", "ANTIGRAVITY_CSRF_TOKEN": ""}))
+        self.clock = [self.T0]
+        clock = types.SimpleNamespace(**{k: getattr(time, k) for k in dir(time) if not k.startswith("__")})
+        clock.time = lambda: self.clock[0]
+        self.enterContext(mock.patch.object(server, "time", clock))
+        self.count = 0
+
+    def make(self, accounts=("acc-1", "acc-2", "acc-3"), plans=None):
+        self.count += 1
+        root = self.root / f"run-{self.count}"
+        root.mkdir()
+        cfg = {
+            "activeAccountId": accounts[0],
+            "weights": {"input": 1.0, "cache": 0.05, "output": 5.0},
+            "modelMultipliers": {}, "anchorFamily": "", "quotaModel": "weighted-v2",
+            "accounts": [{"id": a, "name": a, "plan": (plans or {}).get(a, "pro"), "sharedMode": "single",
+                          "limit5h": 4_000_000, "limit7d": 20_000_000, "offset5h": 0, "offset7d": 0,
+                          "offset5hAt": 0.0, "offset7dAt": 0.0, "reset5hEpoch": 0.0, "reset7dEpoch": 0.0}
+                         for a in accounts],
+            "switches": [{"accountId": accounts[0], "at": self.T0 - 30 * 86400}], "observations": [],
+        }
+        (root / "accounts.json").write_text(json.dumps(cfg), encoding="utf-8")
+        return self.open(root)
+
+    def open(self, root):
+        return server.MonitorEngine(
+            brain_dir=root / "brain", codex_dir=root / "codex", claude_dir=root / "claude",
+            accounts_file=root / "accounts.json", turns_history_file=root / "turns.jsonl",
+            cli_brain_explicit=True, cli_codex_explicit=True, cli_claude_explicit=True)
+
+    def play(self, e, events):
+        """events: (minute, action, argument). Turns arrive every two minutes in one long chat."""
+        end = max(m for m, _, _ in events)
+        steps = sorted([(m, 0, "turn", None) for m in range(0, int(end) + 1, 2)] +
+                       [(m, 1, what, arg) for m, what, arg in events], key=lambda s: s[:2])
+        for minute, _, what, arg in steps:
+            self.clock[0] = self.T0 + minute * 60
+            if what == "turn":
+                ts, number = self.clock[0] - 1, minute // 2 + 1
+                used = {"model": "gemini-3-pro", "cache": 90_000}
+                with e.turns_history_file.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps({"ts": ts, "conv": "chat", "turn": number, "step": minute, "acc": "", **used,
+                                        "in": 4000 + minute, "out": 900}) + "\n")
+                # The quota view reads the transcript, which keeps only the latest 500 turns.
+                chat = e._transcripts.setdefault("chat", types.SimpleNamespace(
+                    conv_id="chat", history=[], planner_turns=0, last_activity_epoch=0, pending_ledger_turns=[]))
+                chat.history = (chat.history + [{**used, "epoch": ts, "at": "", "turn": number, "input": 4000 + minute,
+                                                 "output": 900}])[-500:]
+                chat.planner_turns, chat.last_activity_epoch = number, ts
+                e._invalidate_caches()
+            elif what == "switch":
+                self.assertTrue(e.switch_account(arg)["ok"])
+            elif what == "add":
+                self.assertEqual(e.add_account({"name": arg})["account"]["id"], arg)
+            elif what == "read":
+                acc, five, week = arg
+                self.assertTrue(e.sync_quota({"accountId": acc, "remainPct5h": five, "remainPct7d": week}).get("ok"))
+            elif what == "reset":
+                self.assertTrue(e.reset_quota({"accountId": arg, "window": "both"}).get("ok"))
+            elif what == "fix":
+                res = self.fix(e, **arg)
+                self.assertTrue(res["ok"], res)
+            elif what == "undo":
+                res = self.undo(e)
+                self.assertTrue(res["ok"], res)
+        return e
+
+    def at(self, minute):
+        return self.T0 + minute * 60 - 30
+
+    def rev(self, e):
+        return e.switch_context()["rev"]
+
+    def undo(self, e):
+        return e.undo_switch_fix({"rev": self.rev(e)})
+
+    def fix(self, e, acc, start, end=None, resets=True, **extra):
+        p = {"accountId": acc, "from": self.at(start), "rev": self.rev(e), **extra}
+        if end is not None:
+            p["to"] = self.at(end)
+        if resets:
+            p["moveResets"] = [r["id"] for r in e.preview_switch_fix(p).get("resets", []) if r["late"]]
+        return e.correct_switch(p)
+
+    def percents(self, e):
+        view = e._compute_account_windows(self.clock[0])
+        return {a: (w["last5h"]["remainPct"], w["last7d"]["remainPct"]) for a, w in view.items()}
+
+    def limits(self, e):
+        return {a["id"]: (a["limit5h"], a["limit7d"]) for a in e._accounts_cfg["accounts"]}
+
+    def assertSameQuota(self, got, want):
+        a, b = self.percents(got), self.percents(want)
+        for acc in b:
+            for x, y in zip(a[acc], b[acc]):
+                self.assertAlmostEqual(x, y, delta=0.15, msg=f"{acc}: {a} != {b}")
+
+    def timeline(self, e):
+        return [(sw["accountId"], round((sw["at"] - self.T0) / 60, 2)) for sw in e._accounts_cfg["switches"][1:]]
+
+    def test_late_switch_equals_one_pressed_on_time(self):
+        # Percentages entered before, between and after the real change, on both accounts.
+        readings = [(40, "read", ("acc-1", 90, 95)), (170, "read", ("acc-2", 80, 93)), (260, "read", ("acc-2", 66, 90))]
+        on_time = self.play(self.make(), readings + [(99.5, "switch", "acc-2")])
+        late = self.play(self.make(), readings + [(200, "switch", "acc-2")])
+        self.assertGreater(max(abs(x - y) for a, b in zip(self.percents(late).values(), self.percents(on_time).values())
+                               for x, y in zip(a, b)), 1)
+        self.assertTrue(self.fix(late, "acc-2", 100)["ok"])
+        self.assertSameQuota(late, on_time)
+        for acc, pair in self.limits(on_time).items():
+            for got, want in zip(self.limits(late)[acc], pair):
+                self.assertAlmostEqual(got / want, 1, delta=0.002)
+        self.assertEqual(self.timeline(late), [("acc-2", 99.5)])
+
+    def test_reset_pressed_with_the_late_switch_moves_too(self):
+        after = [(230, "read", ("acc-2", 70, 92)), (300, "read", ("acc-2", 52, 88))]
+        on_time = self.play(self.make(), after + [(99.5, "switch", "acc-2"), (99.51, "reset", "acc-2")])
+        late = self.play(self.make(), after + [(200, "switch", "acc-2"), (200.2, "reset", "acc-2")])
+        kept = self.play(self.make(), after + [(200, "switch", "acc-2"), (200.2, "reset", "acc-2")])
+        self.assertTrue(self.fix(late, "acc-2", 100)["ok"])
+        self.assertTrue(self.fix(kept, "acc-2", 100, resets=False)["ok"])
+        self.assertSameQuota(late, on_time)
+        for acc, pair in self.limits(on_time).items():
+            for got, want in zip(self.limits(late)[acc], pair):
+                self.assertAlmostEqual(got / want, 1, delta=0.002)
+        self.assertNotEqual(self.limits(kept), self.limits(late))
+        times = [o["at"] for o in late._accounts_cfg["observations"]]
+        self.assertEqual(times, sorted(times))
+
+    def test_undo_restores_the_late_state_and_keeps_new_readings(self):
+        base = [(40, "read", ("acc-1", 90, 95)), (170, "read", ("acc-2", 80, 93)), (200, "switch", "acc-2"),
+                (200.2, "reset", "acc-2")]
+        later = [(240, "read", ("acc-1", 71, 90)), (241, "read", ("acc-2", 77, 91)), (300, "poll", None)]
+        plain = self.play(self.make(), base + later)
+        undone = self.play(self.make(), base + later + [(210, "fix", {"acc": "acc-2", "start": 100}), (290, "undo", None)])
+        self.assertSameQuota(undone, plain)
+        self.assertEqual(self.limits(undone), self.limits(plain))
+        self.assertEqual(undone._accounts_cfg["switches"], plain._accounts_cfg["switches"])
+        self.assertEqual(undone._accounts_cfg["observations"], plain._accounts_cfg["observations"])
+        self.assertNotIn("lastSwitchFix", undone._accounts_cfg)
+        self.assertEqual(self.undo(undone)["code"], "no-undo")
+
+    def test_undo_survives_a_restart_and_ends_with_a_new_switch(self):
+        e = self.play(self.make(), [(200, "switch", "acc-2")])
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        e = self.open(e.accounts_file.parent)
+        self.assertTrue(e._switch_summary()["canUndo"])
+        self.assertEqual(e._switch_summary()["fixedTurns"], 51)
+        self.assertTrue(e.switch_account("acc-3")["ok"])
+        self.assertFalse(e._switch_summary()["canUndo"])
+        self.assertEqual(self.undo(e)["code"], "no-undo")
+
+    def test_undo_is_refused_after_a_related_account_was_deleted(self):
+        for gone, allowed in (("acc-1", False), ("acc-3", True)):
+            with self.subTest(gone=gone):
+                e = self.play(self.make(), [(200, "switch", "acc-2")])
+                self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+                self.assertTrue(e.delete_account({"accountId": gone})["ok"])
+                self.assertEqual(self.undo(e)["ok"], allowed)
+
+    def test_switch_pressed_too_early_moves_later(self):
+        e = self.play(self.make(), [(60, "switch", "acc-2"), (200, "poll", None)])
+        self.assertTrue(self.fix(e, "acc-2", 120)["ok"])
+        self.assertEqual(self.timeline(e), [("acc-2", 119.5)])
+
+    def test_older_interval_keeps_later_switches(self):
+        e = self.play(self.make(), [(100, "switch", "acc-2"), (200, "switch", "acc-3"), (300, "poll", None)])
+        p = {"accountId": "acc-2", "from": self.at(60), "to": self.at(100), "rev": self.rev(e)}
+        res = e.preview_switch_fix(p)
+        self.assertEqual(([m["turns"] for m in res["moved"]], res["dropped"]), ([20], []))
+        self.assertTrue(e.correct_switch(p)["ok"])
+        self.assertEqual(e._accounts_cfg["activeAccountId"], "acc-3")
+        self.assertEqual([a for a, _ in self.timeline(e)], ["acc-2", "acc-1", "acc-2", "acc-3"])
+
+    def test_forgotten_account_in_the_middle(self):
+        readings = [(150, "read", ("acc-3", 80, 95)), (260, "read", ("acc-2", 70, 92))]
+        on_time = self.play(self.make(), readings + [(99.5, "switch", "acc-3"), (159.5, "switch", "acc-2")])
+        late = self.play(self.make(), readings + [(220, "switch", "acc-2")])
+        self.assertTrue(self.fix(late, "acc-2", 160)["ok"])
+        self.assertTrue(self.fix(late, "acc-3", 100, 160)["ok"])
+        self.assertEqual(self.timeline(late), self.timeline(on_time))
+        self.assertSameQuota(late, on_time)
+        self.assertEqual(late._accounts_cfg["activeAccountId"], "acc-2")
+
+    def test_removing_other_switches_needs_confirmation(self):
+        e = self.play(self.make(), [(100, "switch", "acc-2"), (200, "switch", "acc-3"), (300, "poll", None)])
+        before = copy.deepcopy(e._accounts_cfg)
+        res = self.fix(e, "acc-3", 60)
+        self.assertEqual((res["code"], [d["accountId"] for d in res["dropped"]]), ("crosses", ["acc-2"]))
+        self.assertEqual(e._accounts_cfg, before)
+        self.assertTrue(self.fix(e, "acc-3", 60, confirmDrops=True)["ok"])
+        self.assertEqual(self.timeline(e), [("acc-3", 59.5)])
+
+    def test_turns_beyond_the_transcript_history_are_moved(self):
+        # The live quota view keeps the latest 500 turns of a chat, the ledger keeps all of them.
+        e = self.play(self.make(), [(1400, "switch", "acc-2")])
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        self.assertEqual(e._switch_summary()["fixedTurns"], 651)
+        self.assertEqual(len(e._turns_by_account()["acc-2"][0]), 651)
+
+    def test_invalid_corrections_change_nothing(self):
+        e = self.play(self.make(), [(200, "switch", "acc-2"), (210, "poll", None)])
+        base = e._accounts_cfg["switches"][-1]["at"]
+        good = {"accountId": "acc-2", "from": self.at(100), "rev": self.rev(e)}
+        before, disk = copy.deepcopy(e._accounts_cfg), e.accounts_file.read_bytes()
+        cases = [("account", {"accountId": "nope"}), ("account", {"accountId": None}), ("account", {"accountId": ["acc-2"]}),
+                 ("time", {"from": None}), ("time", {"from": True}), ("time", {"from": float("nan")}),
+                 ("time", {"from": float("inf")}), ("time", {"from": "100"}), ("time", {"from": 10 ** 400}),
+                 ("time", {"to": float("nan")}), ("time", {"to": False}),
+                 ("future", {"from": self.clock[0] + 5}), ("future", {"to": self.clock[0] + 5}),
+                 ("before-first", {"from": self.T0 - 31 * 86400}), ("order", {"to": self.at(90)}),
+                 ("stale", {"rev": "x"}), ("stale", {"rev": None}), ("unchanged", {"from": base}),
+                 ("resets", {"moveResets": ["obs-1"]}), ("resets", {"moveResets": "obs-1"}), ("resets", {"moveResets": [1]})]
+        for code, change in cases:
+            with self.subTest(change=change):
+                self.assertEqual(e.correct_switch({**good, **change})["code"], code)
+                self.assertEqual(e._accounts_cfg, before)
+        self.assertEqual(e.accounts_file.read_bytes(), disk)
+        self.assertTrue(e.correct_switch(good)["ok"])
+
+    def test_failed_save_changes_neither_memory_nor_disk(self):
+        e = self.play(self.make(), [(170, "read", ("acc-2", 80, 93)), (200, "switch", "acc-2"), (200.2, "reset", "acc-2")])
+        for action in (lambda: self.fix(e, "acc-2", 100), lambda: self.undo(e)):
+            before, percents, disk = copy.deepcopy(e._accounts_cfg), self.percents(e), e.accounts_file.read_bytes()
+            with mock.patch.object(e, "_save_accounts_cfg", return_value=False):
+                self.assertEqual(action()["code"], "save")
+            self.assertEqual(e._accounts_cfg, before)
+            self.assertEqual(self.percents(e), percents)
+            self.assertEqual(e.accounts_file.read_bytes(), disk)
+            self.assertTrue(action()["ok"])
+
+    def test_preview_and_context_change_nothing(self):
+        e = self.play(self.make(), [(100, "read", ("acc-1", 80, 93)), (200, "switch", "acc-2"), (200.2, "reset", "acc-2")])
+        before, disk = copy.deepcopy(e._accounts_cfg), e.accounts_file.read_bytes()
+        p = {"accountId": "acc-2", "from": self.at(90), "rev": self.rev(e)}
+        res = e.preview_switch_fix(p)
+        self.assertEqual((res["movedTurns"], len(res["readings"]), len(res["resets"])), (56, 2, 2))
+        self.assertTrue(all(r["late"] for r in res["resets"]))
+        ctx = e.switch_context(short=True)
+        self.assertEqual((ctx["baseAt"], ctx["activeAccountId"], len(ctx["starts"]), ctx["more"]),
+                         (self.T0 + 200 * 60, "acc-2", server.SWITCH_START_LIMIT, True))
+        older = e.switch_context(ctx["starts"][-1]["at"], short=True)
+        self.assertLess(older["starts"][0]["at"], ctx["starts"][-1]["at"])
+        self.assertEqual(e._accounts_cfg, before)
+        self.assertEqual(e.accounts_file.read_bytes(), disk)
+
+    def resets(self, e, acc):
+        a = next(a for a in e._accounts_cfg["accounts"] if a["id"] == acc)
+        times = [o["at"] for o in e._accounts_cfg["observations"]]
+        self.assertEqual(times, sorted(times))
+        return [round((a[f"reset{win}Epoch"] - self.T0) / 60, 1) for win in ("5h", "7d")]
+
+    def test_undo_puts_back_each_of_several_moved_resets(self):
+        events = [(200, "switch", "acc-2"), (200.2, "reset", "acc-2"), (201, "reset", "acc-2"), (400, "poll", None)]
+        plain, e = self.play(self.make(), events), self.play(self.make(), events)
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        self.assertEqual(self.resets(e, "acc-2"), [99.5, 99.5])
+        self.assertTrue(self.undo(e)["ok"])
+        self.assertEqual(self.resets(e, "acc-2"), [201, 201])
+        self.assertEqual(self.percents(e), self.percents(plain))
+
+    def test_reset_moves_no_further_than_the_corrected_period(self):
+        # acc-2 was pressed by mistake, so the correction joins two periods of acc-1.
+        e = self.play(self.make(), [(100, "reset", "acc-1"), (200, "switch", "acc-2"), (300, "switch", "acc-1"),
+                                    (300.2, "reset", "acc-1"), (400, "poll", None)])
+        self.assertTrue(self.fix(e, "acc-1", 190, confirmDrops=True)["ok"])
+        self.assertEqual(self.timeline(e), [])
+        self.assertEqual(self.resets(e, "acc-1"), [200, 200])
+
+    def test_reset_moves_across_several_replaced_accounts(self):
+        e = self.play(self.make(), [(150, "switch", "acc-3"), (200, "switch", "acc-2"), (200.2, "reset", "acc-2"), (210, "poll", None)])
+        self.assertTrue(self.fix(e, "acc-2", 100, confirmDrops=True)["ok"])
+        self.assertEqual(self.resets(e, "acc-2"), [99.5, 99.5])
+
+    def test_newer_reset_without_a_reading_still_counts(self):
+        e = self.play(self.make(), [(200, "switch", "acc-2"), (200.2, "reset", "acc-2"), (250, "poll", None)])
+        for win in ("5h", "7d"):
+            e._accounts_cfg["accounts"][1][f"reset{win}Epoch"] = self.T0 + 240 * 60
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        self.assertEqual(self.resets(e, "acc-2"), [240, 240])
+
+    def test_reading_counts_again_after_its_window_had_expired(self):
+        # The late timeline ends the 5 hours of acc-1 early, which drops what its reading said.
+        readings = [(262.3, "read", ("acc-1", 72, 93)), (344.3, "read", ("acc-2", 70, 73))]
+        on_time = self.play(self.make(), readings + [(147.5, "switch", "acc-2"), (350, "poll", None)])
+        late = self.play(self.make(), readings + [(200, "switch", "acc-2"), (350, "poll", None)])
+        self.assertEqual(self.percents(late)["acc-1"][0], 100)
+        self.assertTrue(self.fix(late, "acc-2", 148)["ok"])
+        self.assertLess(self.percents(on_time)["acc-1"][0], 99)
+        self.assertSameQuota(late, on_time)
+
+    def test_newest_reset_still_counts_when_an_older_one_stays(self):
+        e = self.play(self.make(), [(150, "reset", "acc-2"), (300, "switch", "acc-2"), (300.2, "reset", "acc-2"), (400, "poll", None)])
+        p = {"accountId": "acc-2", "from": self.at(100), "rev": self.rev(e)}
+        self.assertEqual([r["late"] for r in e.preview_switch_fix(p)["resets"]], [False, False, True, True])
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        self.assertEqual(self.resets(e, "acc-2"), [150, 150])
+
+    def test_account_that_was_also_added_late_gets_the_turns(self):
+        rest = [(230, "read", ("acc-4", 70, 90)), (260, "poll", None)]
+        on_time = self.play(self.make(), [(99, "add", "acc-4"), (99.5, "switch", "acc-4"), *rest])
+        late = self.play(self.make(), [(190, "add", "acc-4"), (200, "switch", "acc-4"), *rest])
+        plain = self.percents(late)
+        self.assertEqual(self.resets(late, "acc-4"), [190, 190])
+        self.assertTrue(self.fix(late, "acc-4", 100)["ok"])
+        self.assertEqual(self.resets(late, "acc-4"), [99.5, 99.5])
+        self.assertSameQuota(late, on_time)
+        self.assertTrue(self.undo(late)["ok"])
+        self.assertEqual(self.resets(late, "acc-4"), [190, 190])
+        self.assertEqual(self.percents(late), plain)
+
+    def test_chat_longer_than_the_live_memory(self):
+        rest = [(1330, "read", ("acc-2", 70, 80)), (1360, "poll", None)]
+        on_time = self.play(self.make(), [(99.5, "switch", "acc-2"), *rest])
+        late = self.play(self.make(), [(1300, "switch", "acc-2"), *rest])
+        self.assertTrue(self.fix(late, "acc-2", 100)["ok"])
+        self.assertSameQuota(late, on_time)
+
+    def test_reset_whose_reading_was_deleted_does_not_move(self):
+        e = self.play(self.make(), [(40, "read", ("acc-2", 80, 90)), (200, "switch", "acc-2"), (150, "reset", "acc-2")])
+        for o in [o for o in e._accounts_cfg["observations"] if o.get("isReset")]:
+            e.delete_observation(o["id"])
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        self.assertEqual(self.resets(e, "acc-2"), [150, 150])
+
+    def test_readings_from_before_model_tracking(self):
+        reading = [(170, "read", ("acc-2", 80, 93))]
+        on_time = self.play(self.make(), reading + [(99.5, "switch", "acc-2"), (230, "poll", None)])
+        late = self.play(self.make(), reading + [(200, "switch", "acc-2"), (230, "poll", None)])
+        for o in late._accounts_cfg["observations"]:
+            o["snap"].pop("byFamily")
+        self.assertTrue(self.fix(late, "acc-2", 100)["ok"])
+        self.assertSameQuota(late, on_time)
+
+    def test_tokens_that_only_a_reading_knows_are_kept(self):
+        for by_family in (None, {"gone": {"inputTokens": 3_000_000, "cacheReadTokens": 1_000_000, "outputTokens": 50_000, "turns": 9}}):
+            with self.subTest(by_family=by_family):
+                e = self.play(self.make(), [(90, "read", ("acc-2", 80, 93)), (200, "switch", "acc-2"), (210, "poll", None)])
+                for o in e._accounts_cfg["observations"]:
+                    o["snap"] = {"inputTokens": 3_000_000, "cacheReadTokens": 1_000_000, "outputTokens": 50_000, "turns": 9}
+                    if by_family:
+                        o["snap"]["byFamily"] = copy.deepcopy(by_family)
+                self.assertTrue(self.fix(e, "acc-2", 50)["ok"])
+                moved = range(50, 91, 2)
+                for o in e._accounts_cfg["observations"]:
+                    self.assertEqual((o["snap"]["inputTokens"], o["snap"]["cacheReadTokens"], o["snap"]["turns"]),
+                                     (3_000_000 + sum(4000 + m for m in moved), 1_000_000 + 90_000 * len(moved), 9 + len(moved)))
+
+    def test_limits_stay_when_no_reading_changes(self):
+        e = self.play(self.make(), [(40, "read", ("acc-1", 60, 90)), (200, "switch", "acc-2"), (210, "poll", None)])
+        e._accounts_cfg["accounts"][0]["limit5h"] = 5_555_555
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        self.assertEqual(self.limits(e)["acc-1"][0], 5_555_555)
+
+    def test_damaged_undo_record_only_costs_the_undo(self):
+        e = self.play(self.make(), [(200, "switch", "acc-2"), (200.2, "reset", "acc-2")])
+        self.assertTrue(self.fix(e, "acc-2", 100)["ok"])
+        good = json.loads(e.accounts_file.read_text(encoding="utf-8"))
+        self.assertTrue(server._valid_switch_fix(good["lastSwitchFix"]))
+        for change in ("x", None, {"turns": None}, {"accountIds": 5}, {"resets": None}, {"added": [{}]}, {"switches": [{"at": 1}]}, {"snaps": [1]}):
+            with self.subTest(change=change):
+                fix = {**good["lastSwitchFix"], **change} if isinstance(change, dict) else change
+                e.accounts_file.write_text(json.dumps({**good, "lastSwitchFix": fix}), encoding="utf-8")
+                other = self.open(e.accounts_file.parent)
+                self.assertFalse(other._switch_summary()["canUndo"])
+                self.assertEqual(self.undo(other)["code"], "no-undo")
+                self.assertTrue(other.delete_account({"accountId": "acc-3"})["ok"])
+
+    def test_new_account_does_not_inherit_a_deleted_one_through_undo(self):
+        e = self.play(self.make(), [(100, "switch", "acc-3"), (200, "poll", None)])
+        self.assertTrue(e.delete_account({"accountId": "acc-3"})["ok"])
+        self.assertTrue(self.fix(e, "acc-1", 90, confirmDrops=True)["ok"])
+        self.assertEqual(e.add_account({"name": "new"})["account"]["id"], "acc-4")
+
+    def test_a_row_lists_the_accounts_of_its_turns(self):
+        e = self.play(self.make(), [(100, "switch", "acc-2"), (200, "poll", None)])
+        self.assertEqual([s["accountIds"] for s in e.switch_context()["starts"]], [["acc-1", "acc-2"]])
+
+    def test_short_pauses_are_listed_only_on_request(self):
+        e = self.make()
+        turns = [(self.T0 + s, 1, 0, 0, 0, "m") for s in (10, 20, 200, 1000, 1010)]
+        self.clock[0] = self.T0 + 2000
+        with mock.patch.object(e, "_load_non_claude_turns", return_value=turns):
+            for short, want in ((False, [(1000, 2), (10, 3)]), (True, [(1000, 2), (200, 1), (10, 2)])):
+                starts = [(s["at"] - self.T0, s["turns"]) for s in e.switch_context(short=short)["starts"]]
+                self.assertEqual(starts, want)
+
+    def test_switches_out_of_time_order_are_sorted_when_loaded(self):
+        e = self.play(self.make(), [(100, "switch", "acc-2"), (200, "switch", "acc-3"), (210, "poll", None)])
+        cfg = json.loads(e.accounts_file.read_text(encoding="utf-8"))
+        cfg["switches"].reverse()
+        e.accounts_file.write_text(json.dumps(cfg), encoding="utf-8")
+        e = self.open(e.accounts_file.parent)
+        ctx = e.switch_context()
+        self.assertEqual([s["accountId"] for s in ctx["recent"]], ["acc-1", "acc-2", "acc-3"])
+        self.assertTrue(e.preview_switch_fix({"accountId": "acc-3", "from": self.at(150), "rev": ctx["rev"]})["ok"])
+
+    def test_switch_from_the_future_does_not_hide_a_new_one(self):
+        e = self.make()
+        e._accounts_cfg["switches"].append({"accountId": "acc-2", "at": self.T0 + 7200})
+        e._accounts_cfg["activeAccountId"] = "acc-2"
+        self.assertTrue(e.switch_account("acc-3")["ok"])
+        self.assertEqual([sw["accountId"] for sw in e._accounts_cfg["switches"]], ["acc-1", "acc-3"])
+        self.assertEqual(e._account_for_epoch(self.T0 + 9000), "acc-3")
 
 
 if __name__ == "__main__":

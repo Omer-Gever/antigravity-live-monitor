@@ -73,6 +73,14 @@ promptTokens, outputTokens, thinkingTokens, totalTokens, cacheHitPct, contextUse
 contextWindow, contextPct, cacheCreation1hTokens, cacheCreation5mTokens, speed,
 promptCacheRequested, webSearchRequests, weightedTokens, costUsd}. Only unpriced
 models use the remaining checkpoint cost apportioned by raw token count.
+GET /api/accounts/switch/context?before=&short=1 -> {rev, baseAt, first, starts[{at, gap, turns, accountIds}],
+more, recent[], accounts[], activeAccountId, canUndo}. Antigravity only, like the next three.
+rev names the switch history that was shown. A changed history answers code "stale".
+GET /api/accounts/switch/preview?accountId=&from=&to=&rev= -> {movedTurns, moved[], dropped[],
+resets[], readings[], activeAccountId} without changing anything.
+POST /api/accounts/switch/correct {accountId, from, to?, rev, confirmDrops?, moveResets?} and
+POST /api/accounts/switch/undo {rev} return {ok, activeAccountId, rev, baseAt, movedTurns, canUndo} or {ok:false, code, error}.
+The snapshot carries accountSwitch {accountId, at, accountCount, canUndo, fixedTurns}.
 POST /api/claude/accounts/{add,rename,update,limits} accepts accountId (except add)
 and optional name, plan, limit5h, limit7d, warnThresholdPct, accountUuid, organizationUuid.
 activate|switch|delete takes {accountId}, reorder takes {accountIds: [id,...]}.
@@ -459,6 +467,12 @@ def _parse_cookie_value(cookie_header: str | None, key: str) -> str | None:
     return None
 
 MAX_SWITCH_HISTORY = 5000
+SWITCH_START_GAP = 600.0
+# Turns that stay in memory per chat. The live windows are counted from them.
+MAX_CHAT_HISTORY = 500
+SWITCH_SHORT_GAP = 60.0  # Accounts are also changed in the middle of a chat, within a minute or two.
+SWITCH_START_LIMIT = 40
+SWITCH_RESET_GRACE = 300.0  # A reset is usually pressed right after the late switch.
 MAX_OBSERVATION_HISTORY = 5000
 
 USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
@@ -6438,9 +6452,9 @@ class TranscriptState:
                             "out": out,
                         }
                     )
-                # Keep last 500 turns in memory per conversation for accurate 5h/7d windows
-                if len(self.history) > 500:
-                    self.history = self.history[-500:]
+                # Keep the last turns in memory per conversation for accurate 5h/7d windows
+                if len(self.history) > MAX_CHAT_HISTORY:
+                    self.history = self.history[-MAX_CHAT_HISTORY:]
 
         return changed
 
@@ -6563,6 +6577,71 @@ def _active_5h_session(turns: list[_Turn], now: float) -> list[_Turn]:
         if turn[0] >= turns[start][0] + 5 * 3600:
             start = i
     return turns[start:] if now < turns[start][0] + 5 * 3600 else []
+
+
+def _owner_at(switches: list[dict[str, Any]], epoch: float) -> str:
+    """Account of the latest switch at or before epoch. The first switch also covers all earlier time."""
+    chosen = switches[0]["accountId"]
+    for sw in switches:
+        if sw["at"] > epoch:
+            break
+        chosen = sw["accountId"]
+    return chosen
+
+
+def _assign_switch_interval(
+    switches: list[dict[str, Any]], account_id: str, start: float, end: float | None = None
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Give [start, end) to account_id. Returns the new sorted timeline and the switches that vanish.
+
+    Without an end, the account's own last switch moves to start in either direction.
+    With an end, whoever owned that moment takes over again there.
+    """
+    old = sorted(switches, key=lambda sw: sw["at"])
+    kept = old
+    if end is None and old[-1]["accountId"] == account_id:
+        kept = old[:-1]
+    out = [sw for sw in kept if sw["at"] < start] + [{"accountId": account_id, "at": start}]
+    resumed = None
+    if end is not None:
+        resumed = _owner_at(old, end)
+        out += [{"accountId": resumed, "at": end}] + [sw for sw in old if sw["at"] > end]
+    merged: list[dict[str, Any]] = []
+    for sw in out:
+        if not merged or merged[-1]["accountId"] != sw["accountId"]:
+            merged.append(sw)
+    gone = [sw for sw in kept if start <= sw["at"] and (end is None or sw["at"] <= end)]
+    if resumed is not None and gone and gone[-1]["accountId"] == resumed:
+        # This switch is not lost: its account resumes at the end of the interval.
+        gone = gone[:-1]
+    return merged, [sw for sw in gone if sw["accountId"] != account_id]
+
+
+def _switch_rev(switches: list[dict[str, Any]]) -> str:
+    """Short name of a switch history, so a request can say which one its user was looking at."""
+    return hashlib.sha1(json.dumps([[sw["accountId"], sw["at"]] for sw in switches]).encode("utf-8")).hexdigest()[:12]
+
+
+def _valid_switch_fix(fix: Any) -> bool:
+    """Whether lastSwitchFix from disk is complete. A damaged one only costs the undo."""
+    def number(value: Any) -> bool:
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+    try:
+        return (
+            all(number(fix[k]) for k in ("at", "since", "baseAt", "turns"))
+            and isinstance(fix["accountIds"], list) and all(isinstance(i, str) for i in fix["accountIds"])
+            and bool(fix["switches"])
+            and all(isinstance(s["accountId"], str) and number(s["at"]) for s in fix["switches"])
+            and all(isinstance(r["id"], str) and isinstance(r["accountId"], str) and number(r["from"]) and number(r["to"])
+                    for r in fix["resets"])
+            and all(isinstance(a["accountId"], str) and a["window"] in ("5h", "7d") and number(a["from"]) and number(a["to"])
+                    for a in fix["added"])
+            and all(isinstance(s["id"], str) and isinstance(s["accountId"], str) and isinstance(s["snap"], dict)
+                    for s in fix["snaps"])
+        )
+    except (KeyError, TypeError, OverflowError):
+        return False
 
 
 class _QuotaPair(NamedTuple):
@@ -6692,6 +6771,7 @@ class MonitorEngine:
         self._ledger_key: tuple[int, int] | None = None
         self._ledger_turns: list[_Turn] = []
         self._ledger_seen: set[tuple[str, int]] = set()
+        self._ledger_retired: dict[_Turn, float] = {}
         self._grouped_turns: tuple[Any, list[_Turn], _AccountTurns] | None = None
         self._ledger_max_turn: dict[str, int] = self._load_ledger_index()
 
@@ -6700,6 +6780,7 @@ class MonitorEngine:
         index: dict[str, int] = {}
         turns: list[_Turn] = []
         seen: set[tuple[str, int]] = set()
+        chats: dict[str, list[tuple[int, float, _Turn | None]]] = {}
         try:
             stat = self.turns_history_file.stat()
             with self.turns_history_file.open("r", encoding="utf-8", errors="replace") as f:
@@ -6716,26 +6797,41 @@ class MonitorEngine:
                         if (cid, trn) in seen:
                             continue
                         model = rec.get("model")
+                        ts = float(rec["ts"])
+                        turn: _Turn | None = None
                         if not _is_claude_model(model):
-                            ts = float(rec["ts"])
                             if not math.isfinite(ts):
                                 continue
-                            turns.append((
+                            turn = (
                                 ts, _extract_model_family(model), int(rec.get("in") or 0),
                                 int(rec.get("cache") or 0), int(rec.get("out") or 0),
-                            ))
+                            )
+                            turns.append(turn)
                         seen.add((cid, trn))
+                        chats.setdefault(cid, []).append((trn, ts, turn))
                     except (KeyError, TypeError, ValueError, OverflowError):
                         continue
         except OSError:
             self._ledger_key = None
             self._ledger_turns = []
             self._ledger_seen = set()
+            self._ledger_retired = {}
         else:
             turns.sort(key=lambda t: t[0])
             self._ledger_key = (stat.st_mtime_ns, stat.st_size)
             self._ledger_turns = turns
             self._ledger_seen = seen
+            # When each turn of a long chat left the memory that the live windows are counted from.
+            self._ledger_retired = {}
+            for cid, rows in chats.items():
+                if index[cid] <= MAX_CHAT_HISTORY:
+                    continue
+                rows.sort(key=lambda r: r[0])
+                numbers = [r[0] for r in rows]
+                for trn, _, turn in rows:
+                    i = bisect_left(numbers, trn + MAX_CHAT_HISTORY)
+                    if turn and i < len(rows):
+                        self._ledger_retired[turn] = rows[i][1]
         self._grouped_turns = None
         return index
 
@@ -6781,8 +6877,10 @@ class MonitorEngine:
         if cached and cached[0] == key and cached[1] == turns:
             return cached[2]
         grouped: _AccountTurns = {}
+        times_of_switches = [s["at"] for s in switches]
         for turn in turns:
-            aid = self._account_for_epoch(turn[0])
+            i = max(bisect_right(times_of_switches, turn[0]) - 1, 0)
+            aid = switches[i]["accountId"] if switches else self._accounts_cfg.get("activeAccountId", "acc-1")
             if aid not in grouped:
                 grouped[aid] = ([], [])
             times, rows = grouped[aid]
@@ -7157,6 +7255,11 @@ class MonitorEngine:
                     }
                     if valid_ids and data.get("activeAccountId") not in valid_ids:
                         data["activeAccountId"] = data["accounts"][0]["id"]
+                    if isinstance(data.get("switches"), list):
+                        # A clock that was set back leaves them out of order, but every reader expects time order.
+                        data["switches"].sort(key=lambda sw: sw["at"])
+                    if "lastSwitchFix" in data and not _valid_switch_fix(data["lastSwitchFix"]):
+                        del data["lastSwitchFix"]
                     data["uiTheme"] = _normalize_theme_id(data.get("uiTheme")) or DEFAULT_UI_THEME
                     data["uiLang"] = _normalize_lang(data.get("uiLang")) or DEFAULT_UI_LANG
                     if not isinstance(data.get("autoStart"), bool):
@@ -8739,16 +8842,348 @@ class MonitorEngine:
             if account_id not in valid_ids:
                 return {"error": "Account not found"}
             if self._accounts_cfg.get("activeAccountId") != account_id:
-                self._accounts_cfg["activeAccountId"] = account_id
-                self._accounts_cfg.setdefault("switches", []).append(
-                    {"accountId": account_id, "at": time.time()}
-                )
-                # Keep last MAX_SWITCH_HISTORY switches
-                if len(self._accounts_cfg["switches"]) > MAX_SWITCH_HISTORY:
-                    self._accounts_cfg["switches"] = self._accounts_cfg["switches"][-MAX_SWITCH_HISTORY:]
-                self._save_accounts_cfg(self._accounts_cfg)
-                self._invalidate_caches()
+                candidate = copy.deepcopy(self._accounts_cfg)
+                now = time.time()
+                candidate["activeAccountId"] = account_id
+                # A switch stamped before the clock was set back would hide this one.
+                kept = [sw for sw in candidate.get("switches") or [] if sw["at"] <= now]
+                candidate["switches"] = (kept + [{"accountId": account_id, "at": now}])[-MAX_SWITCH_HISTORY:]
+                candidate.pop("lastSwitchFix", None)
+                if not self._commit_candidate(candidate):
+                    return {"ok": False, "error": "Account switch could not be saved"}
             return {"ok": True, "activeAccountId": account_id}
+
+    # --- Correcting a switch that was recorded late, early or not at all ---
+
+    @staticmethod
+    def _switch_error(code: str, error: str, **extra: Any) -> dict[str, Any]:
+        """code is stable, so the interface can show its own TR/EN text."""
+        return {"ok": False, "code": code, "error": error, **extra}
+
+    def _plan_switch_fix(self, payload: dict[str, Any], now: float) -> dict[str, Any]:
+        """Validate a correction and describe its effect without changing anything. Called under the lock."""
+        cfg = self._accounts_cfg
+        aid = payload.get("accountId")
+        if not isinstance(aid, str) or aid not in {a["id"] for a in cfg["accounts"]}:
+            return self._switch_error("account", "Account not found")
+
+        def epoch(value: Any) -> float | None:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None
+            try:
+                value = float(value)
+            except OverflowError:
+                return None
+            return value if math.isfinite(value) else None
+
+        start = epoch(payload.get("from"))
+        end = epoch(payload.get("to")) if payload.get("to") is not None else None
+        if start is None or (end is None and payload.get("to") is not None):
+            return self._switch_error("time", "Invalid time")
+        old = sorted(cfg.get("switches") or [], key=lambda sw: sw["at"])
+        if not old:
+            return self._switch_error("time", "No switch has been recorded yet")
+        if start > now or (end is not None and end > now):
+            return self._switch_error("future", "Time is in the future")
+        if start <= old[0]["at"]:
+            return self._switch_error("before-first", "Time is before the first recorded switch", first=old[0]["at"])
+        if end is not None and end <= start:
+            return self._switch_error("order", "End must be after start")
+        if payload.get("rev") != _switch_rev(old):
+            return self._switch_error("stale", "The recorded switches changed in the meantime")
+        new, dropped = _assign_switch_interval(old, aid, start, end)
+        if new[-1]["accountId"] not in {a["id"] for a in cfg["accounts"]}:
+            return self._switch_error("account", "The account that would become active no longer exists")
+        if len(new) > MAX_SWITCH_HISTORY:
+            return self._switch_error("limit", "Switch history is full")
+        # Every moment whose owner changes lies between two consecutive boundaries.
+        edges = sorted({sw["at"] for sw in old} | {sw["at"] for sw in new})
+        spans = [(t, nxt, _owner_at(old, t), _owner_at(new, t)) for t, nxt in zip(edges, edges[1:] + [math.inf])]
+        spans = [span for span in spans if span[2] != span[3]]
+        if not spans:
+            return self._switch_error("unchanged", "Nothing would change")
+        times = [turn[0] for turn in self._load_non_claude_turns()]
+        moved: dict[tuple[str, str], int] = {}
+        for lo, hi, was, becomes in spans:
+            moved[was, becomes] = moved.get((was, becomes), 0) + bisect_left(times, hi) - bisect_left(times, lo)
+        # A reset pressed together with a late switch belongs to the moment the account really changed.
+        gained = [(lo, hi) for lo, hi, _, becomes in spans if becomes == aid]
+        own = [o for o in cfg.get("observations") or [] if o.get("accountId") == aid]
+        resets = [
+            {"id": o["id"], "at": o["at"], "to": gained[0][0], "window": o.get("window"),
+             "late": any(abs(o["at"] - hi) <= SWITCH_RESET_GRACE for _, hi in gained)}
+            for o in own if o.get("isReset") and any(lo < o["at"] <= hi + SWITCH_RESET_GRACE for lo, hi in gained)
+        ]
+        # An account that was also added late counts only from then on. Nothing is recorded for it before that.
+        added = []
+        account = next(a for a in cfg["accounts"] if a["id"] == aid)
+        for win in ("5h", "7d"):
+            at = float(account.get(f"reset{win}Epoch") or 0.0)
+            if (
+                gained and at > gained[0][0]
+                and not any(sw["accountId"] == aid and sw["at"] < at for sw in old)
+                and not any(o["at"] < at or (o.get("isReset") and o.get("window") == win and o["at"] - at < 1.0) for o in own)
+            ):
+                added.append({"accountId": aid, "window": win, "from": at, "to": gained[0][0]})
+        readings = [
+            o for o in cfg.get("observations") or []
+            if not o.get("isReset") and any(lo <= o["at"] < hi and o.get("accountId") in (was, becomes)
+                                            for lo, hi, was, becomes in spans)
+        ]
+        return {
+            "ok": True, "accountId": aid, "from": start, "to": end, "since": spans[0][0], "switches": new,
+            "activeAccountId": new[-1]["accountId"],
+            "moved": [{"fromAccountId": was, "toAccountId": becomes, "turns": n}
+                      for (was, becomes), n in moved.items()],
+            "movedTurns": sum(moved.values()),
+            "dropped": dropped,
+            "resets": resets,
+            "added": added,
+            "readings": [{"id": o["id"], "at": o["at"], "accountId": o["accountId"], "window": o.get("window"),
+                          "remainPct": o.get("remainPct")} for o in readings],
+        }
+
+    @staticmethod
+    def _shift_snap(snap: dict[str, Any], old: list[_Turn], new: list[_Turn]) -> dict[str, Any]:
+        """Stored totals plus what the corrected timeline adds or removes, per model family.
+
+        Adding the difference keeps turns that the stored reading knew but the ledger lacks.
+        """
+        fields = ("inputTokens", "cacheReadTokens", "outputTokens", "turns")
+        before: dict[str, Any] = {}
+        after: dict[str, Any] = {}
+        for by_fam, turns in ((before, old), (after, new)):
+            for _, fam, inp, cache, out in turns:
+                _add_family_turn(by_fam, fam, inp, cache, out)
+        stored = snap.get("byFamily") or {}
+        by_family: dict[str, Any] = {}
+        for fam in sorted({*stored, *before, *after}):
+            bucket = {
+                f: max(0, (stored.get(fam) or {}).get(f, 0) + (after.get(fam) or {}).get(f, 0)
+                       - (before.get(fam) or {}).get(f, 0))
+                for f in fields
+            }
+            if any(bucket.values()):
+                by_family[fam] = bucket
+        total = {f: sum(b[f] for b in by_family.values()) for f in fields}
+        return {
+            **snap, **total, "byFamily": by_family,
+            "totalTokens": total["inputTokens"] + total["cacheReadTokens"] + total["outputTokens"],
+            "nonCacheTokens": total["inputTokens"] + total["outputTokens"],
+        }
+
+    def _retime_switches(
+        self, switches: list[dict[str, Any]], since: float, resets: dict[tuple[str, str], tuple[float, float]],
+        added: dict[tuple[str, str], tuple[float, float]], saved: dict[tuple[str, str], dict[str, Any]], record: Callable[[dict[Any, Any]], dict[str, Any] | None],
+    ) -> bool:
+        """Replace the timeline and everything that was derived from the old one. Called under the lock.
+
+        Readings keep the tokens they were compared with, so a corrected timeline alone would leave them
+        (and the limits learned from them) wrong. resets maps a reset reading to its (old, new) time,
+        added maps an account window to the (old, new) time its account was added, and saved holds readings to put back unchanged. record builds lastSwitchFix from the replaced readings.
+        """
+        before = copy.copy(self)
+        candidate = copy.deepcopy(self._accounts_cfg)
+        after = copy.copy(self)
+        after._accounts_cfg = candidate
+        after._grouped_turns = None
+        candidate["switches"] = copy.deepcopy(switches)
+        candidate["activeAccountId"] = switches[-1]["accountId"]
+        accounts = {a["id"]: a for a in candidate["accounts"]}
+        observations = candidate.setdefault("observations", [])
+        for (aid, win), (left_at, at) in added.items():
+            field = f"reset{win}Epoch"
+            if aid in accounts and abs(float(accounts[aid].get(field) or 0.0) - left_at) < 1.0:
+                accounts[aid][field] = at
+        shifted: dict[tuple[str, str], list[float]] = {}
+        for obs in observations:
+            shift = resets.get((obs["id"], obs["accountId"]))
+            if shift is not None:
+                obs["at"] = shift[1]
+                shifted.setdefault((obs["accountId"], obs["window"]), []).append(shift[0])
+        for (aid, win), left in shifted.items():
+            if aid in accounts:
+                # The newest reset counts. It may be one that was not moved, or one without a reading.
+                field = f"reset{win}Epoch"
+                current = float(accounts[aid].get(field) or 0.0)
+                times = [o["at"] for o in observations
+                         if o.get("isReset") and o["accountId"] == aid and o.get("window") == win]
+                if not any(abs(current - at) < 1.0 for at in left):
+                    times.append(current)
+                accounts[aid][field] = max(times)
+        if resets:
+            observations.sort(key=lambda o: o["at"])
+
+        old_turns, new_turns = before._turns_by_account(), after._turns_by_account()
+        old_accounts = {a["id"]: a for a in before._accounts_cfg["accounts"]}
+        replaced: dict[tuple[str, str], dict[str, Any]] = {}
+        for obs in observations:
+            key = (obs["id"], obs["accountId"])
+            aid, win = obs["accountId"], obs.get("window")
+            if obs.get("isReset") or aid not in accounts or win not in ("5h", "7d"):
+                continue
+            if key in saved:
+                replaced[key], obs["snap"] = obs.get("snap") or {}, copy.deepcopy(saved[key])
+                continue
+            if obs["at"] < since:
+                continue
+            field = f"reset{win}Epoch"
+            was = before._window_turns_at(old_turns, aid, win, obs["at"], float(old_accounts[aid].get(field) or 0.0))
+            now_has = after._window_turns_at(new_turns, aid, win, obs["at"], float(accounts[aid].get(field) or 0.0))
+            if was != now_has:
+                snap = obs.get("snap") or {}
+                if not snap.get("byFamily"):
+                    # Readings from before per-model tracking get their model mix from the old timeline first.
+                    mix = before._reconstruct_window_by_family(
+                        aid, win, obs["at"], float(old_accounts[aid].get(field) or 0.0), snap)
+                    snap = {**snap, "byFamily": mix or {"unknown": {
+                        f: int(snap.get(f) or 0) for f in ("inputTokens", "cacheReadTokens", "outputTokens", "turns")}}}
+                replaced[key], obs["snap"] = obs.get("snap") or {}, self._shift_snap(snap, was, now_has)
+        learn = bool(replaced or resets)
+        if learn:
+            # The regular quota code has already expired some offsets. Anchor each window to its last reading again.
+            for aid, acc in accounts.items():
+                for win in ("5h", "7d"):
+                    reset_ep = float(acc.get(f"reset{win}Epoch") or 0.0)
+                    last = max((o["at"] for o in observations if o["accountId"] == aid and o.get("window") == win
+                                and not o.get("isReset") and o["at"] >= reset_ep), default=None)
+                    if last is not None:
+                        acc[f"offset{win}At"] = last
+        fix = record(replaced)
+        if fix is None:
+            candidate.pop("lastSwitchFix", None)
+        else:
+            candidate["lastSwitchFix"] = fix
+        # Learning again without a changed reading would move limits that nobody touched.
+        return self._commit_candidate(candidate, learn=learn)
+
+    def correct_switch(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """
+        POST /api/accounts/switch/correct
+        {"accountId", "from", "to"?, "rev", "confirmDrops"?, "moveResets"?: [observation id, ...]}
+        Records that accountId was in use from "from" (until "to"), as if the switch had been pressed on time.
+        """
+        move = payload.get("moveResets") or []
+        if not isinstance(move, list) or not all(isinstance(i, str) for i in move):
+            return self._switch_error("resets", "moveResets must be a list of observation ids")
+        with self._lock:
+            now = time.time()
+            plan = self._plan_switch_fix(payload, now)
+            if not plan["ok"]:
+                return plan
+            if plan["dropped"] and payload.get("confirmDrops") is not True:
+                return self._switch_error("crosses", "Other recorded switches would be removed", dropped=plan["dropped"])
+            offered = {r["id"]: r for r in plan["resets"]}
+            if not set(move) <= offered.keys():
+                return self._switch_error("resets", "A selected reset is not part of this correction")
+            aid = plan["accountId"]
+            resets = {(i, aid): (offered[i]["at"], offered[i]["to"]) for i in move}
+            old = copy.deepcopy(self._accounts_cfg["switches"])
+            known = {a["id"] for a in self._accounts_cfg["accounts"]}
+            added = {(a["accountId"], a["window"]): (a["from"], a["to"]) for a in plan["added"]}
+            since = plan["since"]
+            involved = {sw["accountId"] for sw in old if sw["at"] >= since} | {_owner_at(old, since), aid}
+
+            def record(replaced: dict[Any, Any]) -> dict[str, Any]:
+                return {
+                    "at": now, "since": since, "baseAt": plan["switches"][-1]["at"], "turns": plan["movedTurns"],
+                    "accountIds": sorted(involved & known), "switches": old,
+                    "resets": [{"id": i, "accountId": acc, "from": frm, "to": to}
+                               for (i, acc), (frm, to) in resets.items()],
+                    "added": plan["added"],
+                    "snaps": [{"id": i, "accountId": acc, "snap": snap} for (i, acc), snap in replaced.items()],
+                }
+
+            if not self._retime_switches(plan["switches"], since, resets, added, {}, record):
+                return self._switch_error("save", "Correction could not be saved")
+            return self._switch_result(plan["movedTurns"])
+
+    def _switch_result(self, turns: int) -> dict[str, Any]:
+        switches = self._accounts_cfg["switches"]
+        return {"ok": True, "activeAccountId": self._accounts_cfg["activeAccountId"], "rev": _switch_rev(switches),
+                "baseAt": switches[-1]["at"], "movedTurns": turns, "canUndo": self._switch_fix_undoable() is not None}
+
+    def _switch_fix_undoable(self) -> dict[str, Any] | None:
+        """The last correction while it is still the newest change to the timeline and its accounts exist."""
+        cfg = self._accounts_cfg
+        fix, switches = cfg.get("lastSwitchFix"), cfg.get("switches") or []
+        if not isinstance(fix, dict) or not switches or not fix.get("switches"):
+            return None
+        if switches[-1]["at"] != fix.get("baseAt"):
+            return None
+        if not set(fix.get("accountIds") or []) <= {a["id"] for a in cfg["accounts"]}:
+            return None
+        return fix
+
+    def undo_switch_fix(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST /api/accounts/switch/undo {"rev"} — Take back the last correction, keeping everything entered since."""
+        with self._lock:
+            if payload.get("rev") != _switch_rev(self._accounts_cfg.get("switches") or []):
+                # Another tab may have made the correction that would be taken back now.
+                return self._switch_error("stale", "The recorded switches changed in the meantime")
+            fix = self._switch_fix_undoable()
+            if fix is None:
+                return self._switch_error("no-undo", "There is no correction to undo")
+            resets = {(r["id"], r["accountId"]): (r["to"], r["from"]) for r in fix["resets"]}
+            added = {(a["accountId"], a["window"]): (a["to"], a["from"]) for a in fix["added"]}
+            saved = {(o["id"], o["accountId"]): o["snap"] for o in fix["snaps"]}
+            if not self._retime_switches(fix["switches"], fix["since"], resets, added, saved, lambda _: None):
+                return self._switch_error("save", "Undo could not be saved")
+            return self._switch_result(fix["turns"])
+
+    def _switch_summary(self) -> dict[str, Any]:
+        """Snapshot block for the correction control. Holds no value that changes by itself."""
+        switches = self._accounts_cfg.get("switches") or []
+        fix = self._switch_fix_undoable()
+        return {
+            "accountId": self._accounts_cfg.get("activeAccountId"),
+            "at": switches[-1]["at"] if switches else None,
+            "accountCount": len(self._accounts_cfg["accounts"]),
+            "canUndo": fix is not None,
+            "fixedTurns": fix["turns"] if fix else 0,
+        }
+
+    def switch_context(self, before: float | None = None, short: bool = False) -> dict[str, Any]:
+        """GET /api/accounts/switch/context — Moments at which work resumed after a pause, newest first."""
+        with self._lock:
+            now = time.time()
+            limit = now if before is None else min(before, now)
+            switches = self._accounts_cfg.get("switches") or []
+            turns = self._load_non_claude_turns()
+            first = switches[0]["at"] if switches else now
+            starts: list[dict[str, Any]] = []
+            more = False
+            i = bisect_left(turns, (limit,)) - 1
+            count = 0
+            owners: list[str] = []
+            while i >= 0 and turns[i][0] > first:
+                count += 1
+                owner = self._account_for_epoch(turns[i][0])
+                if not owners or owners[0] != owner:
+                    owners.insert(0, owner)
+                gap = turns[i][0] - turns[i - 1][0] if i else None
+                if gap is None or gap >= (SWITCH_SHORT_GAP if short else SWITCH_START_GAP):
+                    if len(starts) == SWITCH_START_LIMIT:
+                        more = True
+                        break
+                    starts.append({"at": turns[i][0], "gap": gap, "turns": count, "accountIds": owners})
+                    count, owners = 0, []
+                i -= 1
+            return {
+                "ok": True, "now": now, "first": first, "rev": _switch_rev(switches),
+                "baseAt": switches[-1]["at"] if switches else None,
+                "activeAccountId": self._accounts_cfg.get("activeAccountId"),
+                "accounts": [{"id": a["id"], "name": a.get("name") or a["id"]} for a in self._accounts_cfg["accounts"]],
+                "recent": switches[-12:], "starts": starts, "more": more,
+                "canUndo": self._switch_fix_undoable() is not None,
+            }
+
+    def preview_switch_fix(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """GET /api/accounts/switch/preview — What a correction would do. Changes nothing."""
+        with self._lock:
+            plan = self._plan_switch_fix(payload, time.time())
+            plan.pop("switches", None)
+            return plan
 
     def update_account(self, payload: dict[str, Any]) -> dict[str, Any]:
         error = self._account_patch_error(payload)
@@ -8798,6 +9233,9 @@ class MonitorEngine:
                 used_ids.add(str(sw.get("accountId") or ""))
             for ob in self._accounts_cfg.get("observations") or []:
                 used_ids.add(str(ob.get("accountId") or ""))
+            # Undoing a correction can bring back switches of an account that was deleted.
+            for sw in (self._accounts_cfg.get("lastSwitchFix") or {}).get("switches") or []:
+                used_ids.add(sw["accountId"])
 
             next_num = 1
             while f"acc-{next_num}" in used_ids:
@@ -8851,12 +9289,15 @@ class MonitorEngine:
                 return {"error": "Account not found"}
 
             accounts.pop(idx)
+            if acc_id in ((candidate.get("lastSwitchFix") or {}).get("accountIds") or []):
+                # Undo would hand turns to an account that is gone (or to a new one that reuses its id).
+                candidate.pop("lastSwitchFix")
             if candidate.get("activeAccountId") == acc_id:
                 new_active_id = accounts[0]["id"]
                 candidate["activeAccountId"] = new_active_id
-                candidate.setdefault("switches", []).append(
-                    {"accountId": new_active_id, "at": time.time()}
-                )
+                now = time.time()
+                candidate["switches"] = [sw for sw in candidate.get("switches") or [] if sw["at"] <= now]
+                candidate["switches"].append({"accountId": new_active_id, "at": now})
                 if len(candidate["switches"]) > MAX_SWITCH_HISTORY:
                     candidate["switches"] = candidate["switches"][-MAX_SWITCH_HISTORY:]
 
@@ -9485,11 +9926,11 @@ class MonitorEngine:
             "recent": recent_obs,
         }
 
-    def _reconstruct_window_by_family(
-        self, aid: str, win: str, anchor_at: float, reset_ep: float, snap: dict[str, Any],
-    ) -> dict[str, Any]:
-        """Recover a legacy snapshot's family mix without rewriting the observation."""
-        times, rows = self._turns_by_account().get(aid, ([], []))
+    def _window_turns_at(
+        self, grouped: _AccountTurns, aid: str, win: str, anchor_at: float, reset_ep: float,
+    ) -> list[_Turn]:
+        """Turns that the account's quota window contained at anchor_at."""
+        times, rows = grouped.get(aid, ([], []))
         # Start with the same seven-day lookback used to find live fixed sessions.
         cutoff = anchor_at - 7 * 86400
         if reset_ep <= anchor_at:
@@ -9500,8 +9941,17 @@ class MonitorEngine:
                 if at <= anchor_at:
                     cutoff = max(cutoff, at)
         turns = rows[bisect_left(times, cutoff):bisect_right(times, anchor_at)]
+        if self._ledger_retired:
+            turns = [t for t in turns if self._ledger_retired.get(t, math.inf) > anchor_at]
         if win == "5h":
             turns = _active_5h_session(turns, anchor_at)
+        return turns
+
+    def _reconstruct_window_by_family(
+        self, aid: str, win: str, anchor_at: float, reset_ep: float, snap: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Recover a legacy snapshot's family mix without rewriting the observation."""
+        turns = self._window_turns_at(self._turns_by_account(), aid, win, anchor_at, reset_ep)
         if not turns:
             return {}
 
@@ -11441,6 +11891,7 @@ class MonitorEngine:
                 "uiTheme": _normalize_theme_id(self._accounts_cfg.get("uiTheme")) or DEFAULT_UI_THEME,
                 "uiLang": _normalize_lang(self._accounts_cfg.get("uiLang")) or DEFAULT_UI_LANG,
                 "uiTabs": self._get_ui_tabs_locked(),
+                "accountSwitch": self._switch_summary(),
                 "providers": providers_payload,
                 "autoStart": bool(self._accounts_cfg.get("autoStart", True)),
                 "themes": UI_THEMES,
@@ -12090,6 +12541,32 @@ def make_handler(engine: MonitorEngine):
                 self._send_json(snap)
                 return
 
+            if path in ("/api/accounts/switch/context", "/api/accounts/switch/preview"):
+                if self._resolve_request_provider(qs) != "antigravity":
+                    self._send_json({"ok": False, "code": "provider", "error": "Only Antigravity switches can be corrected"}, status=400)
+                    return
+
+                def number(name: str) -> float | None:
+                    raw = (qs.get(name) or [""])[0]
+                    try:
+                        return float(raw) if raw else None
+                    except ValueError:
+                        return math.nan
+
+                if path.endswith("/context"):
+                    before = number("before")
+                    if before is not None and not math.isfinite(before):
+                        self._send_json({"ok": False, "code": "time", "error": "Invalid time"}, status=400)
+                        return
+                    res = engine.switch_context(before, short=(qs.get("short") or [""])[0] == "1")
+                else:
+                    res = engine.preview_switch_fix({
+                        "accountId": (qs.get("accountId") or [""])[0],
+                        "from": number("from"), "to": number("to"), "rev": (qs.get("rev") or [""])[0],
+                    })
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+
             if path.startswith("/api/conversation/"):
                 conv_id = unquote(path.split("/api/conversation/", 1)[1].strip("/"))
                 provider = self._resolve_request_provider(qs)
@@ -12155,6 +12632,7 @@ def make_handler(engine: MonitorEngine):
                             "uiTheme": snap.get("uiTheme"),
                             "uiLang": snap.get("uiLang"),
                             "uiTabs": snap.get("uiTabs"),
+                            "accountSwitch": snap.get("accountSwitch"),
                             "providers": {
                                 "visibleProviders": prv.get("visibleProviders"),
                                 "visibleTabs": prv.get("visibleTabs"),
@@ -12402,6 +12880,15 @@ def make_handler(engine: MonitorEngine):
                     res = engine.switch_codex_account(payload)
                 else:
                     res = engine.switch_account(str(payload.get("accountId", "")))
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path in ("/api/accounts/switch/correct", "/api/accounts/switch/undo"):
+                if provider != "antigravity":
+                    res = {"ok": False, "code": "provider", "error": "Only Antigravity switches can be corrected"}
+                elif path.endswith("/undo"):
+                    res = engine.undo_switch_fix(payload)
+                else:
+                    res = engine.correct_switch(payload)
                 self._send_json(res, status=200 if res.get("ok") else 400)
                 return
             if path == "/api/accounts/update":

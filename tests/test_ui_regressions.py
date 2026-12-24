@@ -954,6 +954,301 @@ class SharedViewTests(UiScenarioCase):
         """)
 
 
+class SwitchCorrectionTests(UiScenarioCase):
+    HELPERS = r"""
+      const DAY = 86400, names = ["Alpha", "Beta & <b>Co</b>", "Gamma"];
+      const context = (extra = {}) => ({ ok: true, now: NOW, first: NOW - 30 * DAY, rev: "r1", baseAt: NOW - 3600, activeAccountId: "acc-2",
+        accounts: names.map((name, i) => ({ id: `acc-${i + 1}`, name })), more: true, canUndo: false,
+        recent: [[30 * DAY, 1], [7200, 3], [3600, 2]].map(([s, n]) => ({ at: NOW - s, accountId: `acc-${n}` })),
+        starts: [[5400.5, 900, 255], [20000, 7200, 12]].map(([s, gap, turns]) => ({ at: NOW - s, gap, turns, accountIds: ["acc-1"] })), ...extra });
+      const plan = (extra = {}) => ({ ok: true, accountId: "acc-2", activeAccountId: "acc-2", from: NOW - 5400.5, to: null, movedTurns: 255,
+        moved: [{ fromAccountId: "acc-1", toAccountId: "acc-2", turns: 255 }], dropped: [], resets: [], readings: [], ...extra });
+      const switchSnapshot = (extra = {}) => tabSnapshot({ accountSwitch: { accountId: "acc-2", at: NOW - 3600, accountCount: 3, canUndo: false, fixedTurns: 0 }, ...extra });
+      const dialogOpen = page => !page.$("#tmSwitchFix").hidden;
+      const calls = (page, name) => page.requests.filter(r => r.url.includes("/api/accounts/switch/" + name));
+      const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const answer = async (page, name, body, status) => { await pause(5); page.respond(page.pending("/api/accounts/switch/" + name)[0], body, status); await flush(); };
+      async function openFix(page, ctx = context()) {
+        page.$("#tmSourcesBtn").focus();
+        page.window.dispatchEvent(new DomEvent("tm:open-switch-fix"));
+        await answer(page, "context", ctx);
+      }
+      async function choose(page, body = plan()) {
+        press(page, '[data-sf-account="acc-2"]');
+        press(page, `[data-sf-start="${NOW - 5400.5}"]`);
+        await answer(page, "preview", body);
+      }
+    """
+
+    def run_js(self, scenario: str) -> None:
+        super().run_js(self.HELPERS + scenario)
+
+    def test_correction_always_addresses_antigravity(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          page.tabs.setTab("codex");
+          await openFix(page);
+          await choose(page);
+          assert.equal(page.$("[data-sf-apply]").disabled, false);
+          press(page, "[data-sf-apply]");
+          const sent = calls(page, "correct")[0];
+          assert.deepEqual(JSON.parse(sent.init.body), { accountId: "acc-2", from: NOW - 5400.5, rev: "r1", moveResets: [] });
+          await answer(page, "correct", { ok: true, activeAccountId: "acc-2", rev: "r2", baseAt: NOW - 5400.5, movedTurns: 255, canUndo: true });
+          assert.match(page.$('[data-tm-part="sf-done"]').textContent, /255\s+turns moved/);
+          press(page, "[data-sf-undo]");
+          assert.deepEqual(JSON.parse(calls(page, "undo")[0].init.body), { rev: "r2" });
+          await answer(page, "undo", { ok: true, activeAccountId: "acc-2", rev: "r1", baseAt: NOW - 3600, movedTurns: 255, canUndo: false });
+          assert.match(page.$('[data-tm-part="sf-done"]').textContent, /255\s+turns moved back/);
+          assert.equal(page.$("[data-sf-undo]"), null);
+          for (const request of calls(page, "")) {
+            assert.equal(new URL(request.url, "http://x").searchParams.get("provider"), "antigravity", request.url);
+          }
+        """)
+
+    def test_nothing_is_chosen_or_sent_before_the_user_decides(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page);
+          assert.equal(page.$$('#tmSwitchFix [aria-pressed="true"]').length, 0);
+          assert.equal(page.$("[data-sf-apply]").disabled, true);
+          press(page, '[data-sf-account="acc-2"]');
+          await pause(5);
+          assert.equal(calls(page, "preview").length, 0);
+          press(page, `[data-sf-start="${NOW - 5400.5}"]`);
+          assert.equal(page.$("[data-sf-apply]").disabled, true, "waits for the preview");
+          await answer(page, "preview", { ok: false, code: "unchanged" }, 400);
+          assert.match(page.$('[data-tm-part="sf-problem"]').textContent, /already recorded/);
+          assert.equal(page.$("[data-sf-apply]").disabled, true);
+          assert.equal(calls(page, "correct").length, 0);
+          assert.equal(page.$('[data-sf-account="acc-2"]').textContent, names[1], "names are plain text");
+          assert.equal(page.$$("#tmSwitchFix b").length, 0);
+        """)
+
+    def test_removed_switches_and_resets_need_the_user(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page);
+          await choose(page, plan({ dropped: [{ accountId: "acc-3", at: NOW - 4000 }],
+            resets: [{ id: "r-1", at: NOW - 3590, window: "5h", late: true }, { id: "r-2", at: NOW - 5000, window: "7d", late: false }],
+            readings: [{ id: "o-1", at: NOW - 4000, accountId: "acc-1", window: "5h", remainPct: 62 }] }));
+          assert.equal(page.$("[data-sf-apply]").disabled, true);
+          assert.match(page.$('[data-tm-part="sf-readings"]').textContent, /Alpha.*62%/s);
+          const tick = (selector, on) => { const el = page.$(selector); el.checked = on; el.dispatchEvent(new DomEvent("change", { bubbles: true })); };
+          tick("[data-sf-confirm]", true);
+          assert.equal(page.$("[data-sf-apply]").disabled, false);
+          press(page, "[data-sf-apply]");
+          const body = JSON.parse(calls(page, "correct")[0].init.body);
+          assert.deepEqual([body.moveResets, body.confirmDrops], [["r-1"], true]);
+        """)
+
+    def test_dialog_keeps_focus_and_escape_and_cannot_close_while_saving(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() }), seen = [];
+          page.document.addEventListener("keydown", event => seen.push(event.key));
+          await openFix(page);
+          assert.ok(page.document.activeElement.matches("[data-sf-account]"));
+          page.key("P");
+          assert.deepEqual(seen, [], "theme shortcuts stay quiet");
+          await choose(page);
+          press(page, "[data-sf-apply]");
+          assert.ok(page.$$("#tmSwitchFix button, #tmSwitchFix input, #tmSwitchFix select").every(el => el.disabled));
+          page.key("Escape");
+          page.$("#tmSwitchFix").click();
+          assert.equal(page.key("Tab").defaultPrevented, true);
+          assert.equal(dialogOpen(page), true);
+          await answer(page, "correct", { ok: false, code: "save" }, 400);
+          assert.match(page.$(".tm-modal-error").textContent, /Nothing was changed/);
+          assert.ok(page.document.activeElement.matches("[data-sf-apply]"));
+          page.key("Escape");
+          assert.equal(dialogOpen(page), false);
+          assert.equal(page.document.activeElement.id, "tmSourcesBtn");
+        """)
+
+    def test_a_switch_made_meanwhile_reloads_the_list(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page);
+          await choose(page);
+          press(page, "[data-sf-apply]");
+          await answer(page, "correct", { ok: false, code: "stale" }, 400);
+          await answer(page, "context", context({ rev: "r2", baseAt: NOW - 60, activeAccountId: "acc-3" }));
+          assert.match(page.$(".tm-modal-error").textContent, /changed while this was open/);
+          await answer(page, "preview", plan());
+          press(page, "[data-sf-apply]");
+          assert.equal(JSON.parse(calls(page, "correct").at(-1).init.body).rev, "r2");
+        """)
+
+    def test_language_change_keeps_the_choice(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page);
+          await choose(page);
+          assert.equal(page.$("#tmSwitchFixTitle").textContent, "Correct account switch");
+          page.window.localStorage.setItem("ag_lang", "tr");
+          page.document.documentElement.lang = "tr";
+          page.window.dispatchEvent(new DomEvent("ag:langchange"));
+          assert.equal(page.$("#tmSwitchFixTitle").textContent, "Hesap geçişini düzelt");
+          assert.equal(page.$('[data-sf-account="acc-2"]').getAttribute("aria-pressed"), "true");
+          assert.match(page.$('[data-tm-part="sf-total"]').textContent, /255\s+tur taşınacak/);
+        """)
+
+    def test_a_refusal_that_repeats_does_not_loop(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page);
+          press(page, '[data-sf-account="acc-2"]');
+          press(page, `[data-sf-start="${NOW - 5400.5}"]`);
+          await answer(page, "preview", { ok: false, code: "stale" }, 400);
+          await answer(page, "context", context());
+          await pause(20);
+          assert.equal(calls(page, "preview").length, 1);
+          assert.match(page.$(".tm-modal-error").textContent, /changed while this was open/);
+        """)
+
+    def test_a_lost_answer_is_not_reported_as_unchanged(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page);
+          await choose(page);
+          press(page, "[data-sf-apply]");
+          page.pending("/api/accounts/switch/correct")[0].reject(Object.assign(new Error("timed out"), { code: 23 }));
+          await flush();
+          await answer(page, "context", context({ rev: "r2", baseAt: NOW - 5401, canUndo: true }));
+          assert.match(page.$(".tm-modal-error").textContent, /may have been saved/);
+          assert.ok(page.$("[data-sf-undo]"));
+          await answer(page, "preview", { ok: false, code: "unchanged" }, 400);
+          assert.equal(page.$("[data-sf-apply]").disabled, true);
+        """)
+
+    def test_a_refused_correction_shows_what_must_be_confirmed(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page);
+          await choose(page);
+          press(page, "[data-sf-apply]");
+          await answer(page, "correct", { ok: false, code: "crosses" }, 400);
+          await answer(page, "context", context());
+          await answer(page, "preview", plan({ dropped: [{ accountId: "acc-3", at: NOW - 4000 }] }));
+          assert.match(page.$(".tm-modal-error").textContent, /confirm that first/);
+          assert.ok(page.$("[data-sf-confirm]"));
+          assert.equal(page.$("[data-sf-apply]").disabled, true);
+        """)
+
+    def test_the_chosen_end_survives_a_refusal(self) -> None:
+        self.run_js(r"""
+          const recent = [{ accountId: "acc-1", at: NOW - 3600 }, { accountId: "acc-3", at: NOW - 7200 }, { accountId: "acc-2", at: NOW - 9000 }];
+          for (const [kept, list] of [[true, recent], [false, recent.slice(0, 2)]]) {
+            const page = tabsPage({ snapshot: switchSnapshot() });
+            await openFix(page, context({ recent }));
+            await choose(page);
+            const until = page.$("[data-sf-until]");
+            until.value = String(NOW - 9000);
+            until.dispatchEvent(new page.window.Event("change", { bubbles: true }));
+            await answer(page, "preview", plan());
+            press(page, "[data-sf-apply]");
+            await answer(page, "correct", { ok: false, code: "limit" }, 400);
+            await answer(page, "context", context({ recent: list }));
+            assert.equal(page.$$("[data-sf-until] option").find(o => o.hasAttribute("selected")).getAttribute("value"), kept ? String(NOW - 9000) : "now");
+          }
+        """)
+
+    def test_a_row_names_every_account_it_was_recorded_on(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          const row = (n, ...accountIds) => ({ at: NOW - n, gap: 900, turns: 3, accountIds });
+          await openFix(page, context({ starts: [row(5000, "acc-1"), row(6000, "acc-1", "acc-3"), row(7000, "acc-1", "acc-3", "acc-1", "acc-3"), row(8000, "acc-1", "acc-3", "acc-1")] }));
+          assert.deepEqual(page.$$(".tm-sf-owner").map(el => el.textContent), ["Alpha", "Alpha → Gamma", "Alpha → … → Gamma", "Alpha → … → Alpha"]);
+        """)
+
+    def test_a_paused_theme_shows_the_correction(self) -> None:
+        self.run_js(r"""
+          const page = nativePage({ provider: "antigravity", lang: "en" });
+          let clicks = 0;
+          const button = page.document.createElement("button");
+          button.id = "refreshBtn";
+          button.addEventListener("click", () => clicks++);
+          page.document.body.appendChild(button);
+          page.theme.resume();
+          page.bridge.refreshSnapshot();
+          assert.equal(clicks, 0, "a live page gets it through its stream");
+          page.theme.pause();
+          page.bridge.refreshSnapshot();
+          assert.equal(clicks, 1);
+        """)
+
+    def test_undo_during_a_preview_shows_no_false_error(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          await openFix(page, context({ canUndo: true }));
+          press(page, '[data-sf-account="acc-2"]');
+          press(page, `[data-sf-start="${NOW - 5400.5}"]`);
+          await pause(5);
+          press(page, "[data-sf-undo]");
+          await flush();
+          assert.equal(page.$('[data-tm-part="sf-problem"]'), null);
+          await answer(page, "undo", { ok: false, code: "save" }, 400);
+          await pause(5);
+          assert.equal(calls(page, "preview").length, 2, "the choice is checked again");
+        """)
+
+    def test_starts_load_once_and_short_pauses_replace_the_list(self) -> None:
+        self.run_js(r"""
+          const page = tabsPage({ snapshot: switchSnapshot() });
+          const rows = () => page.$$("[data-sf-start]").map(el => Number(el.dataset.sfStart) - NOW);
+          await openFix(page);
+          press(page, "[data-sf-older]");
+          assert.equal(page.$("[data-sf-older]").disabled, true);
+          assert.equal(calls(page, "context").length, 2);
+          await answer(page, "context", context({ more: false, starts: [{ at: NOW - 90000, gap: 900, turns: 3, accountIds: ["acc-1"] }] }));
+          assert.deepEqual(rows(), [-5400.5, -20000, -90000]);
+          press(page, `[data-sf-start="${NOW - 90000}"]`);
+          press(page, "[data-sf-short]");
+          await answer(page, "context", context({ starts: [{ at: NOW - 4000, gap: 70, turns: 3, accountIds: ["acc-1"] }] }));
+          assert.match(calls(page, "context").at(-1).url, /short=1/);
+          assert.deepEqual(rows(), [-4000]);
+          assert.equal(page.$("[data-sf-short]"), null);
+          assert.ok(page.$("[data-sf-from]").getAttribute("value"), "a chosen start that left the list stays visible");
+          press(page, "[data-sf-older]");
+          assert.match(calls(page, "context").at(-1).url, /short=1&before=/);
+        """)
+
+    def test_card_line_appears_only_when_it_can_help(self) -> None:
+        self.run_js(r"""
+          const accounts = [{ id: "acc-1" }, { id: "acc-2" }], sw = { accountId: "acc-2", at: NOW - 3600, accountCount: 2 };
+          const show = async (provider, accountSwitch) => {
+            const page = nativePage({ provider, lang: "en" });
+            page.theme.resume();
+            page.liveStream().send({ ...nativeSnapshot(provider, NOW, accounts), accountSwitch });
+            await flush();
+            return page;
+          };
+          const page = await show("antigravity", sw);
+          const lines = page.$$(".tm-native-switch");
+          assert.equal(lines.length, 1);
+          assert.equal(lines[0].closest("[data-account-id]").dataset.accountId, "acc-2");
+          assert.match(lines[0].textContent, /^Active since .*\d\d:\d\dCorrect$/);
+          let opened = 0, cardClicks = 0;
+          page.window.addEventListener("tm:open-switch-fix", () => opened++);
+          page.$('[data-account-id="acc-2"]').addEventListener("click", () => cardClicks++);
+          page.$("[data-tm-switch-fix]").click();
+          assert.deepEqual([opened, cardClicks], [1, 0]);
+
+          const text = lines[0].children[0].childNodes[0];
+          page.bridge.polishCodexDom();
+          assert.equal(page.$(".tm-native-switch"), lines[0]);
+          assert.equal(lines[0].children[0].childNodes[0], text, "unchanged data writes nothing");
+          page.window.__agDndDragging = true;
+          page.$(".tm-native-switch").remove();
+          page.bridge.polishCodexDom();
+          assert.equal(page.$(".tm-native-switch"), null, "a dragged card is left alone");
+
+          assert.equal((await show("antigravity", { ...sw, accountCount: 1 })).$(".tm-native-switch"), null);
+          assert.equal((await show("antigravity", undefined)).$(".tm-native-switch"), null);
+          assert.equal((await show("codex", sw)).$(".tm-native-switch"), null);
+          assert.equal((await show("claude", sw)).$(".tm-native-switch"), null);
+        """)
+
+
 class TranslationTests(UiScenarioCase):
     CASES = r"""
           const cases = {

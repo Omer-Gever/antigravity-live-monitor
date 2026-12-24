@@ -148,8 +148,15 @@
     account_active: {
       title: { tr: "Aktif Kayıt Hesabı", en: "Active Recording Account" },
       body: {
-        tr: "Yeni oluşan Gemini model turlarının hangi hesaba yazılacağını belirler; Aktif Yap tıklandığında zaman damgalı geçiş (switches) kaydedilir.",
-        en: "Determines which account receives newly recorded Gemini turns; clicking Set Active logs a timestamped account switch boundary."
+        tr: "Yeni oluşan Gemini model turlarının hangi hesaba yazılacağını belirler; Aktif Yap tıklandığında zaman damgalı geçiş (switches) kaydedilir. Geç bastıysan saati karttaki Düzelt ile sonradan değiştirebilirsin.",
+        en: "Determines which account receives newly recorded Gemini turns; clicking Set Active logs a timestamped account switch boundary. If you clicked late, use Correct on the card to change the time afterwards."
+      }
+    },
+    switch_fix: {
+      title: { tr: "Hesap Geçişini Düzeltme", en: "Correcting an Account Switch" },
+      body: {
+        tr: "Hesabı değiştirip burada geç işaretlediysen veya unuttuysan, aradaki turları doğru hesaba taşır. Öğrenilen limitler ve yüzdeler geçişi zamanında yapmışsın gibi yeniden hesaplanır. Son düzeltme, yeni bir geçiş yapana kadar geri alınabilir. Codex ve Claude için geçerli değildir.",
+        en: "If you marked an account change late or forgot it, this moves the turns in between to the right account. Learned limits and percentages are recalculated as if you had switched on time. The last correction can be undone until you switch again. It does not apply to Codex or Claude."
       }
     },
     account_manual_limits: {

@@ -1,13 +1,15 @@
 // Self-contained for page.evaluate. Exclude theme IDs, content strings and palette
 // values from the scores: changing just a theme name or hue earns no distinction.
-export function signature() {
-  const work = document.querySelector('#tmProviderWorkspace');
-  const bar = document.querySelector('#tmProviderTabBar');
-  const page = work.querySelector('.tm-page') || work;
+export function signature(tab) {
+  // The correction dialog is measured on its own: its head takes the place of the tab bar.
+  const dialog = tab === 'switchfix';
+  const work = document.querySelector(dialog ? '#tmSwitchFix' : '#tmProviderWorkspace');
+  const bar = dialog ? work.querySelector('.tm-modal-head') : document.querySelector('#tmProviderTabBar');
+  const page = work.querySelector(dialog ? '.tm-dialog' : '.tm-page') || work;
   const styled = el => getComputedStyle(el);
   const visible = el => el.getClientRects().length && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
-  const nodes = [work, ...work.querySelectorAll('*'), bar, ...bar.querySelectorAll('*')].filter(visible);
-  let regions = [...work.querySelectorAll('[data-tm-region]')].filter(el => el !== page && visible(el));
+  const nodes = [...new Set([work, ...work.querySelectorAll('*'), bar, ...bar.querySelectorAll('*')])].filter(visible);
+  let regions = [...work.querySelectorAll('[data-tm-region],[data-sf-step],[data-tm-part=sf-effect],[data-tm-part=sf-now]')].filter(el => el !== page && visible(el));
   const regionSource = regions.length ? 'data-tm-region' : page === work ? 'workspace children' : '.tm-page > *';
   if (!regions.length) regions = [...page.children].filter(visible);
   if (!regions.length) regions = [...work.querySelectorAll('section,article,main,header')].filter(visible);
@@ -20,7 +22,7 @@ export function signature() {
   }
   const regionLayout = regions.map((el, index) => {
     const r = el.getBoundingClientRect();
-    return { name: el.dataset.tmRegion || 'region-' + (index + 1),
+    return { name: el.dataset.tmRegion || el.dataset.sfStep || el.dataset.tmPart || 'region-' + (index + 1),
       x: round(r.x / innerWidth), y: round(r.y / innerHeight),
       w: round(r.width / innerWidth), h: round(r.height / innerHeight) };
   });
@@ -76,9 +78,10 @@ export function signature() {
   fontSignature.headingToBody = round(font(fontGroups.heading[0] || work).size / font(work).size);
 
   const selectors = {
-    panel: '.tm-panel,section,[data-tm-region]', card: '.tm-card,article,[data-tm-card]',
+    panel: '.tm-panel,section,[data-tm-region]', card: '.tm-card,article,[data-tm-card],.tm-sf-start',
     button: 'button,input,select', meter: '.tm-meter,meter,progress,[role=progressbar],[data-tm-meter]',
-    tag: '.tm-tag,.tm-live,.tm-status,.tm-project', bar: '#tmProviderTabBar', tab: '#tmProviderTabBar [data-tab]',
+    tag: '.tm-tag,.tm-live,.tm-status,.tm-project,.tm-sf-account',
+    bar: dialog ? '.tm-modal-head' : '#tmProviderTabBar', tab: '#tmProviderTabBar [data-tab]',
   };
   const radiusSignature = {}, surfaces = {};
   const sides = ['Top', 'Right', 'Bottom', 'Left'];

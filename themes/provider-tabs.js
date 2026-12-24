@@ -48,7 +48,7 @@
   let crossMetric = read("tm_cross_metric");
   if (!CROSS_METRICS.includes(crossMetric)) crossMetric = "net";
 
-  let header, bar, workspace, drawer, sourcesModal, lang;
+  let header, bar, workspace, drawer, sourcesModal, switchModal, lang;
   let currentThemeId = "02", currentThemeSlug = THEME_SLUGS["02"];
   let snapshot = {}, received = false, tabTouched = false, orderTouched = false;
   // When the snapshot's serverEpoch arrived, on a clock that ignores changes to the system time.
@@ -224,7 +224,7 @@
   }
 
   function applyThemeAttributes() {
-    const hosts = [bar, workspace, drawer, sourcesModal].filter(Boolean);
+    const hosts = [bar, workspace, drawer, sourcesModal, switchModal].filter(Boolean);
     document.documentElement.dataset.tmTheme = currentThemeId;
     document.documentElement.dataset.tmSlug = currentThemeSlug;
     document.documentElement.dataset.tmActiveTab = active;
@@ -252,7 +252,7 @@
       link.dataset.tmSkinCss = currentThemeId;
       link.href = cssHref;
       link.onload = () => {
-        for (const el of [bar, workspace, drawer, sourcesModal]) {
+        for (const el of [bar, workspace, drawer, sourcesModal, switchModal]) {
           if (el) el.dataset.tmSkinCssLoaded = "1";
         }
       };
@@ -269,7 +269,7 @@
       script.src = jsSrc;
       script.async = true;
       script.onload = () => {
-        for (const el of [bar, workspace, drawer, sourcesModal]) {
+        for (const el of [bar, workspace, drawer, sourcesModal, switchModal]) {
           if (el) el.dataset.tmSkinJsLoaded = "1";
         }
         notifySkinUpdated(currentThemeId);
@@ -349,7 +349,7 @@
       mono: prop("mono", "font-mono") || "ui-monospace, Consolas, monospace"
     };
     probe.remove();
-    for (const el of [bar, workspace, drawer, sourcesModal]) {
+    for (const el of [bar, workspace, drawer, sourcesModal, switchModal]) {
       el.dataset.skin = ink ? "ink" : glass ? "glass" : "plain";
       el.dataset.tmMode = dark ? "dark" : "light";
       el.style.colorScheme = dark ? "dark" : "light";
@@ -609,6 +609,43 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
 [data-tm-root] .tm-segments button {flex:1 1 auto;padding:5px 9px;min-height:28px;text-align:center;border-radius:0;font-size:12px}
 [data-tm-root] .tm-segments button:hover {background:var(--tm-wash)}
 [data-tm-root] .tm-segments [aria-pressed=true], [data-tm-root] .tm-modal-foot .tm-primary:not(:disabled) {background:var(--tm-accent);color:var(--tm-bg);font-weight:600}
+/* Account switch correction: structure only, every skin arranges and dresses it */
+[data-tm-host=modal] .tm-switch-fix {width:min(100%,760px)}
+[data-tm-root] .tm-sf-body {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:16px}
+[data-tm-root] .tm-switch-fix :is(p,ul) {margin:0;padding:0;list-style:none}
+[data-tm-root] .tm-sf-now {display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+[data-tm-root] .tm-sf-step, [data-tm-root] .tm-sf-effect, [data-tm-root] [data-sf-effect], [data-tm-root] .tm-sf-done {display:grid;align-content:start;gap:8px}
+[data-tm-root] .tm-sf-accounts {display:flex;flex-wrap:wrap;gap:6px}
+[data-tm-root] .tm-sf-account {padding:6px 12px;min-height:32px;border:1px solid var(--tm-line);background:var(--tm-surface);max-width:100%;overflow-wrap:anywhere}
+[data-tm-root] .tm-sf-starts {display:grid;grid-auto-rows:max-content;max-height:228px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--tm-line)}
+[data-tm-root] :is(.tm-sf-cols,.tm-sf-start) {display:grid;grid-template-columns:104px minmax(0,1fr) minmax(0,1fr) 72px;gap:2px 12px;align-items:baseline;width:100%;padding:7px 10px;text-align:start}
+[data-tm-root] .tm-sf-cols {position:sticky;top:0;z-index:1;padding-block:5px;background:var(--tm-bg);font-size:11px;color:var(--tm-muted)}
+[data-tm-root] .tm-sf-cols > :last-child {text-align:end}
+[data-tm-root] .tm-sf-start {min-height:32px;border-radius:0;white-space:normal}
+[data-tm-root] .tm-sf-start:not(:first-child) {border-top:1px solid var(--tm-line)}
+[data-tm-root] .tm-sf-start:hover, [data-tm-root] .tm-sf-account:hover {background:var(--tm-wash)}
+[data-tm-root] .tm-sf-gap, [data-tm-root] .tm-sf-owner {font-size:12px;color:var(--tm-muted);overflow-wrap:anywhere}
+[data-tm-root] .tm-sf-count {text-align:end}
+[data-tm-root] :is(.tm-sf-account,.tm-sf-start)[aria-pressed=true] {background:var(--tm-accent);color:var(--tm-bg);font-weight:600}
+[data-tm-root] .tm-sf-start[aria-pressed=true] :is(.tm-sf-gap,.tm-sf-owner) {color:inherit}
+[data-tm-root] .tm-sf-older {justify-self:start;margin:6px}
+[data-tm-root] .tm-sf-count {white-space:nowrap}
+[data-tm-root] .tm-sf-custom, [data-tm-root] .tm-sf-until {display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+[data-tm-root] .tm-sf-until select {flex:1 1 260px}
+[data-tm-root] .tm-switch-fix input[type=datetime-local] {appearance:auto;flex:0 1 210px;font-family:var(--tm-mono)}
+[data-tm-root] .tm-switch-fix input[type=checkbox] {appearance:auto;flex:none;width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:var(--tm-accent)}
+[data-tm-root] .tm-sf-check {display:flex;gap:8px;align-items:center;min-height:26px;cursor:pointer}
+[data-tm-root] .tm-sf-total strong {font-size:22px;line-height:1.1}
+[data-tm-root] .tm-sf-moves {display:grid;gap:4px}
+[data-tm-root] .tm-sf-move {display:grid;grid-template-columns:minmax(0,auto) auto minmax(0,1fr) auto;gap:8px;align-items:center;overflow-wrap:anywhere}
+[data-tm-root] .tm-sf-note {font-size:12px;line-height:1.45}
+[data-tm-root] div.tm-sf-note {display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--tm-line)}
+[data-tm-root] .tm-sf-note li {overflow-wrap:anywhere}
+[data-tm-root] .tm-sf-undo {margin-inline-end:auto}
+@container (max-width:520px) {
+  [data-tm-root] .tm-sf-start {grid-template-columns:minmax(0,1fr) auto}
+  [data-tm-root] .tm-sf-cols {display:none}
+}
 /* Top 4-Box KPI Strip */
 [data-tm-root] .tm-kpi-section {gap:10px}
 [data-tm-root] .tm-kpi-strip {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -2432,21 +2469,22 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     renderDetail();
   }
   function dialogKeys(event) {
-    if (!sourceEditor && !detail) return;
-    const host = sourceEditor ? sourcesModal : drawer;
+    if (!sourceEditor && !switchFix && !detail) return;
+    const modal = !!(sourceEditor || switchFix), host = sourceEditor ? sourcesModal : switchFix ? switchModal : drawer;
     // The themes listen for shortcuts such as P, / and 1-9 on the document. Typing and default actions still work.
-    if (sourceEditor) event.stopPropagation();
+    if (modal) event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       if (sourceEditor) closeSourcesModal();
+      else if (switchFix) closeSwitchFix();
       else closeDrawer();
     } else if (event.key === "Tab") {
-      const nodes = host.querySelectorAll('button:enabled,input:enabled,[tabindex="0"]');
+      const nodes = host.querySelectorAll('button:enabled,input:enabled,select:enabled,[tabindex="0"]');
       const first = nodes[0], last = nodes[nodes.length - 1];
       if (!first || !last) {
         // Every control is disabled while the settings are being saved.
-        if (sourceEditor) event.preventDefault();
+        if (modal) event.preventDefault();
         return;
       }
       if (!host.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
@@ -2604,7 +2642,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   }
 
   async function openSourcesModal() {
-    if (!sourcesModal || sourceEditor) return;
+    if (!sourcesModal || sourceEditor || switchFix) return;
     closeDrawer();
     const state = sourceEditor = {focus:document.activeElement, items:snapshot.providers?.items};
     sourcesModal.hidden = false;
@@ -2727,6 +2765,381 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     window.__TM_BRIDGE?.refreshSnapshot?.();
   }
 
+  // --- Correcting a recorded Antigravity account switch ---
+  // The dialog only collects who was used from when until when. The server works out and describes the effect.
+  const SWITCH_API = "/api/accounts/switch/", SWITCH_QUERY = "?provider=antigravity";
+  let switchFix = null;
+
+  const switchName = id => switchFix.names.get(String(id)) || t("Silinmiş hesap", "Deleted account");
+  function switchTime(epoch) {
+    const at = new Date(epoch * 1000), year = at.getFullYear() !== new Date().getFullYear();
+    return at.toLocaleString(locale(), {day:"numeric", month:"short", ...(year ? {year:"numeric"} : {}),
+      hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+  }
+  function switchPause(seconds) {
+    const m = Math.max(1, Math.round(seconds / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d) return t(`${d} gün ara`, `${d} d pause`);
+    if (h) return m % 60 ? t(`${h} sa ${m % 60} dk ara`, `${h} h ${m % 60} min pause`) : t(`${h} sa ara`, `${h} h pause`);
+    return t(`${m} dk ara`, `${m} min pause`);
+  }
+  // Value of a datetime-local field, which has no time zone and means local time.
+  function switchField(epoch) {
+    const at = new Date(epoch * 1000), two = n => String(n).padStart(2, "0");
+    return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}`;
+  }
+  function switchError(code) {
+    return ({
+      stale:t("Pencere açıkken hesap değişti. Liste yenilendi, seçimini kontrol et.", "The account changed while this was open. The list was refreshed, please check your choice."),
+      future:t("Gelecekteki bir saat seçilemez.", "The time cannot be in the future."),
+      "before-first":t("Bu saat ilk kayıtlı geçişten önce.", "This time is before the first recorded switch."),
+      order:t("Bitiş, başlangıçtan sonra olmalı.", "The end must be after the start."),
+      unchanged:t("Bu aralık zaten bu hesapta kayıtlı.", "This period is already recorded on this account."),
+      crosses:t("Bu düzeltme başka geçişleri de siler. Önce onaylaman gerekiyor.", "This would also remove other switches. Please confirm that first."),
+      time:t("Geçerli bir tarih ve saat gir.", "Enter a valid date and time."),
+      // The answer never arrived, so the change may or may not have been saved.
+      lost:t("Sunucudan yanıt gelmedi. İşlem kaydedilmiş olabilir, kayıtlı hesabı ve saati kontrol et.", "The server did not answer. The change may have been saved, please check the recorded account and time."),
+      offline:t("Sunucuya ulaşılamadı. Seçimini yeniden dene.", "The server could not be reached. Please try your choice again."),
+      account:t("Bu hesap artık yok.", "This account no longer exists."),
+      "no-undo":t("Geri alınacak bir düzeltme kalmadı.", "There is no correction left to undo.")
+    })[code] || t("Sunucu isteği tamamlayamadı. Hiçbir şey değişmedi.", "The server could not complete the request. Nothing was changed.");
+  }
+
+  // Rejects with a string code only when the server answered. Browser errors can carry a numeric one.
+  const refusal = error => typeof error.code === "string" ? error.code : "";
+  async function switchRequest(path, body, signal) {
+    const res = await fetch(SWITCH_API + path, {
+      cache:"no-store", signal:signal || (typeof AbortSignal !== "undefined" ? AbortSignal.timeout?.(30000) : undefined),
+      ...(body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {})
+    });
+    const data = await res.json();
+    if (!res.ok || data?.ok !== true) throw Object.assign(new Error(), {code:data?.code || "server"});
+    return data;
+  }
+  async function loadSwitchContext(state) {
+    const data = await switchRequest("context" + SWITCH_QUERY + (state.short ? "&short=1" : ""));
+    Object.assign(state, {ctx:data, starts:data.starts, more:data.more, loadingStarts:false,
+      names:new Map(data.accounts.map(a => [String(a.id), a.name]))});
+  }
+
+  // Everything the server needs, or null while a required choice is missing.
+  function switchChoice({ctx, account, from, until, to}) {
+    if (!ctx || !account || !Number.isFinite(from) || (until === "custom" && !Number.isFinite(to))) return null;
+    const end = until === "now" ? null : until === "custom" ? to : Number(until);
+    return {accountId:account, from, rev:ctx.rev, ...(end == null ? {} : {to:end})};
+  }
+  function previewSwitchFix(delay = 0) {
+    const state = switchFix, choice = switchChoice(state);
+    clearTimeout(state.timer);
+    state.request?.abort();
+    state.plan = null;
+    state.planError = "";
+    state.planning = !!choice;
+    drawSwitchEffect();
+    if (!choice) return;
+    const request = state.request = new AbortController();
+    state.timer = setTimeout(async () => {
+      try {
+        const query = Object.entries(choice).map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join("");
+        const plan = await switchRequest("preview" + SWITCH_QUERY + query, null, request.signal);
+        if (state !== switchFix || state.request !== request) return;
+        state.plan = plan;
+        state.resets = new Set(plan.resets.filter(r => r.late).map(r => r.id));
+        state.confirmed = false;
+      } catch (error) {
+        if (state !== switchFix || state.request !== request) return;
+        if (error.code === "stale") return refreshSwitchFix("stale");
+        state.planError = switchError(refusal(error) || "offline");
+      }
+      state.planning = false;
+      drawSwitchEffect();
+    }, delay);
+  }
+  // Reads the switches again after someone changed them, keeping what the user already chose.
+  async function refreshSwitchFix(code) {
+    const state = switchFix, before = state.ctx?.rev;
+    let loaded = false;
+    try {
+      await loadSwitchContext(state);
+      loaded = true;
+    } catch { /* The message below still explains what happened. */ }
+    if (state !== switchFix) return;
+    if (!state.names.has(state.account)) state.account = "";
+    const ends = ["now", "custom", ...(state.ctx?.recent || []).slice(1).map(sw => String(sw.at))];
+    if (!ends.includes(String(state.until))) state.until = "now";
+    state.error = switchError(code);
+    state.planning = false;
+    renderSwitchFix();
+    // Asking again without anything new would only get the same refusal.
+    if (loaded && (code !== "stale" || state.ctx.rev !== before)) previewSwitchFix();
+  }
+
+  function switchEffect(state) {
+    const {plan} = state;
+    if (state.planError) return `<p class="tm-sf-note" data-tm-part="sf-problem" role="alert">${esc(state.planError)}</p>`;
+    if (!plan) {
+      return `<p class="tm-sf-hint tm-dim">${state.planning ? t("Hesaplanıyor…", "Calculating…")
+        : t("Hesabı ve başlangıcı seçince neyin değişeceği burada görünür.", "Choose the account and the start to see what will change.")}</p>`;
+    }
+    const day = at => `<span class="tm-number">${esc(switchTime(at))}</span>`;
+    const moved = plan.moved.map(m => `<li class="tm-sf-move" data-tm-part="sf-move"><span class="tm-sf-from">${esc(switchName(m.fromAccountId))}</span>
+      <span class="tm-sf-arrow" aria-label="${t("şuraya:", "to")}">${icon("arrow")}</span><span class="tm-sf-to">${esc(switchName(m.toAccountId))}</span>
+      <span class="tm-sf-turns tm-number">${esc(t(`${fmt(m.turns)} tur`, `${fmt(m.turns)} turns`))}</span></li>`).join("");
+    const notes = [];
+    if (plan.activeAccountId !== state.ctx.activeAccountId) {
+      notes.push(`<p class="tm-sf-note" data-tm-part="sf-active">${t("Aktif hesap değişecek:", "The active account will change to:")} <strong>${esc(switchName(plan.activeAccountId))}</strong></p>`);
+    }
+    if (plan.resets.length) {
+      notes.push(`<div class="tm-sf-note" data-tm-part="sf-resets"><p>${t("Bu aralıkta kota sıfırlaması var. Geçişle birlikte bastıysan o da taşınmalı:",
+        "This period has quota resets. If you pressed them together with the switch, they should move too:")}</p>${plan.resets.map(r =>
+        `<label class="tm-sf-check"><input type="checkbox" data-sf-reset="${esc(r.id)}" ${state.resets.has(r.id) ? "checked" : ""}>
+        <span>${r.window === "5h" ? t("5 saatlik", "5-hour") : t("7 günlük", "7-day")} · ${day(r.at)}</span></label>`).join("")}</div>`);
+    }
+    if (plan.readings.length) {
+      const shown = plan.readings.slice(-4), rest = plan.readings.length - shown.length;
+      notes.push(`<div class="tm-sf-note" data-tm-part="sf-readings"><p>${t("Bu aralıkta girilen yüzdeler kendi kartında kalır. Yanlış karta girdiğin varsa sonra doğru karta yeniden gir:",
+        "Percentages entered in this period stay on their card. If one went on the wrong card, enter it again on the right one afterwards:")}</p>
+        <ul>${shown.map(r => `<li><span>${esc(switchName(r.accountId))}</span> · <span class="tm-number">${r.window === "5h" ? t("5 sa", "5 h") : t("7 gün", "7 d")}
+        ${esc(t(`%${fmt(r.remainPct)}`, `${fmt(r.remainPct)}%`))}</span> · ${day(r.at)}</li>`).join("")}${rest > 0 ? `<li>${t(`ve ${fmt(rest)} giriş daha`, `and ${fmt(rest)} more`)}</li>` : ""}</ul></div>`);
+    }
+    if (plan.dropped.length) {
+      const shown = plan.dropped.slice(-6), rest = plan.dropped.length - shown.length;
+      notes.push(`<div class="tm-sf-note tm-sf-warn" data-tm-part="sf-dropped"><p>${t("Bu aralıktaki şu geçişler silinecek:", "These switches inside the period will be removed:")}</p>
+        <ul>${shown.map(d => `<li>${esc(switchName(d.accountId))} · ${day(d.at)}</li>`).join("")}${rest > 0 ? `<li>${t(`ve ${fmt(rest)} geçiş daha`, `and ${fmt(rest)} more`)}</li>` : ""}</ul>
+        <label class="tm-sf-check"><input type="checkbox" data-sf-confirm ${state.confirmed ? "checked" : ""}><span>${t("Evet, bunlar silinsin", "Yes, remove them")}</span></label></div>`);
+    }
+    return `<p class="tm-sf-total" data-tm-part="sf-total"><strong class="tm-number">${esc(fmt(plan.movedTurns))}</strong> <span>${t("tur taşınacak", "turns will move")}</span></p>
+      ${moved ? `<ul class="tm-sf-moves">${moved}</ul>` : ""}${notes.join("")}`;
+  }
+  // Only the parts that depend on the choice, so a date that is being typed keeps its caret.
+  function drawSwitchEffect() {
+    const box = switchModal.querySelector("[data-sf-effect]");
+    if (!box) return;
+    const state = switchFix, html = switchEffect(state);
+    if (state.effectHtml !== html) box.innerHTML = state.effectHtml = html;
+    box.setAttribute("aria-busy", String(state.planning));
+    const press = (name, on) => { for (const el of switchModal.querySelectorAll(`[${name}]`)) el.setAttribute("aria-pressed", String(on(el.getAttribute(name)))); };
+    press("data-sf-account", id => id === state.account);
+    press("data-sf-start", at => state.picked && Number(at) === state.from);
+    syncSwitchButton();
+  }
+  function syncSwitchButton() {
+    const {plan, saving, confirmed} = switchFix, button = switchModal.querySelector("[data-sf-apply]");
+    if (button) button.disabled = !plan || saving || (plan.dropped.length > 0 && !confirmed);
+  }
+
+  const switchStart = s => `<button type="button" class="tm-sf-start" data-tm-part="sf-start" data-sf-start="${s.at}" aria-pressed="false">
+    <span class="tm-sf-time tm-number">${esc(switchTime(s.at))}</span>
+    <span class="tm-sf-gap">${s.gap == null ? t("ilk kayıt", "first record") : esc(switchPause(s.gap))}</span>
+    <span class="tm-sf-owner">${esc((s.accountIds.length > 2 ? [s.accountIds[0], "…", s.accountIds.at(-1)] : s.accountIds).map(id => id === "…" ? id : switchName(id)).join(" → "))}</span>
+    <span class="tm-sf-count tm-number">${esc(t(`${fmt(s.turns)} tur`, `${fmt(s.turns)} turns`))}</span></button>`;
+  function switchForm(state) {
+    const {ctx} = state;
+    // Later switches are the likely end of a period on an account that was forgotten in between.
+    const ends = ctx.recent.slice(1).reverse();
+    const option = (value, text) => `<option value="${esc(value)}" ${String(state.until) === String(value) ? "selected" : ""}>${esc(text)}</option>`;
+    const field = (name, value, label) => `<input type="datetime-local" data-sf-${name} aria-label="${label}" value="${Number.isFinite(value) ? switchField(value) : ""}"
+      min="${switchField(ctx.first + 60)}" max="${switchField(ctx.now)}">`;
+    return `<section class="tm-sf-step" data-tm-part="sf-step" data-sf-step="account" role="group" aria-labelledby="tmSfAccount">
+        <h3 id="tmSfAccount">${t("Hangi hesabı kullandın?", "Which account did you use?")}</h3>
+        <div class="tm-sf-accounts">${ctx.accounts.map(a => `<button type="button" class="tm-sf-account" data-tm-part="sf-account" data-sf-account="${esc(a.id)}" aria-pressed="false">${esc(a.name)}</button>`).join("")}</div>
+      </section>
+      <section class="tm-sf-step" data-tm-part="sf-step" data-sf-step="from" role="group" aria-labelledby="tmSfFrom">
+        <h3 id="tmSfFrom">${t("Ne zaman başladın?", "When did you start?")}</h3>
+        <div class="tm-sf-starts" tabindex="-1">${state.starts.length ? `<div class="tm-sf-cols" data-tm-part="sf-cols"><span>${t("Başlangıç", "Start")}</span><span>${t("Öncesinde", "Before it")}</span>
+          <span>${t("Kayıtlı hesap", "Recorded on")}</span><span>${t("Çalışma", "Work")}</span></div>` + state.starts.map(switchStart).join("")
+          : `<p class="tm-sf-hint tm-dim">${t("Kayıtlı çalışma bulunamadı. Saati aşağıya yaz.", "No recorded work was found. Enter the time below.")}</p>`}
+          ${state.more ? `<button type="button" class="tm-btn tm-sf-older" data-sf-older ${state.loadingStarts ? "disabled" : ""}>${t("Daha eski", "Older")}</button>` : ""}</div>
+        <div class="tm-sf-custom"><span>${t("Çalışırken değiştirdiysen tam saati yaz", "Changed it while working? Enter the exact time")}</span>${field("from", state.picked && state.starts.some(s => s.at === state.from) ? NaN : state.from, t("Başlangıç tarihi ve saati", "Start date and time"))}
+          ${state.short ? "" : `<button type="button" class="tm-btn tm-sf-short" data-sf-short ${state.loadingStarts ? "disabled" : ""}>${t("Kısa araları göster", "Show short pauses")}</button>`}</div>
+      </section>
+      <section class="tm-sf-step" data-tm-part="sf-step" data-sf-step="until" role="group" aria-labelledby="tmSfUntil">
+        <h3 id="tmSfUntil">${t("Ne zamana kadar?", "Until when?")}</h3>
+        <div class="tm-sf-until"><select data-sf-until aria-labelledby="tmSfUntil">
+          ${option("now", t("Hâlâ bu hesaptayım", "I am still on this account"))}
+          ${ends.map(sw => option(sw.at, t(`${switchTime(sw.at)} · ${switchName(sw.accountId)} geçişine kadar`, `${switchTime(sw.at)} · switch to ${switchName(sw.accountId)}`))).join("")}
+          ${option("custom", t("Başka bir saat…", "Another time…"))}</select>
+          ${state.until === "custom" ? field("to", state.to, t("Bitiş tarihi ve saati", "End date and time")) : ""}</div>
+      </section>
+      <section class="tm-sf-effect" data-tm-part="sf-effect" aria-labelledby="tmSfEffect">
+        <h3 id="tmSfEffect">${t("Değişecekler", "What will change")}</h3>
+        <div data-sf-effect aria-live="polite"></div>
+      </section>`;
+  }
+  function renderSwitchFix() {
+    const state = switchFix, {ctx, saving, done} = state;
+    const focusKey = el => ["sfAccount", "sfStart", "sfFrom", "sfUntil", "sfTo", "sfOlder", "sfShort", "sfApply", "sfUndo"].filter(k => el?.dataset?.[k] != null).map(k => k + el.dataset[k])[0];
+    const key = switchModal.contains(document.activeElement) && focusKey(document.activeElement);
+    if (key) state.focusKey = key;
+    const scroll = name => switchModal.querySelector(name)?.scrollTop || 0;
+    const top = scroll(".tm-modal-body"), listTop = scroll(".tm-sf-starts");
+    const listLeft = switchModal.querySelector(".tm-sf-starts")?.scrollLeft || 0;
+    const message = offline ? t("Düzeltme yapmak için yerel sunucuyu başlat.", "Start the local server to make a correction.") : state.error;
+    const locked = saving ? "disabled" : "", since = ctx?.baseAt;
+    state.effectHtml = null;
+    switchModal.innerHTML = `<form class="tm-dialog tm-panel tm-switch-fix" novalidate data-tm-region="switch-fix" data-sf-state="${done ? "done" : ctx ? "form" : "empty"}" role="dialog" aria-modal="true" tabindex="-1" style="outline:0" aria-labelledby="tmSwitchFixTitle">
+      <div class="tm-modal-head tm-between" data-tm-region="modal-head">
+        <h2 id="tmSwitchFixTitle" data-param="switch_fix">${t("Hesap geçişini düzelt", "Correct account switch")}</h2>
+        <button type="button" class="tm-icon" data-sf-close aria-label="${t("Kapat", "Close")}" ${locked}>${icon("close")}</button>
+      </div>
+      <div class="tm-modal-body tm-sf-body" data-tm-region="modal-body">
+        ${message ? `<div class="tm-modal-error" role="alert">${esc(message)}</div>` : ""}
+        ${state.loading ? `<p role="status">${t("Yükleniyor…", "Loading…")}</p>` : ""}
+        ${ctx && !done ? `<p class="tm-sf-now" data-tm-part="sf-now"><span>${t("Şu an kayıtlı", "Recorded now")}</span> <strong>${esc(switchName(ctx.activeAccountId))}</strong> <span class="tm-number">${since ? esc(switchTime(since)) : ""}</span></p>${switchForm(state)}` : ""}
+        ${done ? `<div class="tm-sf-done" data-tm-part="sf-done" role="status"><p class="tm-sf-total"><strong class="tm-number">${esc(fmt(done.turns))}</strong>
+          <span>${done.undone ? t("tur eski yerine döndü", "turns moved back") : t("tur taşındı", "turns moved")}</span></p>
+          <p>${t("Aktif hesap:", "Active account:")} <strong>${esc(switchName(done.accountId))}</strong> · <span class="tm-number">${esc(switchTime(done.at))}</span></p></div>` : ""}
+      </div>
+      <div class="tm-modal-foot tm-rule tm-controls" data-tm-region="modal-foot">
+        ${ctx?.canUndo ? `<button type="button" class="tm-btn tm-sf-undo" data-sf-undo ${locked}>${done ? t("Geri al", "Undo") : t("Son düzeltmeyi geri al", "Undo last correction")}</button>` : ""}
+        <button type="button" class="tm-btn" data-sf-close ${locked}>${done ? t("Kapat", "Close") : t("Vazgeç", "Cancel")}</button>
+        ${done ? "" : `<button type="submit" class="tm-btn tm-primary" data-sf-apply disabled>${saving ? t("Kaydediliyor…", "Saving…") : t("Düzelt", "Correct")}</button>`}
+      </div></form>`;
+    if (ctx && !done) drawSwitchEffect();
+    if (saving) for (const el of switchModal.querySelectorAll("button,input,select")) el.disabled = true;
+    scan(switchModal);
+    switchModal.querySelector(".tm-modal-body").scrollTop = state.error && state.error !== state.shownError ? 0 : top;
+    state.shownError = state.error;
+    const starts = switchModal.querySelector(".tm-sf-starts");
+    if (starts) Object.assign(starts, {scrollTop:listTop, scrollLeft:listLeft});
+    const usable = el => el && !el.disabled;
+    const target = [...switchModal.querySelectorAll("button,input,select")].filter(el => state.focusKey && focusKey(el) === state.focusKey);
+    [...target, switchModal.querySelector(".tm-modal-foot [data-sf-close]")].find(usable)?.focus({preventScroll:true});
+    if (!switchModal.contains(document.activeElement)) switchModal.querySelector(".tm-dialog").focus({preventScroll:true});
+  }
+
+  async function openSwitchFix() {
+    if (!switchModal || switchFix || sourceEditor) return;
+    closeDrawer();
+    const state = switchFix = {focus:document.activeElement, names:new Map(), starts:[], account:"", from:NaN, picked:false,
+      until:"now", to:NaN, plan:null, resets:new Set(), confirmed:false, error:"", loading:!offline};
+    switchModal.hidden = false;
+    renderSwitchFix();
+    if (offline) return;
+    try { await loadSwitchContext(state); }
+    catch { state.error = t("Geçiş kayıtları yüklenemedi.", "Unable to load the recorded switches."); }
+    if (state !== switchFix) return;
+    state.loading = false;
+    renderSwitchFix();
+    (switchModal.querySelector("[data-sf-account]") || switchModal.querySelector("[data-sf-close]")).focus({preventScroll:true});
+  }
+  function closeSwitchFix() {
+    // Closing during a save would hide its error.
+    if (!switchFix || switchFix.saving) return;
+    const {focus, timer, request} = switchFix;
+    clearTimeout(timer);
+    request?.abort();
+    switchFix = null;
+    switchModal.hidden = true;
+    switchModal.replaceChildren();
+    // The card may have been rendered again meanwhile.
+    const back = focus?.isConnected && focus !== document.body ? focus : document.querySelector("[data-tm-switch-fix]");
+    back?.focus({preventScroll:true});
+  }
+  function switchFixClick(event) {
+    if (event.target === switchModal || event.target.closest("[data-sf-close]")) return closeSwitchFix();
+    const button = event.target.closest("button"), state = switchFix;
+    if (!button || !state || state.saving) return;
+    const {sfAccount, sfStart, sfOlder, sfShort, sfUndo} = button.dataset;
+    if (sfAccount != null) {
+      state.account = sfAccount;
+      previewSwitchFix();
+    } else if (sfStart != null) {
+      state.from = Number(sfStart);
+      state.picked = true;
+      switchModal.querySelector("[data-sf-from]").value = "";
+      previewSwitchFix();
+    } else if (sfOlder != null) loadStarts(state.starts.at(-1).at);
+    else if (sfShort != null) loadStarts();
+    else if (sfUndo != null) saveSwitchFix("undo", {rev:state.ctx.rev});
+  }
+  function switchFixInput(event) {
+    const state = switchFix, el = event.target;
+    if (!state || state.saving) return;
+    const {sfFrom, sfTo, sfUntil, sfReset, sfConfirm} = el.dataset;
+    const time = () => el.value ? new Date(el.value).getTime() / 1000 : NaN;
+    if (sfReset != null) state.resets[el.checked ? "add" : "delete"](sfReset);
+    else if (sfConfirm != null) {
+      state.confirmed = el.checked;
+      syncSwitchButton();
+    } else if (sfUntil != null) {
+      if (state.until === el.value) return;
+      state.until = el.value;
+      renderSwitchFix();
+      previewSwitchFix();
+    } else if (sfFrom != null || sfTo != null) {
+      const at = time(), name = sfFrom != null ? "from" : "to";
+      // Browsers send both input and change for one edit.
+      if (Object.is(at, state[name]) && !(sfFrom != null && state.picked)) return;
+      state[name] = at;
+      if (sfFrom != null) state.picked = false;
+      previewSwitchFix(250);
+    }
+  }
+  // Adds the page before an epoch, or starts over with short pauses included.
+  async function loadStarts(before) {
+    const state = switchFix, short = before == null || state.short, ctx = state.ctx;
+    if (state.loadingStarts) return;
+    state.loadingStarts = true;
+    renderSwitchFix();
+    let data;
+    try {
+      data = await switchRequest("context" + SWITCH_QUERY + (short ? "&short=1" : "") + (before == null ? "" : "&before=" + encodeURIComponent(before)));
+    } catch { /* The button can be pressed again. */ }
+    // The whole list may have been read again meanwhile.
+    if (state !== switchFix || state.ctx !== ctx) return;
+    state.loadingStarts = false;
+    if (data) {
+      state.short = short;
+      state.starts = before == null ? data.starts : [...state.starts, ...data.starts];
+      state.more = data.more;
+      // Continue at the first new row, unless the user has moved on.
+      if (["sfOlder", "sfShort"].includes(state.focusKey) && data.starts.length) state.focusKey = "sfStart" + data.starts[0].at;
+    }
+    renderSwitchFix();
+  }
+
+  function applySwitchFix() {
+    const state = switchFix, choice = state && switchChoice(state);
+    if (!choice || !state.plan || state.saving || offline || (state.plan.dropped.length && !state.confirmed)) return;
+    saveSwitchFix("correct", {...choice, moveResets:[...state.resets], ...(state.confirmed ? {confirmDrops:true} : {})});
+  }
+  async function saveSwitchFix(action, body) {
+    const state = switchFix;
+    clearTimeout(state.timer);
+    state.request?.abort();
+    state.request = null;
+    state.saving = true;
+    state.error = "";
+    renderSwitchFix();
+    let result, code;
+    try { result = await switchRequest(action + SWITCH_QUERY, body); } catch (error) { code = refusal(error) || "lost"; }
+    if (state !== switchFix) return;
+    state.saving = false;
+    // Only a failed save leaves everything on the screen valid.
+    if (code && code !== "save") {
+      state.done = null;
+      await refreshSwitchFix(code);
+      if (code === "lost") {
+        await refresh();
+        window.__TM_BRIDGE?.refreshSnapshot?.();
+      }
+      return;
+    }
+    if (code) state.error = switchError(code);
+    else {
+      state.done = {undone:action === "undo", turns:result.movedTurns, accountId:result.activeAccountId, at:result.baseAt};
+      Object.assign(state.ctx, {rev:result.rev, canUndo:result.canUndo});
+      state.focusKey = "";
+    }
+    renderSwitchFix();
+    if (code) {
+      if (!state.done && !state.plan) previewSwitchFix();
+      return;
+    }
+    await refresh();
+    window.__TM_BRIDGE?.refreshSnapshot?.();
+  }
+
   function crossTarget(id) {
     return Array.from(workspace.querySelectorAll("[data-cross-run]")).find(el => el.dataset.crossRun === id);
   }
@@ -2754,7 +3167,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
 
   function hideAfter(node) {
     for (let el = node.nextElementSibling; el; el = el.nextElementSibling) {
-      if (el.matches("#tmProviderTabBar,#tmProviderWorkspace,#tmCodexDrawerHost,#tmSourcesModal,script,style,link,#agThemeSwitcherMenu,#agParamPopover,.ag-param-popover")) continue;
+      if (el.matches("#tmProviderTabBar,#tmProviderWorkspace,#tmCodexDrawerHost,#tmSourcesModal,#tmSwitchFix,script,style,link,#agThemeSwitcherMenu,#agParamPopover,.ag-param-popover")) continue;
       if (el.hidden || getComputedStyle(el).display === "none") continue;
       el.classList.add("tm-hidden-by-tabs");
       hidden.add(el);
@@ -3374,8 +3787,10 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     drawer.hidden = true;
     sourcesModal = root("div", "tmSourcesModal", "tm-modal-host", "modal");
     sourcesModal.hidden = true;
+    switchModal = root("div", "tmSwitchFix", "tm-modal-host", "modal");
+    switchModal.hidden = true;
     header.after(bar, workspace);
-    document.body.append(drawer, sourcesModal);
+    document.body.append(drawer, sourcesModal, switchModal);
     styles();
     skin();
     loadThemeSkin();
@@ -3392,6 +3807,11 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       if (key) sourceEditor.draft[key].customPath = event.target.value;
     });
     sourcesModal.addEventListener("submit", saveSources);
+    window.addEventListener("tm:open-switch-fix", openSwitchFix);
+    switchModal.addEventListener("click", switchFixClick);
+    switchModal.addEventListener("input", switchFixInput);
+    switchModal.addEventListener("change", switchFixInput);
+    switchModal.addEventListener("submit", event => { event.preventDefault(); applySwitchFix(); });
     drawer.addEventListener("click", event => {
       if (event.target === drawer || event.target.closest("[data-close]")) closeDrawer();
       else if (event.target.closest("[data-tab]")) handleClick(event);
@@ -3405,6 +3825,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       render();
       renderDetail();
       if (sourceEditor) renderSourcesModal();
+      if (switchFix) renderSwitchFix();
     });
     window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", skin);
     // Track theme-internal dark/light toggles (e.g. 07-macos-native data-theme="light|dark").
@@ -3432,7 +3853,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   window.TM_PROVIDER_TABS = {
     __loaded:true, setTab, getActiveTab:() => active, getTabOrder:() => order.slice(),
     getThemeId:() => currentThemeId, getThemeSlug:() => currentThemeSlug,
-    openCodexDrawer, openClaudeDrawer, openAgDrawer, openSessionDrawer:openDrawer, jumpToCrossRun, crossBadgeInfo, openSourcesModal, refresh,
+    openCodexDrawer, openClaudeDrawer, openAgDrawer, openSessionDrawer:openDrawer, jumpToCrossRun, crossBadgeInfo, openSourcesModal, openSwitchFix, refresh,
     rerender:() => { barMarkup = ""; pageMarkup = ""; render(); }
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, {once:true});

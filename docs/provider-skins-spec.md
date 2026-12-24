@@ -39,22 +39,23 @@ For every theme `NN` (`01`..`20`), `themes/provider-tabs.js` automatically loads
 | `20` | `20-apple-pro-studio` | `themes/provider-skins/20-apple-pro-studio.css` | `themes/provider-skins/20-apple-pro-studio.js` |
 
 ### 1.2 Root Host Elements & Semantic Attributes
-`provider-tabs.js` mounts 4 root hosts and tags BOTH `document.documentElement` AND every host with:
+`provider-tabs.js` mounts 5 root hosts and tags BOTH `document.documentElement` AND every host with:
 - `data-tm-theme="NN"` (`"01"`..`"20"`)
 - `data-tm-slug="NN-<slug>"`
 - `data-tm-active-tab="overview|antigravity|codex|claude"`
 
-Each of the 4 hosts also receives:
+Each of the 5 hosts also receives:
 - `data-tm-root="1"`
 - `data-tm-host="bar|workspace|drawer|modal"`
 - `data-tm-mode="dark|light"` (auto-updated if Theme 07 toggles `html[data-theme]`)
 - `data-skin="ink|glass|plain"`
 
-The 4 host IDs & placements:
+The 5 host IDs & placements:
 1. `#tmProviderTabBar` (`<nav data-tm-host="bar" data-tm-region="tabbar">`) — inserted immediately after the theme's `<header>`.
 2. `#tmProviderWorkspace` (`<div data-tm-host="workspace">`) — inserted immediately after `#tmProviderTabBar`. Contains optional `<div data-tm-region="notice">` + `<div class="tm-page" data-tm-region="page" data-tm-view="overview|codex|claude" data-has-cross="1|0" data-cols="N">`.
 3. `#tmCodexDrawerHost` (`<div data-tm-host="drawer" data-mode="codex|antigravity|claude">`) — fixed overlay in `document.body`. `[data-tm-host="drawer"][data-mode="claude"]` shows Claude turns in an 11-column table (cache write, thinking, model and tools included), so keep its cell padding compact.
 4. `#tmSourcesModal` (`<div data-tm-host="modal">`) — fixed overlay in `document.body`.
+5. `#tmSwitchFix` (`<div data-tm-host="modal">`) — account switch correction dialog, same kind of overlay.
 
 ### 1.3 Complete `data-tm-region` & `data-tm-part` Inventory
 Every block has stable `data-tm-region` hooks so skin CSS can rearrange regions freely with `grid-template-columns` and `grid-template-areas`:
@@ -88,6 +89,12 @@ Every block has stable `data-tm-region` hooks so skin CSS can rearrange regions 
 
 **Sources Modal (`[data-tm-host="modal"]`):**
 - `[data-tm-region="modal"]` → `[data-tm-region="modal-head"]`, `[data-tm-region="modal-body"]` (`.tm-source[data-tm-provider]`), `[data-tm-region="modal-foot"]`
+
+**Account Switch Correction (`#tmSwitchFix`):**
+- `form.tm-switch-fix[data-tm-region="switch-fix"][data-sf-state="empty|form|done"]` → `modal-head`, `.tm-sf-body[data-tm-region="modal-body"]`, `modal-foot`. Scope skin rules with `.tm-switch-fix` so the sources modal keeps its look.
+- Body: optional `.tm-modal-error`, `.tm-sf-now`, `[data-sf-step="account|from|until"]`, `.tm-sf-effect`. Every theme arranges these in its own structure.
+- `.tm-sf-account[aria-pressed]`, `.tm-sf-starts` > `.tm-sf-cols` + `.tm-sf-start[aria-pressed]` (`.tm-sf-time`, `.tm-sf-gap`, `.tm-sf-owner`, `.tm-sf-count`), `.tm-sf-total`, `.tm-sf-move`, `.tm-sf-note[data-tm-part="sf-active|sf-resets|sf-readings|sf-dropped"]`
+- Native Antigravity cards show `.tm-native-switch` (time + button) on the active account.
 
 **Meters & Quotas:**
 - `.tm-quota[data-tm-part="quota"][data-tm-span="5h|7d"][data-tm-level="ok|warn|crit|none"]` (Claude quotas add `data-tm-below-threshold="true|false"`)

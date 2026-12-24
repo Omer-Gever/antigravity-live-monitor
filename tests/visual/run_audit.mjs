@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util';
 import { auditPage } from './dom_audit.mjs';
 import { signature, distinctness } from './structure.mjs';
 import { summarize, markdown } from './report.mjs';
+import { openSwitchFix } from './switch_fix.mjs';
 
 const HERE = import.meta.dirname;
 const ROOT = path.resolve(HERE, '../..');
@@ -60,7 +61,7 @@ async function options() {
   }))].sort();
   if (!themes.length) throw Error('No theme HTML files found');
   const tabs = csv(v.tabs), viewports = csv(v.viewports);
-  for (const t of tabs) if (!['codex', 'claude', 'overview', 'antigravity'].includes(t)) throw Error('Unknown tab: ' + t);
+  for (const t of tabs) if (!['codex', 'claude', 'overview', 'antigravity', 'switchfix'].includes(t)) throw Error('Unknown tab: ' + t);
   for (const size of viewports) if (!/^[1-9]\d*x[1-9]\d*$/.test(size)) throw Error('Invalid viewport: ' + size);
   const port = v.port === undefined ? null : positive(v.port, 'port', 65535);
   if (port === 8765) throw Error('Port 8765 is reserved and cannot be used');
@@ -194,14 +195,17 @@ function diagnostics(page, events) {
   });
 }
 
-async function render(page, url, { themeId, tab }) {
+async function render(page, url, { themeId, tab: view }) {
+  // The correction dialog opens above the native Antigravity view.
+  const tab = view === 'switchfix' ? 'antigravity' : view;
   const [nav, data] = await Promise.all([
     page.goto(url + '/?theme=' + themeId, { waitUntil: 'domcontentloaded' }),
     page.waitForResponse(r => new URL(r.url()).pathname === '/api/snapshot' && r.status() === 200),
   ]);
   const served = nav.headers()['x-ui-theme'];
   if (served && served !== themeId) throw Error('Unexpected theme served: ' + served);
-  await data.finished();
+  // The end of a request is sometimes never reported. The checks below still notice a page without data.
+  await Promise.race([data.finished(), delay(5000, undefined, { signal })]);
   await page.waitForFunction(() => window.TM_PROVIDER_TABS?.setTab && document.querySelector('#tmProviderWorkspace')
     && document.querySelector('#tmProviderTabBar [data-tab]'));
   // A theme can finish its own fetch before the provider module has populated
@@ -225,6 +229,7 @@ async function render(page, url, { themeId, tab }) {
     if (key === 'antigravity') return !w.getClientRects().length && document.body.innerText.trim().length > 0;
     return w.getClientRects().length > 0 && !!w.innerText.trim();
   }, tab);
+  if (view === 'switchfix') await openSwitchFix(page);
   await page.evaluate(async () => { await document.fonts.ready; });
   await delay(250, undefined, { signal });
 }
@@ -232,13 +237,13 @@ async function render(page, url, { themeId, tab }) {
 // Keep the original screenshot. A second paint without glyphs exposes the true
 // backgrounds under text, including blurred glass, gradients and translucent layers.
 const inkMask = `
-:is(#tmProviderWorkspace,#tmProviderTabBar),
-:is(#tmProviderWorkspace,#tmProviderTabBar) *,
-:is(#tmProviderWorkspace,#tmProviderTabBar) *::placeholder {
+:is(#tmProviderWorkspace,#tmProviderTabBar,#tmSwitchFix),
+:is(#tmProviderWorkspace,#tmProviderTabBar,#tmSwitchFix) *,
+:is(#tmProviderWorkspace,#tmProviderTabBar,#tmSwitchFix) *::placeholder {
   -webkit-text-fill-color:transparent!important; text-shadow:none!important;
   caret-color:transparent!important; text-decoration-color:transparent!important;
 }
-:is(#tmProviderWorkspace,#tmProviderTabBar) svg text {fill:transparent!important}
+:is(#tmProviderWorkspace,#tmProviderTabBar,#tmSwitchFix) svg text {fill:transparent!important}
 `;
 
 // Keep four rendering contexts busy without bursting a dozen simultaneous
@@ -277,7 +282,7 @@ async function capture(job, url, out) {
     await page.screenshot({ path: target, fullPage: false });
     result.screenshot = file;
     if (job.viewport === REFERENCE && job.tab !== 'antigravity')
-      result.signature = await page.evaluate(signature);
+      result.signature = await page.evaluate(signature, job.tab);
     const background = await page.screenshot({ fullPage: false, style: inkMask });
     result.audit = await page.evaluate(auditPage, background.toString('base64'));
   } catch (e) {
@@ -302,7 +307,7 @@ async function run(config, tmp) {
   };
   // On single-provider machines expose the requested tabs via supported settings
   // on the disposable copy only. Never synthesize sessions, accounts or HTML.
-  if (snapshot.visibleTabs && jobs.some(j => !snapshot.visibleTabs.includes(j.tab))) {
+  if (snapshot.visibleTabs && jobs.some(j => j.tab !== 'switchfix' && !snapshot.visibleTabs.includes(j.tab))) {
     const providers = {};
     for (const id of ['antigravity', 'codex', 'claude']) {
       if (!snapshot.visibleTabs.includes(id)) providers[id] = { visibility: 'show' };

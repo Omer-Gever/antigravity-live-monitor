@@ -994,3 +994,173 @@ html[data-tm-active-provider="codex"] .plan-sel[data-plan-select] {
   height: 100%;
 }
 [data-tm-theme="02"] .tm-grid[data-tm-part="provider-grid"] .tm-quotas { margin-top: auto; }
+
+/* ===== Account switch correction dialog — command palette =====
+ * Narrow, hung below the command bar; every step is one dense row: label column, control, hairline. */
+[data-tm-theme="02"][data-tm-host="modal"]:has(> .tm-switch-fix) {
+  align-items: flex-start;
+  padding: 56px 16px 16px;
+}
+[data-tm-theme="02"][data-tm-host] .tm-switch-fix {
+  --sf-label: 124px;
+  width: min(100%, 608px);
+  overflow: hidden;
+  border-color: #3a3a40;
+  border-radius: 4px;
+}
+[data-tm-theme="02"] .tm-switch-fix .tm-modal-head {
+  min-height: 40px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--border);
+}
+[data-tm-theme="02"] .tm-switch-fix .tm-modal-head h2 { font-size: 13.5px; }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-icon { width: 24px; min-height: 24px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-body {
+  gap: 0;
+  padding: 0;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-body > [role="status"]:not(.tm-sf-done) { padding: 14px; color: var(--graphite-muted); }
+[data-tm-theme="02"] .tm-switch-fix .tm-modal-error {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--red-border);
+  background: var(--red-bg);
+  color: #ff8981;
+}
+
+/* One row: 124px label, then the control */
+[data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-now, .tm-sf-step, .tm-sf-effect) {
+  display: grid;
+  grid-template-columns: var(--sf-label) minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: start;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border);
+}
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-now { grid-template-columns: var(--sf-label) auto minmax(0, 1fr); align-items: baseline; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-now > .tm-number { color: var(--graphite-muted); }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix :is(h3, .tm-sf-now > span:first-child) {
+  color: var(--graphite-muted);
+  font: 400 11.5px/1.35 var(--sans);
+}
+[data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-step, .tm-sf-effect) > h3 { padding-top: 5px; }
+[data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-step, .tm-sf-effect) > :not(h3) { grid-column: 2; }
+
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-accounts { gap: 4px; }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-sf-account {
+  min-height: 26px;
+  padding: 3px 10px;
+  border-color: var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--graphite-muted);
+  font: 500 12px/1.4 var(--sans);
+}
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-sf-account:hover { color: var(--text); background: var(--subtle-hover); }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-sf-account[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--subtle-hover);
+  color: var(--text);
+}
+
+/* Result list: bleeds to the right edge of the palette, 28px rows, the chosen one keeps a white cursor bar */
+[data-tm-theme="02"] .tm-switch-fix [data-sf-step="from"] { padding-block: 0 7px; }
+[data-tm-theme="02"] .tm-switch-fix [data-sf-step="from"] > h3 { padding-top: 9px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-starts {
+  max-height: 236px;
+  margin-right: -14px;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  border-left: 1px solid var(--border-soft);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+[data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-cols, .tm-sf-start) {
+  grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1fr) 58px;
+  gap: 0 10px;
+  align-content: center;
+  min-height: 28px;
+  padding: 3px 14px 3px 12px;
+}
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-cols {
+  min-height: 24px;
+  background: var(--surface);
+  color: var(--graphite-muted);
+  font: 10px/1.4 var(--mono);
+  letter-spacing: .03em;
+}
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-start:not(:first-child) { border-top: 1px solid var(--border-soft); }
+[data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-gap, .tm-sf-owner) { font-size: 11.5px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-owner { color: var(--text); }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-count { color: var(--graphite-muted); }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-start:hover { background: var(--subtle); }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-sf-start[aria-pressed="true"] {
+  background: #2c2c31;
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--text);
+  font-weight: 500;
+}
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-sf-start[aria-pressed="true"] > span { color: var(--text); }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-older { margin: 4px 0 4px 12px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-custom { padding-top: 7px; color: var(--graphite-muted); font-size: 11.5px; }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix input[type="datetime-local"] { flex: 0 1 190px; font: 11px/1.4 var(--mono); }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-until select { flex: 1 1 230px; }
+
+/* Effect: a tinted strip that closes the palette, straight on top of the footer */
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-effect { padding-block: 9px 10px; border-bottom: 0; background: var(--subtle); }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-effect:has(.tm-sf-total) {
+  background: var(--green-bg);
+  box-shadow: inset 0 1px 0 var(--green-border);
+}
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-sf-effect:has(.tm-sf-total) > h3 { color: #a3b8a8; }
+[data-tm-theme="02"] .tm-switch-fix [data-sf-effect] { gap: 7px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-hint { padding-top: 5px; font-size: 11.5px; }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-sf-total strong { font: 600 18px/1.3 var(--mono); color: var(--graphite-live); }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-moves { gap: 1px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-move { gap: 6px; min-height: 20px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-arrow { display: inline-flex; color: var(--graphite-live); }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-note { font-size: 11.5px; }
+[data-tm-theme="02"] .tm-switch-fix div.tm-sf-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  padding-top: 7px;
+  border-top-color: var(--green-border);
+}
+[data-tm-theme="02"] .tm-switch-fix div.tm-sf-note > :is(p, ul) { flex: 1 1 100%; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-warn > p { color: #dfae55; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-check { gap: 6px; }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; }
+[data-tm-theme="02"] .tm-switch-fix .tm-sf-done { gap: 4px; padding: 14px; }
+
+[data-tm-theme="02"] .tm-switch-fix .tm-modal-foot { gap: 6px; padding: 8px 14px; background: var(--surface); }
+[data-tm-theme="02"][data-tm-root] .tm-switch-fix .tm-modal-foot .tm-primary { min-width: 76px; }
+
+@container (max-width: 520px) {
+  [data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-step, .tm-sf-effect) { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  [data-tm-theme="02"] .tm-switch-fix .tm-sf-now { grid-template-columns: auto auto minmax(0, 1fr); gap: 0 8px; }
+  [data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-step, .tm-sf-effect) > h3 { padding-top: 0; }
+  [data-tm-theme="02"] .tm-switch-fix :is(.tm-sf-step, .tm-sf-effect) > :not(h3) { grid-column: 1; }
+  [data-tm-theme="02"] .tm-switch-fix [data-sf-step="from"] { padding-top: 7px; }
+  [data-tm-theme="02"] .tm-switch-fix [data-sf-step="from"] > h3 { padding-top: 0; }
+  [data-tm-theme="02"] .tm-switch-fix .tm-sf-starts { margin-left: -14px; border-top: 1px solid var(--border-soft); border-left: 0; }
+  [data-tm-theme="02"] .tm-switch-fix .tm-sf-start { grid-template-columns: minmax(0, 1fr) auto; padding: 5px 14px; }
+  [data-tm-theme="02"] .tm-switch-fix .tm-sf-older { margin-left: 14px; }
+}
+@media (max-width: 640px), (max-height: 760px) {
+  [data-tm-theme="02"][data-tm-host="modal"]:has(> .tm-switch-fix) { padding: 12px 8px 8px; }
+}
+
+/* Card line: same dim mono as the quota footers above it */
+[data-tm-theme="02"] .tm-native-switch {
+  justify-content: space-between;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+  color: var(--text-sec);
+  font-size: 11px;
+}
+[data-tm-theme="02"] .tm-native-switch > span { opacity: 1; }
+[data-tm-theme="02"] .tm-native-switch > button:not(#_) { color: var(--text); }

@@ -1,5 +1,6 @@
 # Personal account profiles, switch history, quota observations & numeric turn ledger (auto-generated locally)
 accounts.json
+accounts.json.*
 turns_history.jsonl
 
 # Python cache
