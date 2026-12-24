@@ -2350,7 +2350,7 @@
           ? wu.accounts.filter((a) => a.isActive)
           : wu.accounts;
 
-        grid.innerHTML = (visibleAccounts.length ? visibleAccounts : wu.accounts).map((acc) => {
+        const cardsHtml = (visibleAccounts.length ? visibleAccounts : wu.accounts).map((acc) => {
           const idx = wu.accounts.indexOf(acc);
           const w5 = acc.last5h || {};
           const w7 = acc.last7d || {};
@@ -2430,6 +2430,9 @@
             </div>
           </div>`;
         }).join("");
+        // Live updates rarely change the cards, so rebuild them only when their markup differs.
+        if (!(window.TM_DOM && window.TM_DOM.unchanged(grid, cardsHtml)) || forceGridRender) {
+          grid.innerHTML = cardsHtml;
 
         grid.querySelectorAll("select[data-plan-select]").forEach((selEl) => {
           selEl.addEventListener("change", async () => {
@@ -2522,6 +2525,7 @@
         });
 
         attachEinkAccountDnd(grid);
+        }
       }
 
       renderQuotaControls(wu);
@@ -2896,7 +2900,8 @@
 
       if (state.lastTableHtml !== newTableHtml) {
         state.lastTableHtml = newTableHtml;
-        tbody.innerHTML = newTableHtml;
+        if (window.TM_DOM) window.TM_DOM.patchRows(tbody, newTableHtml);
+        else tbody.innerHTML = newTableHtml;
       }
     }
 

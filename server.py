@@ -3294,15 +3294,23 @@ class CodexMonitor:
         try:
             with os.scandir(self.brain_dir) as convs:
                 for entry in convs:
-                    if not _safe_directory(entry.path):
+                    try:
+                        _lstat_child(entry.path, directory=True)
+                    except (OSError, ValueError):
                         continue
                     parent_ag_id = entry.name
+                    # brain_dir is fully inspected above, so each level below only needs its own check
                     scan_dirs = (
-                        Path(entry.path) / ".system_generated" / "tasks",
-                        Path(entry.path) / "scratch",
+                        (os.path.join(entry.path, ".system_generated"), "tasks"),
+                        (entry.path, "scratch"),
                     )
-                    for tasks_dir in scan_dirs:
-                        if not _safe_directory(tasks_dir):
+                    for base_dir, leaf in scan_dirs:
+                        tasks_dir = os.path.join(base_dir, leaf)
+                        try:
+                            if base_dir != entry.path:
+                                _lstat_child(base_dir, directory=True)
+                            _lstat_child(tasks_dir, directory=True)
+                        except (OSError, ValueError):
                             continue
                         try:
                             with os.scandir(tasks_dir) as t_it:
@@ -3310,7 +3318,7 @@ class CodexMonitor:
                                     if not tf.name.endswith(".log"):
                                         continue
                                     try:
-                                        _, st = _inspect_local(tf.path)
+                                        st = _lstat_child(tf.path)
                                     except (OSError, ValueError):
                                         continue
                                     if st.st_mtime < cutoff:
@@ -5692,6 +5700,21 @@ def _safe_directory(raw):
         return False
 
 
+def _lstat_child(path: str, *, directory: bool = False) -> os.stat_result:
+    """Cheap _inspect_local for a direct child of an already inspected directory.
+
+    Only the new path component is checked, because every ancestor was checked just before.
+    Files are still opened through _open_local_file, which repeats the full inspection."""
+    if _unsafe_path(path):
+        raise ValueError("Unsafe local path")
+    st = os.lstat(path)
+    if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
+        raise ValueError("Links and junctions are not allowed")
+    if not (stat.S_ISDIR if directory else stat.S_ISREG)(st.st_mode):
+        raise ValueError("Unexpected file type")
+    return st
+
+
 def _is_disallowed_custom_path(raw: str) -> bool:
     return bool(raw) and not _safe_directory(raw)
 
@@ -6650,6 +6673,9 @@ class MonitorEngine:
         self._known_parents: dict[str, tuple[str, str]] = {}
         self._window_cache: tuple[float, dict[str, Any]] | None = None
         self._snapshot_cache: dict[tuple[str, int, bool], tuple[float, dict[str, Any]]] = {}
+        # One build at a time per cache key: streams and requests that arrive together share its result, while a
+        # slow first "all" build does not hold up the other ranges. Always taken before self._lock.
+        self._snapshot_build_locks: dict[tuple[str, int, bool], threading.Lock] = {}
         self._last_dir_scan: float = 0.0
         self._disk_entries: list[tuple[float, str]] = []
         self._recent_disk_ids: list[str] = []
@@ -10777,7 +10803,23 @@ class MonitorEngine:
         cached_snap = self._snapshot_cache.get(cache_key)
         if cached_snap and (now - cached_snap[0]) < cache_ttl:
             return self._project_provider_snapshot(cached_snap[1], provider, range_key)
+        with self._snapshot_build_locks.setdefault(cache_key, threading.Lock()):
+            now = time.time()
+            cached_snap = self._snapshot_cache.get(cache_key)
+            if cached_snap and (now - cached_snap[0]) < cache_ttl:
+                return self._project_provider_snapshot(cached_snap[1], provider, range_key)
+            return self._build_snapshot(now, limit, include_archived, range_key, provider, cache_key, cache_ttl)
 
+    def _build_snapshot(
+        self,
+        now: float,
+        limit: int,
+        include_archived: bool,
+        range_key: str,
+        provider: str,
+        cache_key: tuple[str, int, bool],
+        cache_ttl: float,
+    ) -> dict[str, Any]:
         raw_providers = self._ensure_providers_bound(now)
 
         api_convs = self._list_api_conversations(
@@ -12632,6 +12674,8 @@ def main() -> None:
 
     class _MonitorHTTPServer(ThreadingHTTPServer):
         daemon_threads = True
+        # One page load opens more connections at once than the default backlog of 5 can hold.
+        request_queue_size = 64
         # On Windows SO_REUSEADDR lets a 2nd server silently bind the same port, so a stale
         # instance keeps answering. Use exclusive binding there instead.
         allow_reuse_address = sys.platform != "win32"

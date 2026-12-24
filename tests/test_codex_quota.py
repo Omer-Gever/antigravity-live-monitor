@@ -775,6 +775,17 @@ class CodexAuditTests(CodexQuotaCase):
         with mock.patch("os.lstat", side_effect=inspect):
             self.assertEqual(mon._scan_ephemeral_tasks_locked(self.now, force=True), [])
 
+        # The scan checks each level once, so a link at any of them has to hide what is below it.
+        for link in (path.parent.parent.parent, path.parent, path):
+            def reparse(component, link=link):
+                st = original(component)
+                if Path(component) == link:
+                    return SimpleNamespace(st_mode=st.st_mode, st_file_attributes=0x400, st_mtime=st.st_mtime, st_size=st.st_size)
+                return st
+            with self.subTest(link=link.name), mock.patch("os.lstat", side_effect=reparse):
+                items = mon._scan_ephemeral_tasks_locked(self.now, force=True)
+                self.assertNotIn(4200, [row["total_tokens"] for row in items])
+
 
 if __name__ == "__main__":
     unittest.main()

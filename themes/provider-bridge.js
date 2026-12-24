@@ -52,6 +52,9 @@
   const REORDER_MS = 60000;
   const MAX_REFETCH = 8;
   const snapshotKey = (provider, range) => provider + "|" + range;
+  // Last snapshot of every provider and range. Unlike snapshotCache it survives a switch, so a tab that was
+  // open before (or preloaded) is painted at once while its fresh snapshot is on the way.
+  const lastSeen = new Map();
   // Keeps counting when the wall clock is wrong or changes.
   const nowMono = () => typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
 
@@ -90,6 +93,7 @@
     }
     if (Array.isArray(snap.conversations)) {
       snapshotCache.set(key, { text, snap, replay: replay || !!snapshotCache.get(key)?.replay });
+      if (snap.activeProvider) lastSeen.set(key, { text, snap });
     }
     return { status: "ok", snap };
   }
@@ -117,6 +121,29 @@
     renderedProvider = activeProvider;
     syncSwitchingFlag();
     schedulePolish();
+    schedulePreload();
+  }
+
+  // Loads the tabs that were not opened yet, one by one while the page is idle, so their first click is instant too.
+  let preloadScheduled = false;
+  function schedulePreload() {
+    if (preloadScheduled || typeof window.requestIdleCallback !== "function") return;
+    preloadScheduled = true;
+    setTimeout(() => window.requestIdleCallback(async () => {
+      for (const provider of visibleProviders.filter(id => VALID_PROVIDERS.includes(id))) {
+        const range = lastRange, key = snapshotKey(provider, range);
+        if (provider === activeProvider || lastSeen.has(key)) continue;
+        try {
+          const res = await nativeFetch(`/api/snapshot?range=${encodeURIComponent(range)}&provider=${encodeURIComponent(provider)}`,
+            { cache: "no-store", headers: { "X-TM-Provider": provider } });
+          const text = res.ok ? await res.text() : "";
+          const snap = text ? JSON.parse(text) : null;
+          if (snap?.activeProvider === provider && Array.isArray(snap.conversations) && !lastSeen.has(key)) {
+            lastSeen.set(key, { text, snap });
+          }
+        } catch { /* The tab loads on its first click instead. */ }
+      }
+    }), 1200);
   }
 
   function parseRelativeUrl(input) {
@@ -959,6 +986,13 @@ border-bottom:1px dotted currentColor;cursor:pointer}
     return req;
   }
 
+  function paintLastSeen(provider) {
+    for (const stream of Array.from(activeStreams)) {
+      const held = lastSeen.get(snapshotKey(provider, stream.range));
+      if (held) stream.emitSnapshot(held.text, held.snap);
+    }
+  }
+
   function setProvider(provider) {
     const next = isKnownProvider(provider) ? provider : "antigravity";
     const changed = next !== activeProvider;
@@ -979,7 +1013,12 @@ border-bottom:1px dotted currentColor;cursor:pointer}
     try {
       window.dispatchEvent(new CustomEvent("tm:provider-changed", { detail: { provider: next, seq } }));
     } catch { /* ignore */ }
-    const promise = pushSnapshotForProvider(next, seq, changed);
+    if (changed) paintLastSeen(next);
+    // Rows painted now can be clicked before the fresh snapshot arrives, so a docked inspector follows this
+    // paint and not the later one, which would replace the user's choice.
+    const painted = changed && !isSwitching();
+    if (painted) syncDockedInspector(seq, next);
+    const promise = pushSnapshotForProvider(next, seq, changed && !painted);
     schedulePolish();
     return promise;
   }
@@ -1086,6 +1125,121 @@ border-bottom:1px dotted currentColor;cursor:pointer}
   } else {
     startObserver();
   }
+
+  // While the page scrolls, every table row that passes under a resting pointer would start its hover style and
+  // repaint. Rows ignore the pointer until the scroll ends or the pointer really moves.
+  let scrollTimer = 0;
+  function endScroll() {
+    clearTimeout(scrollTimer);
+    scrollTimer = 0;
+    document.documentElement.classList.remove("tm-scrolling");
+  }
+  document.addEventListener("scroll", () => {
+    if (window.__agDndDragging) return;
+    if (scrollTimer) clearTimeout(scrollTimer);
+    else {
+      ensureStyle("tmScrollCss", ".tm-scrolling tbody{pointer-events:none}");
+      document.documentElement.classList.add("tm-scrolling");
+    }
+    scrollTimer = setTimeout(endScroll, 100);
+  }, { capture: true, passive: true });
+  // A press right after scrolling still lands on the table instead of the row. Hand its click to the row.
+  let pressedRowPart = null;
+  document.addEventListener("pointerdown", event => {
+    pressedRowPart = null;
+    if (!scrollTimer) return;
+    endScroll();
+    const part = document.elementFromPoint(event.clientX, event.clientY);
+    if (part !== event.target && part?.closest("tbody")) pressedRowPart = part;
+  }, { capture: true, passive: true });
+  document.addEventListener("click", event => {
+    const part = pressedRowPart;
+    if (!part || !event.isTrusted) return;
+    pressedRowPart = null;
+    if (!part.isConnected || event.target === part || !event.target.contains(part)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    part.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: event.clientX, clientY: event.clientY }));
+  }, true);
+  // Chrome also sends mouse moves without movement when the content moves under the pointer.
+  document.addEventListener("mousemove", event => {
+    if (scrollTimer && (event.movementX || event.movementY)) endScroll();
+  }, { capture: true, passive: true });
+
+  // Themes render to HTML strings. These helpers apply only what changed, so a live update does not rebuild
+  // (and lay out again) thousands of nodes while the user scrolls.
+  const listHtml = new WeakMap(), rowSource = new WeakMap();
+
+  // True when el still shows html. A changed field or an inline rename box counts as a difference.
+  function unchanged(el, html) {
+    const fields = () => el.querySelectorAll("input,select,textarea");
+    const known = listHtml.get(el);
+    const same = known?.html === html && el.childElementCount > 0 && known.fields === fields().length &&
+      Array.from(el.querySelectorAll("select")).every(sel => {
+        const initial = Array.from(sel.options).findIndex(option => option.defaultSelected);
+        return sel.selectedIndex === Math.max(0, initial);
+      });
+    if (!same) {
+      // The caller writes html right after this call.
+      const entry = { html, fields: -1 };
+      listHtml.set(el, entry);
+      queueMicrotask(() => { entry.fields = fields().length; });
+    }
+    return same;
+  }
+
+  function patchRows(tbody, html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const next = Array.from(template.content.children);
+    const describeRow = row => ({
+      html: row.outerHTML,
+      key: Array.from(row.attributes).filter(a => a.name.startsWith("data-") && a.value.length > 7).map(a => a.name + "=" + a.value).join("|"),
+      attrs: Array.from(row.attributes, a => [a.name, a.value]),
+      cells: Array.from(row.children, cell => cell.outerHTML)
+    });
+    const byHtml = new Map(), byKey = new Map();
+    const push = (map, key, row) => { if (map.has(key)) map.get(key).push(row); else map.set(key, [row]); };
+    for (const row of Array.from(tbody.children)) {
+      const source = rowSource.get(row);
+      // Rows written by anyone else are replaced.
+      if (!source) { row.remove(); continue; }
+      push(byHtml, source.html, row);
+      if (source.key) push(byKey, source.key, row);
+    }
+    const sources = next.map(describeRow), used = new Set();
+    const take = (map, key) => {
+      const row = map.get(key)?.find(candidate => !used.has(candidate));
+      if (row) used.add(row);
+      return row;
+    };
+    const rows = sources.map(source => take(byHtml, source.html));
+    sources.forEach((source, i) => {
+      if (rows[i]) return;
+      const row = source.key ? take(byKey, source.key) : null;
+      const old = row && rowSource.get(row);
+      if (!row || old.cells.length !== source.cells.length || row.children.length !== source.cells.length) {
+        rows[i] = next[i];
+      } else {
+        for (const [name] of old.attrs) if (!source.attrs.some(a => a[0] === name)) row.removeAttribute(name);
+        for (const [name, value] of source.attrs) if (row.getAttribute(name) !== value) row.setAttribute(name, value);
+        const fresh = Array.from(next[i].children);
+        source.cells.forEach((cell, n) => { if (cell !== old.cells[n]) row.children[n].replaceWith(fresh[n]); });
+        rows[i] = row;
+      }
+      rowSource.set(rows[i], source);
+    });
+    const keep = new Set(rows);
+    for (const row of Array.from(tbody.children)) if (!keep.has(row)) row.remove();
+    let at = tbody.firstElementChild;
+    for (const row of rows) {
+      if (row === at) at = at.nextElementSibling;
+      else tbody.insertBefore(row, at);
+    }
+    for (const node of Array.from(tbody.childNodes)) if (node.nodeType === 3) node.remove();
+  }
+
+  window.TM_DOM = { unchanged, patchRows };
 
   window.__TM_BRIDGE = {
     __loaded: true,

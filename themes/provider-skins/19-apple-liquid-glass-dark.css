@@ -134,8 +134,6 @@
 
 [data-tm-theme="19"] .tm-page[data-tm-view] .tm-section {
   background: var(--glass-shell);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--td-r-shell);
   box-shadow: var(--rim-specular), var(--shadow-shell);

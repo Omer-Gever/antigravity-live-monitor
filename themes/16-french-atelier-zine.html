@@ -2058,7 +2058,7 @@
           const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
           const canDelete = wu.accounts.length > 1;
 
-          deckEl.innerHTML = wu.accounts.map((acc, index) => {
+          const cardsHtml = wu.accounts.map((acc, index) => {
             const lotNo = String(index + 1).padStart(2, "0");
             const w5 = acc.last5h || {};
             const w7 = acc.last7d || {};
@@ -2147,75 +2147,79 @@
               '</div>' +
             '</article>';
           }).join("");
+          // Live updates rarely change the cards, so rebuild them only when their markup differs.
+          if (!(window.TM_DOM && window.TM_DOM.unchanged(deckEl, cardsHtml)) || force) {
+            deckEl.innerHTML = cardsHtml;
 
-          deckEl.querySelectorAll("[data-plan-sel]").forEach((sel) => {
-            sel.addEventListener("change", async () => {
-              const accId = sel.dataset.planSel;
-              const plan = sel.value;
-              if (plan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
-              await postJson("/api/accounts/update", { accountId: accId, plan });
+            deckEl.querySelectorAll("[data-plan-sel]").forEach((sel) => {
+              sel.addEventListener("change", async () => {
+                const accId = sel.dataset.planSel;
+                const plan = sel.value;
+                if (plan !== "custom" && state.editingLimitAccId === accId) state.editingLimitAccId = null;
+                await postJson("/api/accounts/update", { accountId: accId, plan });
+              });
             });
-          });
 
-          deckEl.querySelectorAll("[data-rename-inp]").forEach((inp) => {
-            inp.focus();
-            inp.select();
-            inp.addEventListener("keydown", async (ev) => {
-              if (ev.key === "Enter") {
-                const name = inp.value.trim();
-                const accId = inp.dataset.renameInp;
-                state.renamingAccId = null;
-                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
-                else renderApothecaryAccounts(state.snapshot, true);
-              } else if (ev.key === "Escape") {
-                state.renamingAccId = null;
-                renderApothecaryAccounts(state.snapshot, true);
-              }
+            deckEl.querySelectorAll("[data-rename-inp]").forEach((inp) => {
+              inp.focus();
+              inp.select();
+              inp.addEventListener("keydown", async (ev) => {
+                if (ev.key === "Enter") {
+                  const name = inp.value.trim();
+                  const accId = inp.dataset.renameInp;
+                  state.renamingAccId = null;
+                  if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                  else renderApothecaryAccounts(state.snapshot, true);
+                } else if (ev.key === "Escape") {
+                  state.renamingAccId = null;
+                  renderApothecaryAccounts(state.snapshot, true);
+                }
+              });
             });
-          });
 
-          deckEl.querySelectorAll("[data-act]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
-              const act = btn.dataset.act;
-              const accId = btn.dataset.acc;
-              if (act === "switch") {
-                await postJson("/api/accounts/switch", { accountId: accId });
-              } else if (act === "start-rename") {
-                state.renamingAccId = accId;
-                renderApothecaryAccounts(state.snapshot, true);
-              } else if (act === "save-rename") {
-                const inp = deckEl.querySelector('[data-rename-inp="' + CSS.escape(accId) + '"]');
-                const name = inp ? inp.value.trim() : "";
-                state.renamingAccId = null;
-                if (name) await postJson("/api/accounts/update", { accountId: accId, name });
-                else renderApothecaryAccounts(state.snapshot, true);
-              } else if (act === "ask-del") {
-                state.confirmDeleteAccId = accId;
-                renderApothecaryAccounts(state.snapshot, true);
-              } else if (act === "cancel-del") {
-                state.confirmDeleteAccId = null;
-                renderApothecaryAccounts(state.snapshot, true);
-              } else if (act === "confirm-del") {
-                state.confirmDeleteAccId = null;
-                await postJson("/api/accounts/delete", { accountId: accId });
-              } else if (act === "toggle-limits") {
-                state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
-                renderApothecaryAccounts(state.snapshot, true);
-              } else if (act === "save-limits") {
-                const box = deckEl.querySelector('[data-limit-box="' + CSS.escape(accId) + '"]');
-                const l5 = parseTokenLimit(box && box.querySelector("[data-lim5]") ? box.querySelector("[data-lim5]").value : "");
-                const l7 = parseTokenLimit(box && box.querySelector("[data-lim7]") ? box.querySelector("[data-lim7]").value : "");
-                if (!l5 && !l7) return;
-                const payload = { accountId: accId, plan: "custom" };
-                if (l5) payload.limit5h = l5;
-                if (l7) payload.limit7d = l7;
-                state.editingLimitAccId = null;
-                await postJson("/api/accounts/update", payload);
-              }
+            deckEl.querySelectorAll("[data-act]").forEach((btn) => {
+              btn.addEventListener("click", async () => {
+                const act = btn.dataset.act;
+                const accId = btn.dataset.acc;
+                if (act === "switch") {
+                  await postJson("/api/accounts/switch", { accountId: accId });
+                } else if (act === "start-rename") {
+                  state.renamingAccId = accId;
+                  renderApothecaryAccounts(state.snapshot, true);
+                } else if (act === "save-rename") {
+                  const inp = deckEl.querySelector('[data-rename-inp="' + CSS.escape(accId) + '"]');
+                  const name = inp ? inp.value.trim() : "";
+                  state.renamingAccId = null;
+                  if (name) await postJson("/api/accounts/update", { accountId: accId, name });
+                  else renderApothecaryAccounts(state.snapshot, true);
+                } else if (act === "ask-del") {
+                  state.confirmDeleteAccId = accId;
+                  renderApothecaryAccounts(state.snapshot, true);
+                } else if (act === "cancel-del") {
+                  state.confirmDeleteAccId = null;
+                  renderApothecaryAccounts(state.snapshot, true);
+                } else if (act === "confirm-del") {
+                  state.confirmDeleteAccId = null;
+                  await postJson("/api/accounts/delete", { accountId: accId });
+                } else if (act === "toggle-limits") {
+                  state.editingLimitAccId = state.editingLimitAccId === accId ? null : accId;
+                  renderApothecaryAccounts(state.snapshot, true);
+                } else if (act === "save-limits") {
+                  const box = deckEl.querySelector('[data-limit-box="' + CSS.escape(accId) + '"]');
+                  const l5 = parseTokenLimit(box && box.querySelector("[data-lim5]") ? box.querySelector("[data-lim5]").value : "");
+                  const l7 = parseTokenLimit(box && box.querySelector("[data-lim7]") ? box.querySelector("[data-lim7]").value : "");
+                  if (!l5 && !l7) return;
+                  const payload = { accountId: accId, plan: "custom" };
+                  if (l5) payload.limit5h = l5;
+                  if (l7) payload.limit7d = l7;
+                  state.editingLimitAccId = null;
+                  await postJson("/api/accounts/update", payload);
+                }
+              });
             });
-          });
 
-          attachAtelierAccountDnd(deckEl);
+            attachAtelierAccountDnd(deckEl);
+          }
         }
 
         const syncSel = $("syncAccSelect");
@@ -2383,7 +2387,7 @@
           };
         }
 
-        tbody.innerHTML = filtered.map((c) => {
+        const rowsHtml = filtered.map((c) => {
           const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
           const isExp = hasKids && state.expandedIds.has(c.id);
           const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
@@ -2464,6 +2468,8 @@
 
           return parentRow + ownRow + childRows;
         }).join("");
+        if (window.TM_DOM) window.TM_DOM.patchRows(tbody, rowsHtml);
+        else tbody.innerHTML = rowsHtml;
       }
 
       function findConv(convId) {

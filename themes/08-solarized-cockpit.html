@@ -1791,7 +1791,7 @@
       const stripEl = $("accountStrip");
       const isDraggingAcc = Boolean(window.AccountDnd && window.AccountDnd.isDragging());
       if (!isDraggingAcc) {
-        stripEl.innerHTML = wu.accounts.map((acc) => {
+        const cardsHtml = wu.accounts.map((acc) => {
           const p5 = Math.max(0, Math.min(100, Number(acc.last5h?.remainPct ?? 100)));
           const p7 = Math.max(0, Math.min(100, Number(acc.last7d?.remainPct ?? 100)));
           const isFocused = acc.id === state.focusedAccId;
@@ -1805,21 +1805,25 @@
               : `<button class="strip-switch-btn" data-quick-switch="${esc(acc.id)}" type="button">Aktif Yap</button>`}
           </div>`;
         }).join("");
+        // Live updates rarely change the cards, so rebuild them only when their markup differs.
+        if (!(window.TM_DOM && window.TM_DOM.unchanged(stripEl, cardsHtml)) || force) {
+          stripEl.innerHTML = cardsHtml;
 
-        stripEl.querySelectorAll("[data-focus-acc]").forEach((el) => {
-          el.addEventListener("click", (e) => {
-            const sw = e.target.closest("[data-quick-switch]");
-            if (sw) {
-              e.stopPropagation();
-              postJson("/api/accounts/switch", { accountId: sw.dataset.quickSwitch });
-              return;
-            }
-            state.focusedAccId = el.dataset.focusAcc;
-            state.confirmDeleteAccId = null;
-            state.renamingAccId = null;
-            renderAccountDeck(state.snapshot, true);
+          stripEl.querySelectorAll("[data-focus-acc]").forEach((el) => {
+            el.addEventListener("click", (e) => {
+              const sw = e.target.closest("[data-quick-switch]");
+              if (sw) {
+                e.stopPropagation();
+                postJson("/api/accounts/switch", { accountId: sw.dataset.quickSwitch });
+                return;
+              }
+              state.focusedAccId = el.dataset.focusAcc;
+              state.confirmDeleteAccId = null;
+              state.renamingAccId = null;
+              renderAccountDeck(state.snapshot, true);
+            });
           });
-        });
+        }
       }
       attachAccountDnd(stripEl);
 
@@ -2216,7 +2220,7 @@
         };
       };
 
-      tbody.innerHTML = filtered.map((c) => {
+      const rowsHtml = filtered.map((c) => {
         const hasKids = Boolean(c.hasChildren && c.children && c.children.length > 0);
         const isExp = hasKids && state.expandedIds.has(c.id);
         const m = hasKids && c.cumulativeMetrics ? c.cumulativeMetrics : c.metrics;
@@ -2289,6 +2293,8 @@
 
         return mainTr + selfTr + kidTrs;
       }).join("");
+      if (window.TM_DOM) window.TM_DOM.patchRows(tbody, rowsHtml);
+      else tbody.innerHTML = rowsHtml;
     }
 
     function findConv(convId) {

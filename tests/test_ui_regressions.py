@@ -570,6 +570,25 @@ class ProviderBridgeTests(UiScenarioCase):
           assert.equal(theme.painted.at(-1), "codex@101");
         """)
 
+    def test_a_tab_seen_before_is_painted_before_its_new_snapshot_arrives(self) -> None:
+        self.run_js(r"""
+          const page = nativePage(), { theme, bridge } = page;
+          theme.resume();
+          page.liveStream().send(nativeSnapshot("antigravity", 100));
+          bridge.setProvider("codex");
+          assert.equal(theme.painted.at(-1), "antigravity@100", "an unseen tab has to wait");
+          page.respond(page.requests.at(-1), nativeSnapshot("codex", 101));
+          await flush();
+
+          bridge.setProvider("antigravity");
+          assert.equal(theme.painted.at(-1), "antigravity@100", "painted in the same task as the click");
+          assert.equal(bridge.isSwitching(), false);
+          assert.match(page.requests.at(-1).url, /provider=antigravity/);
+          page.respond(page.requests.at(-1), nativeSnapshot("antigravity", 102));
+          await flush();
+          assert.deepEqual(theme.painted, ["antigravity@100", "codex@101", "antigravity@100", "antigravity@102"]);
+        """)
+
     def test_f11_double_switch_never_delivers_the_other_provider(self) -> None:
         self.run_js(r"""
           const page = nativePage(), { theme, bridge, requests } = page;

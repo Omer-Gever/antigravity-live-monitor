@@ -2364,7 +2364,7 @@
         const planById = Object.fromEntries(plans.map((p) => [p.id, p]));
         const canDelete = wu.accounts.length > 1;
 
-        grid.innerHTML = wu.accounts.map((acc, index) => {
+        const cardsHtml = wu.accounts.map((acc, index) => {
           const w5 = acc.last5h || {};
           const w7 = acc.last7d || {};
           const p5 = Math.max(0, Math.min(100, Number(w5.remainPct ?? 100)));
@@ -2457,6 +2457,9 @@
             </div>
           </article>`;
         }).join("");
+        // Live updates rarely change the cards, so rebuild them only when their markup differs.
+        if (!(window.TM_DOM && window.TM_DOM.unchanged(grid, cardsHtml)) || forceGridRender) {
+          grid.innerHTML = cardsHtml;
 
         if (window.AccountDnd && typeof window.AccountDnd.attach === "function") {
           window.AccountDnd.attach(grid, {
@@ -2563,6 +2566,7 @@
             }
           });
         });
+        }
       }
 
       renderQuotaControls(wu);
@@ -2898,7 +2902,8 @@
 
       if (state.lastTableHtml !== newTableHtml) {
         state.lastTableHtml = newTableHtml;
-        tbody.innerHTML = newTableHtml;
+        if (window.TM_DOM) window.TM_DOM.patchRows(tbody, newTableHtml);
+        else tbody.innerHTML = newTableHtml;
       }
     }
 

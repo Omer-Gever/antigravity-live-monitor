@@ -21,6 +21,10 @@ Bu klasör, **Token Monitor (`v3.1.0`)** (Google Antigravity + OpenAI Codex CLI 
    - `transcript.jsonl` dosyaları byte-offset (`offset`, `size`, `mtime_ns`) ile artımlı okunur; değişmemiş dosyalar tekrar okunmaz.
    - Büyük `GENERIC` araç çıktılarında ağır `json.loads` çağrısı hızlı ön-filtre ile atlanır.
    - 7 günlük kota taraması ve klasör taraması önbelleklenir (`_window_cache`, `_recent_disk_ids`).
+   - Sık çalışan taramalarda (`_scan_ephemeral_tasks_locked`) her yol için `_inspect_local` çağrılmaz: kök bir kez tam denetlenir, alt düzeyler `_lstat_child` ile yalnız kendi bileşeni için denetlenir. Dosya açma her zaman `_open_local_file` üzerinden kalır.
+   - Aynı aralık için anlık görüntü aynı anda tek kez üretilir (`_snapshot_build_locks`); bu kilit her zaman `self._lock`'tan önce alınır.
+   - Arayüz canlı veride tüm listeyi yeniden yazmaz: tablo satırları `TM_DOM.patchRows`, hesap kartları `TM_DOM.unchanged` ile güncellenir. Sekme geçişi son bilinen veriyi aynı anda çizer, tazesi arkadan gelir (`lastSeen`).
+   - `backdrop-filter` yalnız kayan içeriğin üstünde yüzen yüzeylerde kullanılır; `background-attachment: fixed` kullanılmaz (yerine `body::before` sabit katmanı).
 4. **Kalıcı Veri Güvenliği (`accounts.json`):**
    - Kullanıcının hesap profilleri (varsayılan 4, 1–16 arası dinamik), hesap isimleri, seçili arayüz teması (`uiTheme`), arayüz dili (`uiLang`: `"tr"` varsayılan | `"en"`), otomatik başlatma tercihi (`autoStart`), geçiş zaman damgaları (`switches`) ve girdiği kota gözlemleri (`observations`) `accounts.json` içinde saklanır.
    - Kod güncellemelerinde, tema veya dil değişimlerinde ya da yeniden başlatmalarda `accounts.json` içindeki hesap ve gözlem verileri **asla sıfırlanmaz veya ezilmez**.
