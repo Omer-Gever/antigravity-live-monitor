@@ -25,4 +25,4 @@ nohup python3 "${DIR}/server.py" --port "${PORT}" >/dev/null 2>&1 &
 python3 -c "import socket,time; [time.sleep(0.15) for _ in range(80) if (lambda s: (s.settimeout(0.2), r:=s.connect_ex(('127.0.0.1', ${PORT})), s.close(), r!=0)[-1])(socket.socket())]" >/dev/null 2>&1 || true
 
 open_url
-echo "Antigravity Live Monitor running at ${URL}"
+echo "Token Monitor running at ${URL}"

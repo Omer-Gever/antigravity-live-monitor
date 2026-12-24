@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Antigravity Live Monitor — Zero-Token Chat & Token Tracker Backend.
+Token Monitor — Zero-Token Chat & Token Tracker Backend.
 
 Reads:
   1. Local Antigravity ConversationService (HTTP+JSON) when ANTIGRAVITY_LS_ADDRESS
@@ -8725,7 +8725,7 @@ class MonitorEngine:
                     f"$s.WorkingDirectory = {_ps_quote(str(APP_DIR.resolve()))}; "
                     f"$s.IconLocation = {_ps_quote(ico_loc)}; "
                     "$s.WindowStyle = 7; "
-                    "$s.Description = 'Antigravity Live Monitor (Arka Plan Sunucusu)'; "
+                    "$s.Description = 'Token Monitor (Arka Plan Sunucusu)'; "
                     "$s.Save()"
                 )
                 creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -8764,7 +8764,7 @@ class MonitorEngine:
                 desktop = (
                     "[Desktop Entry]\n"
                     "Type=Application\n"
-                    "Name=Antigravity Live Monitor\n"
+                    "Name=Token Monitor\n"
                     "Comment=Zero-Token Chat & Token Telemetry Server\n"
                     f'Exec="{sys.executable}" "{server_py}" --port {port}\n'
                     f"Path={APP_DIR.resolve()}\n"

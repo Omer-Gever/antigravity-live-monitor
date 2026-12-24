@@ -181,8 +181,8 @@ Both **Google Antigravity** and **Claude Code** include Plan-Normalized OLS quot
 ## Quick Start
 
 ```bash
-git clone https://github.com/Omer-Gever/antigravity-live-monitor.git
-cd antigravity-live-monitor
+git clone https://github.com/Omer-Gever/token-monitor.git
+cd token-monitor
 ```
 
 ### Windows
