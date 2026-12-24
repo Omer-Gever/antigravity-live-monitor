@@ -401,7 +401,7 @@
     "Hesap değiştirdiğinde ilgili karttan": "When switching accounts, click",
     "Hesap değiştirdiğinizde ilgili karttan": "When switching accounts, click",
     "Hesap geçişinde ilgili hücreden": "When switching accounts, run",
-    "Bir hesaba tıklayarak detaylarını açın veya": "Click an account for details or use",
+    "Bir hesaba tıklayarak detaylarını açın": "Click an account for details",
     "seçilir (Claude turları hariç)": "(Claude turns excluded)",
     "profil kayıtlı · 5 saatlik ve 7 günlük kota büretleri)": "profiles registered · 5-hour & 7-day quota burettes)",
     "imi ana sohbet ile bağlı tüm alt ajanların toplamını gösterir.": "marks the combined total of main chat + all linked subagents.",

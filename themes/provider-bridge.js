@@ -596,7 +596,10 @@
   }
 
   // width:0 with min-width:100% fills the card without widening it, also in the pill row of theme 08.
-  const CARD_CSS = `.tm-codex-freshness.tm-native-freshness{display:block;box-sizing:border-box;flex:0 0 auto;width:0;min-width:100%;
+  // Hints about Gemini turns say nothing about Codex and Claude. In theme 06 the hint shares its row with a button.
+  const CARD_CSS = `html:is([data-tm-active-provider="codex"],[data-tm-active-provider="claude"]) [data-tm-only="antigravity"]{display:none!important}
+[data-tm-only="antigravity"] + #toggleAddAccBtn{margin-left:auto}
+.tm-codex-freshness.tm-native-freshness{display:block;box-sizing:border-box;flex:0 0 auto;width:0;min-width:100%;
 margin:0;font-size:10.5px;line-height:1.4;font-variant-numeric:tabular-nums;text-align:start;white-space:normal;overflow-wrap:anywhere;opacity:.8}
 .acc-pill-strip:has(> :is(.tm-native-freshness,.tm-native-switch)){flex-wrap:wrap}
 .tm-native-switch{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;box-sizing:border-box;flex:0 0 auto;width:0;min-width:100%;

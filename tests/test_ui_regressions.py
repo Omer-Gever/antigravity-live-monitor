@@ -7,6 +7,7 @@ temporary file is involved, and all account names and identifiers are made up.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -952,6 +953,30 @@ class SharedViewTests(UiScenarioCase):
           assert.equal(source({ observationCount: 2, hasLearnedLimit: true }), "ols_learned");
           assert.equal(source({ observationCount: 4, pairCount: 3 }), "ols_learned");
         """)
+
+
+class ProviderHintTests(unittest.TestCase):
+    def test_gemini_hints_are_limited_to_antigravity(self) -> None:
+        # The same page also shows Codex and Claude, where a hint about Gemini turns makes no sense.
+        hints = [(path.name, line) for path in sorted((PROJECT_DIR / "themes").glob("[0-9]*.html"))
+                 for line in path.read_text(encoding="utf-8").splitlines() if "yeni gemini turlar" in line.lower()]
+        self.assertEqual(len(hints), 5)
+        lines = (PROJECT_DIR / "themes" / "06-brutalist-mono.html").read_text(encoding="utf-8")
+        self.assertIn('class="quota-subhead-note" data-tm-only="antigravity"', lines)
+        for name, line in hints:
+            if not name.startswith("06"):
+                self.assertIn('data-tm-only="antigravity"', line, name)
+        bridge = (PROJECT_DIR / "themes" / "provider-bridge.js").read_text(encoding="utf-8")
+        self.assertIn('[data-tm-active-provider="claude"]) [data-tm-only="antigravity"]{display:none!important}', bridge)
+
+    def test_theme_03_hides_the_calibration_bar_on_codex(self) -> None:
+        # The rule used to name a class that the theme does not have, so the bar stayed visible.
+        page = (PROJECT_DIR / "themes" / "03-bloomberg-terminal.html").read_text(encoding="utf-8")
+        skin = (PROJECT_DIR / "themes" / "provider-skins" / "03-bloomberg-terminal.css").read_text(encoding="utf-8")
+        rule = re.search(r'((?:html\[data-tm-active-provider="codex"\] [^{,]+,\s*)+[^{]+)\{\s*display: none;', skin).group(1)
+        for name in ("cmd-sync-bar", "learn-strip", "obs-drawer"):
+            self.assertIn(f'class="{name}"', page)
+            self.assertIn(f".{name}", rule)
 
 
 class SwitchCorrectionTests(UiScenarioCase):

@@ -1,4 +1,4 @@
-# <img src="assets/logo.svg" alt="Token Monitor" width="32" height="32" align="absmiddle" /> Token Monitor (`v3.2.0`)
+# <img src="assets/logo.svg" alt="Token Monitor" width="32" height="32" align="absmiddle" /> Token Monitor (`v3.2.1`)
 
 A zero-token, zero-dependency local web telemetry dashboard for monitoring **Google Antigravity**, **OpenAI Codex CLI**, and **Claude Code** side by side — tracking live sessions, Swarm workers, subagents, token usage, context growth, cross-provider call trees, and 5-hour / 7-day quota windows in real time.
 
@@ -29,7 +29,7 @@ Token Monitor never calls any LLM API. Every provider is tailed locally from dis
 
 ---
 
-## Core Architecture Highlights (`v3.2.0`)
+## Core Architecture Highlights (`v3.2.1`)
 
 - **Unified Native 20-Theme Architecture (`themes/provider-bridge.js`):**
   - Antigravity, Codex, and Claude do not use separate fallback pages. Every provider renders inside the **exact same native HTML/CSS DOM** of whichever of the 20 themes you choose — matching card sizing, typography, KPI strips, session tables, and Turn Inspector Drawers pixel for pixel.
@@ -229,7 +229,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 | `docs/provider-skins-spec.md` | Design and architectural specification for the 20 theme skins and multi-provider parity rules |
 | `docs/screenshots/` | Anonymized `1440×900` screenshots of built-in themes and the comparison gallery |
 | `drafts/` | Live 1-up / 2-up side-by-side comparison gallery (`drafts/index.html`) |
-| `tests/` | Automated Python unit & HTTP integration suite (171 tests across 5 modules: `test_claude_ols_and_parity.py`, `test_cross_runs.py`, `test_codex_quota.py`, `test_shared_accounts.py`, `test_ui_regressions.py`) and visual verification tooling (`tests/visual/`) using isolated temporary directories |
+| `tests/` | Automated Python unit & HTTP integration suite (173 tests across 5 modules: `test_claude_ols_and_parity.py`, `test_cross_runs.py`, `test_codex_quota.py`, `test_shared_accounts.py`, `test_ui_regressions.py`) and visual verification tooling (`tests/visual/`) using isolated temporary directories |
 | `assets/` | Custom vector/raster brand icons (`logo.svg`, `logo-mark-mono.svg`, `logo-192.png`, `logo-512.png`, `logo.ico`) |
 | `launch_app.pyw` | Standalone desktop app launcher and self-healing background supervisor (`--supervise`, `--status`, `--restart`, `--stop`) |
 | `install-desktop-app.bat` | One-click Windows installer creating the Desktop app shortcut with `assets/logo.ico` and enabling login autostart |
@@ -242,7 +242,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
 
 ## Türkçe Özet
 
-**Token Monitor (`v3.2.0`)**, **Google Antigravity**, **OpenAI Codex CLI** ve **Claude Code** oturumlarını, Swarm işçilerini, alt ajanları, çok yönlü çapraz sağlayıcı (cross-run) ağaçlarını ve 5 saatlik / 7 günlük kota durumlarını sıfır token tüketimiyle tek yerel panelde izleyen açık kaynak telemetri aracıdır.
+**Token Monitor (`v3.2.1`)**, **Google Antigravity**, **OpenAI Codex CLI** ve **Claude Code** oturumlarını, Swarm işçilerini, alt ajanları, çok yönlü çapraz sağlayıcı (cross-run) ağaçlarını ve 5 saatlik / 7 günlük kota durumlarını sıfır token tüketimiyle tek yerel panelde izleyen açık kaynak telemetri aracıdır.
 
 - **Üç Sağlayıcı, Tek Yerel Motor (0 Token, 0 Bağımlılık):**
   - **Google Antigravity (`~/.gemini/antigravity/brain`):** `transcript.jsonl` takibi (`transcript_full.jsonl` yedek okuyucu dahil), Swarm/alt ajan ağacı (`Σ`), 1–16 profil (**Pro `1×`**, **Ultra `5×`**, **Ultra `20×`**, **Özel**) ve Plan-Normalize OLS kota öğrenme motoru (`weighted-v2`).
@@ -250,7 +250,7 @@ Then open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or [http://127.0.0.1:8
   - **Claude Code (`~/.claude/projects`):** Oturumlar, alt ajan/sidechain kayıtları, 5dk/1s önbellek yazma, okuma ve düşünme token'ları, yerel `~/.claude.json` fiyat önbelleği, HTTP 429 `quotaLimits` kayıtlarından kesin `0% + resetsAt` çıkarımı ve **Pro (`1×`), Team (`3×`), Max `5×`, Enterprise (`10×`), Max `20×`, Özel** planları destekleyen **Claude Plan-Normalize OLS Tahmin Motoru**.
 - **20 Yerleşik Tema ile Piksel Birebir Birleşik Mimari & N-Yönlü Cross-Run Motoru:** Antigravity, Codex ve Claude ayrı taslaklarda değil, seçtiğiniz temanın (`01`..`20`, Apple Liquid Glass Açık/Koyu ve Apple Pro Studio dahil) **aynı yerel HTML/CSS arayüzünde** piksel birebir açılır. **Genel Bakış (`Overview`)** sekmesinde üç sağlayıcı eşit 1:1:1 kartlarla, çalışan süreçlerle ve kayıt defteri tabanlı (`ProviderCrossSpec` / `PROVIDER_REGISTRY`) **N-yönlü Cross-Run** motoruyla (`Net / Ağırlıklı / Ham`, 4./N. sağlayıcı genişletilebilirlik sözleşmesi, 20 temanın tamamında simetrik `→` / `←` rozetleri) listelenir.
 - **%100 Çevrimdışı Ortak Hesap (`Account Sharing`) Kontrolü & OLS İzolasyonu:** `⚙` AI Kaynakları penceresinde her hesap için 3 konumlu **Hesap Paylaşımı** ayarı (`Otomatik | Ortak | Tek Kişilik`), kanıt eşikli harici kullanım tespiti, ortak hesapların Antigravity ve Claude OLS öğrenme havuzundan izolasyonu ve muhafazakâr `≤ XX%` üst sınır gösterimi sunulur.
-- **Otomatik Doğrulama Paketi:** 5 izole test modülünde (`tests/test_*.py`) toplam **171 otomatik birim ve entegrasyon testi**.
+- **Otomatik Doğrulama Paketi:** 5 izole test modülünde (`tests/test_*.py`) toplam **173 otomatik birim ve entegrasyon testi**.
 - **Otomatik Algılama ve Manuel Klasör Desteği (Sağlayıcı Görünmezse Ne Yapmalı?):**
   1. **Arayüzden `⚙` Kaynaklar Penceresi:** Üst çubukta `TR | EN` yanındaki **`⚙`** simgesine tıklayın; yerel klasör veya Windows WSL yolu (`\\wsl.localhost\<distro>\home\...`) yapıştırın ve görünürlüğü **`Otomatik` / `Göster` / `Gizle`** olarak ayarlayın (`accounts.json` içine kaydedilir; ağ SMB/UNC yolları güvenlik için engellenir). Tek sağlayıcı görünürse sekme çubuğu otomatik gizlenir.
   2. **Komut Satırı Bayrakları:** `--brain-dir`, `--codex-dir`, `--claude-dir`.

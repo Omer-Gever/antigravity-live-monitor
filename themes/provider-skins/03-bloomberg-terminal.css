@@ -767,7 +767,8 @@
 
 /* ── Round 3: Codex Read-Only Plan Select + Clean Cal Hide + Strict 1:1:1 Overview ── */
 html[data-tm-active-provider="codex"] .learn-strip,
-html[data-tm-active-provider="codex"] .cal-strip,
+html[data-tm-active-provider="codex"] .cmd-sync-bar,
+html[data-tm-active-provider="codex"] .obs-drawer,
 html[data-tm-active-provider="codex"] .acc-plan-strip .tm-dim {
   display: none;
 }
