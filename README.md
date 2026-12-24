@@ -4,7 +4,13 @@ A zero-token, zero-dependency local web telemetry dashboard for monitoring **Goo
 
 All three providers render inside the **exact same 20 built-in native UI architectures** (including macOS Tahoe Apple Liquid Glass Light & Dark and Apple Pro Studio), with live **Turkish / English (`TR | EN`)** language switching, zero-lag **`ⓘ` parameter tooltips**, 60fps drag-and-drop profile card reordering, and an equal 1:1:1 **Overview** tab (`Görünüm` / `View` menu & `Alt+1`..`Alt+9`).
 
-![Token Monitor — 20 Live UI Themes Demo](docs/demo.gif)
+![Token Monitor — overview, provider tabs, turn inspector and themes](docs/demo.gif)
+
+| Overview | Codex | Claude Code |
+| :---: | :---: | :---: |
+| ![Overview tab](docs/screenshots/tab-overview.png) | ![Codex tab](docs/screenshots/tab-codex.png) | ![Claude tab](docs/screenshots/tab-claude.png) |
+
+<sub>All screenshots and the demo show the real app running on made-up sample sessions.</sub>
 
 > **Bilingual UI (`TR | EN`):** The dashboard defaults to **Turkish (`tr`)** and switches instantaneously to **English (`en`)** without reloading via the top-bar **`TR | EN`** toggle (persisted in `accounts.json` as `uiLang`, `ag_lang` cookie, and `localStorage`). Backend, APIs, theme switching, and launchers run natively on **Windows, macOS, and Linux**.
 
@@ -124,8 +130,10 @@ Every theme connects to the same provider-projected `/api/snapshot` + `/api/even
 | ![10 Japanese Washi](docs/screenshots/10-japanese-washi.png) | ![11 Apollo FIDO](docs/screenshots/11-nasa-apollo-fido.png) | ![12 Edward Tufte](docs/screenshots/12-tufte-sparkline.png) |
 | **13 · Dessau Bauhaus (`13-bauhaus-atelier`)** | **14 · E-Ink Carta (`14-eink-carta`)** | **15 · Industrial SCADA (`15-scada-isometric`)** |
 | ![13 Dessau Bauhaus](docs/screenshots/13-bauhaus-atelier.png) | ![14 E-Ink Carta](docs/screenshots/14-eink-carta.png) | ![15 Industrial SCADA](docs/screenshots/15-scada-isometric.png) |
-| **16 · Paris Atelier (`16-french-atelier-zine`)** | **17 · NeXTSTEP Workstation (`17-amiga-workstation`)** | **Side-by-Side Comparison (`/drafts`)** |
-| ![16 Paris Atelier](docs/screenshots/16-french-atelier-zine.png) | ![17 NeXTSTEP Workstation](docs/screenshots/17-amiga-workstation.png) | ![Comparison Gallery](docs/screenshots/gallery-comparison.png) |
+| **16 · Paris Atelier (`16-french-atelier-zine`)** | **17 · NeXTSTEP Workstation (`17-amiga-workstation`)** | **18 · Apple Liquid Glass (`18-apple-liquid-glass`)** |
+| ![16 Paris Atelier](docs/screenshots/16-french-atelier-zine.png) | ![17 NeXTSTEP Workstation](docs/screenshots/17-amiga-workstation.png) | ![18 Apple Liquid Glass](docs/screenshots/18-apple-liquid-glass.png) |
+| **19 · Apple Liquid Glass Dark (`19-apple-liquid-glass-dark`)** | **20 · Apple Pro Studio (`20-apple-pro-studio`)** | **Side-by-Side Comparison (`/drafts`)** |
+| ![19 Apple Liquid Glass Dark](docs/screenshots/19-apple-liquid-glass-dark.png) | ![20 Apple Pro Studio](docs/screenshots/20-apple-pro-studio.png) | ![Comparison Gallery](docs/screenshots/gallery-comparison.png) |
 
 ### Switching & Persisting Themes & Language
 - **In-App Top Bar:** Click **`Görünüm: <Theme> ▾`** (or **`View: <Theme> ▾`**) to pick from all 20 themes directly, click **`TR | EN`** to switch language live without reloading, and click **`⚙`** to configure provider folders and visibility.

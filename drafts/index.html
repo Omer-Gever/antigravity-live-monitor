@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Token Monitor — Tema Galerisi (01–19)</title>
+  <title>Token Monitor — Tema Galerisi (01–20)</title>
   <style>
     *, *::before, *::after {
       box-sizing: border-box;
@@ -293,7 +293,7 @@
       line-height: 1.4;
     }
 
-    /* 19-THEME DIRECT SCROLLABLE RAIL */
+    /* 20-THEME DIRECT SCROLLABLE RAIL */
     .tab-rail {
       display: flex;
       flex-wrap: nowrap;
@@ -766,7 +766,7 @@
     <header class="switcher-header" id="switcherHeader">
       <div class="utility-row">
         <div class="brand-cluster">
-          <span class="brand-mark" id="brandMark">Antigravity Galeri</span>
+          <span class="brand-mark" id="brandMark">Token Monitor Galeri</span>
           <span class="divider-v" aria-hidden="true"></span>
           <span class="mode-status" id="envBadge" title="Veri kaynağı kipi">
             <span class="status-dot" id="envDot"></span>
@@ -774,7 +774,7 @@
           </span>
           <span class="divider-v" aria-hidden="true"></span>
           <div class="active-summary" id="activeSummary">
-            <span class="active-code" id="activeCode">01 / 19</span>
+            <span class="active-code" id="activeCode">01 / 20</span>
             <span class="active-title" id="activeTitle">İsviçre Tipografik / Kağıt Editoryal</span>
             <span class="active-sub" id="activeSub">— Açık Tema, Mürekkep &amp; Kağıt</span>
           </div>
@@ -784,7 +784,7 @@
           <div class="seg-group" role="tablist" aria-label="Görünüm kipi">
             <button type="button" class="seg-btn is-active" data-set-view="single" id="viewSingleBtn">Tekli</button>
             <button type="button" class="seg-btn" data-set-view="split" id="viewSplitBtn">Yan Yana (2'li)</button>
-            <button type="button" class="seg-btn" data-set-view="catalog" id="viewCatalogBtn">Katalog (19)</button>
+            <button type="button" class="seg-btn" data-set-view="catalog" id="viewCatalogBtn">Katalog (20)</button>
           </div>
 
           <button type="button" class="ctrl-btn" id="prevBtn" title="Önceki tema (Sol Ok)">‹</button>
@@ -810,7 +810,7 @@
         </div>
       </div>
 
-      <nav class="tab-rail" id="tabRail" aria-label="19 Tema Sekmesi"></nav>
+      <nav class="tab-rail" id="tabRail" aria-label="20 Tema Sekmesi"></nav>
     </header>
 
     <main class="stage">
@@ -845,12 +845,12 @@
         </div>
       </section>
 
-      <!-- 19-THEME ARCHITECTURAL INDEX -->
+      <!-- 20-THEME ARCHITECTURAL INDEX -->
       <section class="catalog-view" id="catalogView" aria-label="Tema Kataloğu">
         <div class="catalog-inner">
           <div class="catalog-head">
             <div>
-              <h1 id="catalogHeading">Token Monitor — 19 Canlı Arayüz Teması</h1>
+              <h1 id="catalogHeading">Token Monitor — 20 Canlı Arayüz Teması</h1>
               <p id="catalogSub">Tüm temalar sıfır harici bağımlılıkla gerçek canlı veriye (<code>/api/snapshot</code> &amp; <code>/api/events</code>) bağlanır; çevrimdışı açıldığında örnek veriyle çalışır.</p>
             </div>
             <div class="catalog-meta" id="catalogMeta">
@@ -1170,10 +1170,10 @@
       function updateGalleryLocaleStrings() {
         var isEn = getLang() === "en";
         document.documentElement.lang = isEn ? "en" : "tr";
-        document.getElementById("brandMark").textContent = isEn ? "Antigravity Gallery" : "Antigravity Galeri";
+        document.getElementById("brandMark").textContent = isEn ? "Token Monitor Gallery" : "Token Monitor Galeri";
         document.getElementById("viewSingleBtn").textContent = isEn ? "Single" : "Tekli";
         document.getElementById("viewSplitBtn").textContent = isEn ? "Side-by-Side (2)" : "Yan Yana (2'li)";
-        document.getElementById("viewCatalogBtn").textContent = isEn ? "Catalog (19)" : "Katalog (19)";
+        document.getElementById("viewCatalogBtn").textContent = isEn ? "Catalog (20)" : "Katalog (20)";
         document.getElementById("reloadBtn").textContent = isEn ? "Reload" : "Yenile";
         openFullLink.textContent = isEn ? "Full Screen ↗" : "Tam Ekran ↗";
         document.getElementById("collapseBtnLbl").textContent = isEn ? "Hide" : "Gizle";
@@ -1181,10 +1181,10 @@
         document.getElementById("expandBtn").textContent = isEn ? "Show Top Bar [H]" : "Üst Çubuğu Göster [H]";
         dockOpenLink.textContent = isEn ? "New Tab ↗" : "Yeni Sekme ↗";
         document.getElementById("catalogHeading").textContent = isEn
-          ? "Token Monitor — 19 Live UI Themes"
-          : "Token Monitor — 19 Canlı Arayüz Teması";
+          ? "Token Monitor — 20 Live UI Themes"
+          : "Token Monitor — 20 Canlı Arayüz Teması";
         document.getElementById("catalogSub").innerHTML = isEn
-          ? "All 19 themes connect with zero external dependencies to real live telemetry (<code>/api/snapshot</code> &amp; <code>/api/events</code>), falling back cleanly to offline demo data."
+          ? "All 20 themes connect with zero external dependencies to real live telemetry (<code>/api/snapshot</code> &amp; <code>/api/events</code>), falling back cleanly to offline demo data."
           : "Tüm temalar sıfır harici bağımlılıkla gerçek canlı veriye (<code>/api/snapshot</code> &amp; <code>/api/events</code>) bağlanır; çevrimdışı açıldığında örnek veriyle çalışır.";
         document.getElementById("catalogMeta").innerHTML = isEn
           ? "<div>Keyboard: <strong>1</strong>–<strong>9</strong> or <strong>←</strong> / <strong>→</strong></div><div>Full-Viewport Mode: <strong>H</strong> (Toggle Top Bar)</div>"
@@ -1384,7 +1384,7 @@
         openFullLink.href = url;
         dockLabel.textContent = d.num + " · " + tShort;
         dockOpenLink.href = url;
-        document.title = d.num + " · " + tShort + (isEn ? " — Antigravity Gallery" : " — Antigravity Galeri");
+        document.title = d.num + " · " + tShort + (isEn ? " — Token Monitor Gallery" : " — Token Monitor Galeri");
 
         var tabs = tabRail.querySelectorAll(".draft-tab");
         for (var i = 0; i < tabs.length; i++) {
