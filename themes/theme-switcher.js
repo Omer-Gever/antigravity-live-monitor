@@ -1110,6 +1110,7 @@
 
     function renderAutostartUi(errMsg) {
       autoStartErrCode = errMsg || "";
+      asSub.title = "";
       var isEn = getLang() === "en";
       asTitleTxt.textContent = isEn ? "Launch at Login" : "Otomatik Başlat";
       asBtn.setAttribute("aria-checked", autoStartState ? "true" : "false");
@@ -1125,7 +1126,9 @@
         } else if (errMsg === "__CONN_ERROR__") {
           asSub.textContent = isEn ? "Connection error" : "Bağlantı hatası";
         } else {
-          asSub.textContent = errMsg;
+          var badPlatform = /^Desteklenmeyen platform: (.+)$/.exec(errMsg);
+          asSub.textContent = !isEn ? errMsg : badPlatform ? "Unsupported platform: " + badPlatform[1] : "Save failed";
+          if (isEn && !badPlatform) asSub.title = errMsg;
         }
       } else if (autoStartBusy) {
         asBtn.disabled = true;

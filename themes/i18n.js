@@ -24,6 +24,12 @@
     }
   }
 
+  // The server writes the saved language on this script tag, so the first paint already uses it.
+  function readServerLang() {
+    var tag = document.currentScript;
+    return tag && tag.getAttribute ? normalizeLang(tag.getAttribute("data-ui-lang")) : null;
+  }
+
   function readStorageLang() {
     try {
       return normalizeLang(window.localStorage.getItem(STORAGE_KEY));
@@ -1377,6 +1383,109 @@
     "Yüksek Kontrast Siyah/Krem, Kalın Çizgiler, Etiketli Izgara": "High-Contrast Black/Cream, Bold Rules, Tagged Grid",
     "Activity Monitor / macOS Yerel Uygulama Hissi, Sol Kenar Çubuklu": "Activity Monitor / Native macOS Feel with Left Sidebar",
     "Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar": "Low-Strain Warm Dark Tone, Horizontal Strip Cards",
+    "Hesap kaldırılsın mı?": "Remove account?",
+    "Log yok": "No log",
+    "Henüz model turu yok": "No model turns yet",
+    "Manuel 5s/7g limitleri": "Manual 5h/7d limits",
+    "Sunucuya ulaşılamıyor — yeniden bağlanılıyor…": "Server unreachable — reconnecting…",
+    "Seçilen ölçütlere uygun oturum kaydı bulunamadı.": "No session records match the selected criteria.",
+    "SEÇİLEN FİLTREYE UYGUN SOHBET KAYDI BULUNAMADI.": "NO CHAT RECORDS MATCH THE SELECTED FILTER.",
+    "Henüz model turu kaydı bulunmuyor.": "No model turns recorded yet.",
+    "KAYITLI MODEL TURU YOK": "NO RECORDED MODEL TURNS",
+    "[KAPAT]": "[CLOSE]",
+    "[SİL]": "[DELETE]",
+    "[DEVAM ET]": "[RESUME]",
+    "Yerel transcript.jsonl kaydı bulunamadı.": "Local transcript.jsonl record not found.",
+    "Yerel transcript.jsonl kaydı okunamadı.": "Could not read the local transcript.jsonl record.",
+    "YEREL TRANSCRIPT.JSONL BULUNAMADI.": "LOCAL TRANSCRIPT.JSONL NOT FOUND.",
+    "Özel Pro baz": "Custom Pro base",
+    "03 // KÜMÜLATİF TOKEN (SON 24 SAAT)": "03 // CUMULATIVE TOKENS (24H)",
+    "03 // KÜMÜLATİF TOKEN (TÜM GEÇMİŞ)": "03 // CUMULATIVE TOKENS (ALL)",
+    "03 // KÜMÜLATİF TOKEN (LİSTE)": "03 // CUMULATIVE TOKENS (LISTED)",
+    "CH.03 // KÜMÜLATİF (24 SAAT)": "CH.03 // CUMULATIVE (24H)",
+    "CH.03 // KÜMÜLATİF (TÜMÜ)": "CH.03 // CUMULATIVE (ALL)",
+    "CH.03 // KÜMÜLATİF (LİSTE)": "CH.03 // CUMULATIVE (LISTED)",
+    "01.C // KÜMÜLATİF (SON 24 SAAT)": "01.C // CUMULATIVE (24H)",
+    "01.C // KÜMÜLATİF (TÜM GEÇMİŞ)": "01.C // CUMULATIVE (ALL)",
+    "01.C // KÜMÜLATİF (LİSTE)": "01.C // CUMULATIVE (LISTED)",
+    "★ EN İYİ UYUM: CACHE DIŞI TOKEN (IN+OUT) · PRO 1× BAZ 5S ≈ 12.0M · 7G ≈ 84.0M · UYUM %94": "★ BEST FIT: NON-CACHE TOKENS (IN+OUT) · PRO 1× BASE 5H ≈ 12.0M · 7D ≈ 84.0M · FIT 94%",
+    "· +1 bağlı": "· +1 subagent",
+    "· +1 alt birim": "· +1 subunit",
+    "// 1 ADIM": "// 1 STEP",
+    "ALT AJAN · Alt Ajan": "SUBAGENT · Subagent",
+    "ALT AJAN // Alt Ajan": "SUBAGENT // Subagent",
+    "SWARM // Swarm İşçisi": "SWARM // Swarm Worker",
+    "Manuel 5s ve 7g token limiti": "Manual 5h and 7d token limit",
+    "Tamam": "OK",
+    "Özel Limit — Manuel 5s/7g limitleri": "Custom Limit — Manual 5h/7d limits",
+    "Limitleri Kaydet": "Save Limits",
+    "Seçili görünüm veya arama kriterine uygun sohbet bulunamadı.": "No chats match the selected view or search.",
+    "Bu sohbet için yerel transcript.jsonl kaydı bulunamadı.": "No local transcript.jsonl record found for this chat.",
+    "Google AI Ultra — 5× Pro kapasitesi": "Google AI Ultra — 5× Pro capacity",
+    "Google AI Ultra — 20× Pro kapasitesi": "Google AI Ultra — 20× Pro capacity",
+    "Seçilen filtreye uygun oturum kaydı bulunamadı.": "No session records match the selected filter.",
+    "Model turu kaydı bulunmuyor": "No model turns recorded",
+    "Ana sohbet + tüm alt ajanlar toplamı": "Main chat + all subagents total",
+    "▶ Devam Et": "▶ Resume",
+    "Kanal silinsin mi?": "Delete channel?",
+    "KÜMÜLATİF (24S)": "CUMULATIVE (24H)",
+    "KÜMÜLATİF (TÜMÜ)": "CUMULATIVE (ALL)",
+    "Seçilen telemetri filtresine uygun görev kaydı bulunamadı.": "No mission records match the selected telemetry filter.",
+    "RETİKÜL 100%": "RETICLE 100%",
+    "Manuel limitler:": "Manual limits:",
+    "Son 7 Günlük Gözlem Penceresi": "7d Observation Window",
+    "Tüm Kayıtlar Gözlem Penceresi": "All Records Observation Window",
+    "Seçilen ölçütlere karşılık gelen oturum kaydı bulunamadı.": "No session records match the selected criteria.",
+    "TUR KAYDI BULUNAMADI": "NO TURN RECORDS FOUND",
+    "Plaka silinsin mi?": "Delete plate?",
+    "Seçilen Kriterlere Uygun Oturum Bulunamadı": "No Sessions Match the Selected Criteria",
+    "Google AI Ultra (5×) — Ultra 5× planı (20 TB — Pro'nun 5 katı)": "Google AI Ultra (5×) — Ultra 5× plan (20 TB — 5× Pro)",
+    "Google AI Ultra (20×) — Ultra 20× planı (30 TB — Pro'nun 20 katı)": "Google AI Ultra (20×) — Ultra 20× plan (30 TB — 20× Pro)",
+    "AI Ultra (5×) — Ultra 5× planı (20 TB — Pro'nun 5 katı)": "AI Ultra (5×) — Ultra 5× plan (20 TB — 5× Pro)",
+    "AI Ultra (20×) — Ultra 20× planı (30 TB — Pro'nun 20 katı)": "AI Ultra (20×) — Ultra 20× plan (30 TB — 20× Pro)",
+    "Hesap silinsin mi?": "Delete account?",
+    "Bu hesap profili silinsin mi?": "Delete this account profile?",
+    "Modelin etkin bağlam tavanı (varsayılan)": "Effective model context cap (default)",
+    "III. Kümülatif (24s)": "III. Cumulative (24h)",
+    "III. Kümülatif (Tümü)": "III. Cumulative (All)",
+    "[EVET, SİL]": "[YES, DELETE]",
+    "[VAZGEÇ]": "[CANCEL]",
+    "TAMAM": "OK",
+    "KÜMÜLATİF TOKEN (SON 24 SAAT)": "CUMULATIVE TOKENS (24H)",
+    "KÜMÜLATİF TOKEN (TÜM GEÇMİŞ)": "CUMULATIVE TOKENS (ALL)",
+    "KÜMÜLATİF TOKEN (LİSTE)": "CUMULATIVE TOKENS (LISTED)",
+    "Seçilen filtreye uygun sohbet kaydı bulunamadı.": "No chats match the selected filter.",
+    "LOG YOK": "NO LOG",
+    "AKTİF İŞLENEN YÜK YOK": "NO ACTIVE LOAD",
+    "TÜM": "ALL",
+    "Ana sohbet + alt birimler toplamı": "Main chat + subunits total",
+    "Arama veya filtre ölçütüne uyan oturum kaydı bulunamadı.": "No sessions match the search or filter.",
+    "Bu oturum için yerel transcript.jsonl kaydı bulunamadı.": "No local transcript.jsonl record found for this session.",
+    "Seçili filtre veya arama ölçütüne uygun süreç bulunamadı.": "No processes match the selected filter or search.",
+    "Bu süreç için yerel transcript.jsonl kaydı bulunamadı.": "No local transcript.jsonl record found for this process.",
+    "Pro 1× OLS modeli hazırlanıyor…": "Preparing Pro 1× OLS model…",
+    "Seçili filtre veya arama kriterine uygun sohbet bulunamadı.": "No chats match the selected filter or search.",
+    "Yerel transcript.jsonl kaydı yok.": "No local transcript.jsonl record.",
+    "Seçili filtreye uygun oturum bulunamadı.": "No sessions match the selected filter.",
+    "TÜM TOKEN": "ALL TOKENS",
+    "Talimat": "Instructions",
+    "24 Saatlik Sarfiyat": "24-Hour Usage",
+    "Silinsin mi?": "Delete?",
+    "Pencere açıkken hesap değişti. Liste yenilendi, seçimini kontrol et.": "The account changed while this was open. The list was refreshed, please check your choice.",
+    "Gelecekteki bir saat seçilemez.": "The time cannot be in the future.",
+    "Bu saat ilk kayıtlı geçişten önce.": "This time is before the first recorded switch.",
+    "Bitiş, başlangıçtan sonra olmalı.": "The end must be after the start.",
+    "Bu aralık zaten bu hesapta kayıtlı.": "This period is already recorded on this account.",
+    "Bu düzeltme başka geçişleri de siler. Önce onaylaman gerekiyor.": "This would also remove other switches. Please confirm that first.",
+    "Geçerli bir tarih ve saat gir.": "Enter a valid date and time.",
+    "Sunucudan yanıt gelmedi. İşlem kaydedilmiş olabilir, kayıtlı hesabı ve saati kontrol et.": "The server did not answer. The change may have been saved, please check the recorded account and time.",
+    "Sunucuya ulaşılamadı. Seçimini yeniden dene.": "The server could not be reached. Please try your choice again.",
+    "Bu hesap artık yok.": "This account no longer exists.",
+    "Geri alınacak bir düzeltme kalmadı.": "There is no correction left to undo.",
+    "Sunucu isteği tamamlayamadı. Hiçbir şey değişmedi.": "The server could not complete the request. Nothing was changed.",
+    "Kaynak ayarları yüklenemedi.": "Unable to load source settings.",
+    "Kaynak ayarları kaydedilemedi.": "Unable to save source settings.",
+    "Geçiş kayıtları yüklenemedi.": "Unable to load the recorded switches.",
     "Akademik Kenar Notları": "Academic Margin Notes",
     "Alt Okuma Yaprağı: Sohbet ve Tur Detayları": "Lower Reading Sheet: Chat & Turn Details",
     "Ana görünüm seçici": "Main view switcher",
@@ -1523,12 +1632,13 @@
     [/^(\d+)\s*\/\s*(\d+)\s*ANA OTURUM$/i, "$1 / $2 MAIN SESSIONS"],
     [/^(\d+)\s*birim aç$/i, "Expand $1 units"],
     [/^\+(\d+)\s*alt sohbet$/i, "+$1 subchats"],
+    [/^Seçili Hesap Kalibrasyonu\s*\(Hesap (\d+)\)$/i, "Selected Account Calibration (Account $1)"],
     [/^Seçili Hesap Kalibrasyonu\s*\((.+)\)$/i, "Selected Account Calibration ($1)"],
     [/^(.+?)\s*—\s*Denetim Faceplate açmak için tıklayın$/i, "$1 — Click to open Inspector Faceplate"],
     [
       /^(.+?)\s*—\s*5S Kalan:\s*(≤\s*)?%([\d.]+)\s*\|\s*7G Kalan:\s*(≤\s*)?%([\d.]+)\s*—\s*Şalteri kapatmak için tıklayın$/i,
       function (_m, head, b5, p5, b7, p7) {
-        return head.replace(/\(Özel\)/gi, "(Custom)") + " — 5H Left: " + (b5 || "") + p5 + "% | 7D Left: " + (b7 || "") + p7 + "% — Click to close breaker";
+        return head.replace(/^Hesap (\d+)(?= \()/, "Account $1").replace(/\(Özel\)/gi, "(Custom)") + " — 5H Left: " + (b5 || "") + p5 + "% | 7D Left: " + (b7 || "") + p7 + "% — Click to close breaker";
       }
     ],
     // Compact quota segment of theme 08. "5s %74 · 7g ≤ %66" is translated segment by segment.
@@ -1638,13 +1748,15 @@
     [/^([\d.,]+)\s*Hesap$/i, function (_m, n) { return n + (n === "1" ? " Account" : " Accounts"); }],
     [/^([\d.,]+)\s*SÜREÇ$/i, function (_m, n) { return n + (n === "1" ? " PROCESS" : " PROCESSES"); }],
     [/^([\d.,]+)\s*KAYIT$/i, function (_m, n) { return n + (n === "1" ? " RECORD" : " RECORDS"); }],
-    [/^([\d.,]+)\s*ana sohbet(?:\s+listeleniyor)?$/i, function (_m, n) { return n + " main chats"; }],
+    [/^([\d.,]+)\s*ana sohbet(?:\s+listeleniyor)?$/i, function (_m, n) { return n + (n === "1" ? " main chat" : " main chats"); }],
     [/^([\d.,]+)\s*Swarm$/i, "$1 Swarm"],
     [/^([\d.,]+)\s*(?:Alt Ajan|Alt Birim|Alt|Ajan)$/i, function (_m, n) { return n + (n === "1" ? " Subagent" : " Subagents"); }],
     [/^\+(\d+)\s*(?:aktif|akt|AKTİF|AKT)$/i, "+$1 active"],
+    [/^Alt Ajan\s*\((\d+)\)$/, "Subagent ($1)"],
     [/^ALT AJAN\s*\((\d+)\)$/i, "SUBAGENT ($1)"],
     [/^(▸\s*)?Aç\s*\((\d+)\)$/i, function (_m, p, n) { return (p || "") + "Expand (" + n + ")"; }],
     [/^(▾\s*)?Kapat\s*\((\d+)\)$/i, function (_m, p, n) { return (p || "") + "Collapse (" + n + ")"; }],
+    [/^([·•]\s*)?(\()?\+1\s*(?:bağlı ajan|bağlı birim|bağlı|alt ajan|ajan|fider)(\))?$/i, "$1$2+1 subagent$3"],
     [/^([·•]\s*)?(\()?(\+\d+)\s*(?:bağlı ajan|bağlı birim|bağlı|alt ajan|ajan|fider)(\))?$/i, "$1$2$3 subagents$4"],
     [/^\/\s*([^\s(]+)\s*\((\d+)\s*ajan\)$/i, "/ $1 ($2 agents)"],
 
@@ -1652,7 +1764,7 @@
     [
       /^(\d+)\s*boşta\s*([·•/])\s*(\d+)\s*ana(?:\s*(?:sohbet|oturum|süreç))?(?:\s*\(\+(\d+)\s*(?:bağlı ajan|alt ajan|ajan|alt)\))?$/i,
       function (_m, idle, sep, main, kids) {
-        return idle + " idle " + sep + " " + main + " main" + (kids ? " (+" + kids + " subagents)" : "");
+        return idle + " idle " + sep + " " + main + " main" + (kids ? " (+" + kids + (kids === "1" ? " subagent)" : " subagents)") : "");
       }
     ],
     [/^(\d+)\s*boşta$/i, "$1 idle"],
@@ -1694,7 +1806,9 @@
           .replace(/\*AKTİF\*/g, "*ACTIVE*")
           .replace(/([-—])\s*Aktif\b/gi, "$1 Active")
           .replace(/\(Özel\)/gi, "(Custom)")
-          .replace(/\[Özel\]/gi, "[Custom]");
+          .replace(/\[Özel\]/gi, "[Custom]")
+          .replace(/^Hesap (\d+)(?=\s*[(\[·*]|\s+[-—]\s)/, "Account $1")
+          .replace(/· Özel(?=\s*(?:\((?:Aktif|Active)\)|\[ACTIVE\]))/, "· Custom");
       }
     ],
 
@@ -1746,11 +1860,15 @@
     [/^Sohbet:\s*(.+)$/i, "Chat: $1"],
     [/^Boş:\s*(.+)$/i, "Free: $1"],
     [/^Modelin etkin bağlam tavanı\s*\((.+)\)$/i, "Effective model context cap ($1)"],
-    [/^Ana sohbet \+ (\d+) alt ajan toplam bağlam kotası$/i, "Combined context cap for main chat + $1 subagents"],
+    [/^Ana sohbet \+ (\d+) alt ajan toplam bağlam kotası$/i, function (_m, n) { return "Combined context cap for main chat + " + n + (n === "1" ? " subagent" : " subagents"); }],
+    [/^Hesap (\d+)\s+abonelik planı$/i, "Account $1 subscription plan"],
+    [/^Hesap (\d+)\s+hesabını kaldır$/i, "Remove Account $1"],
+    [/^Hesap (\d+)\s+planı$/i, "Account $1 plan"],
     [/^(.+?)\s+abonelik planı$/i, "$1 subscription plan"],
     [/^(.+?)\s+hesabını kaldır$/i, "Remove account $1"],
     [/^(.+?)\s+planı$/i, "$1 plan"],
     [/^Görünüm:\s*(.+)$/i, "View: $1"],
+    [/^\[ Tur Denetçisi \]\s*—\s*ALT AJAN · (.+)$/, "[ Turn Inspector ] — SUBAGENT · $1"],
     [/^\[ Tur Denetçisi \]\s*—\s*(.+)$/i, "[ Turn Inspector ] — $1"],
     [/^Tümü\s*\((\d+)\)$/i, "All ($1)"],
     [/^Çalışan(?:lar)?\s*\((\d+)\)$/i, "Running ($1)"],
@@ -1764,7 +1882,8 @@
     // 10. Percent-first numbers and short labels that only appear in some themes
     [/^%(\d+(?:\.\d+)?)(\])?$/, "$1%$2"],
     [/^%(\d+(?:\.\d+)?)\s*dolu$/i, "$1% full"],
-    [/^(.+):\s*%(\d+(?:\.\d+)?)$/, "$1: $2%"],
+    [/^Hesap (\d+):\s*%(\d+(?:\.\d+)?)$/, "Account $1: $2%"],
+    [/^([^|·]+):\s*%(\d+(?:\.\d+)?)$/, "$1: $2%"],
     [/^(\S+ \/) 5s$/, "$1 5h"],
     [/^CACHE\s+%(\d+(?:\.\d+)?)$/i, "CACHE $1%"],
     [/^([\d.,]+×)\s*BAZ$/i, "$1 base"],
@@ -1791,10 +1910,35 @@
         var en = { "AĞIRLIK MODELİ": "WEIGHT MODEL", "ÖĞRENEN MODEL": "LEARNING MODEL", "REGRESYON MODELİ": "REGRESSION MODEL", "MODEL": "MODEL" };
         var tail = (rest || rest2).replace(/GİRİŞ/g, "IN").replace(/ÇIKIŞ/g, "OUT").replace(/KEŞFEDİLEN/g, "LEARNED")
           .replace(/TAHMİNİ/g, "EST.").replace(/5S(?=[\s:])/g, "5H").replace(/7G(?=[\s:])/g, "7D")
-          .replace(/5s(?=[\s:])/g, "5h").replace(/7g(?=[\s:])/g, "7d");
+          .replace(/5s(?=[\s:])/g, "5h").replace(/7g(?=[\s:])/g, "7d")
+          .replace(/UYUM(:?)\s*%([\d.]+)/g, "FIT$1 $2%").replace(/uyum(:?)\s*%([\d.]+)/g, "fit$1 $2%");
         return label ? (en[label] || label) + " (" + n + " OBS" + base + " BASE): " + tail : "Weights (" + n2 + " obs): " + tail;
       }
-    ]
+    ],
+    [/^(In [\d.]+x · Ca [\d.]+x · Out [\d.]+x \|) 5s ≈ (\S+) · 7g ≈ (\S+) \(%([\d.]+) uyum\)$/i, "$1 5h ≈ $2 · 7d ≈ $3 (fit $4%)"],
+    [/^(?!1 )([\d.,]+[KMB]?) token$/i, "$1 tokens"],
+    [/^([\d.,]+[KMB]? \/ [\d.,]+[KMB]?) token$/i, "$1 tokens"],
+    [/^HAT-(\d+)$/, "LINE-$1"],
+    [/^Hesap (\d+) \(((?:Pro|Ultra) [\d.]+×)\)$/, "Account $1 ($2)"],
+    [/^ALT AJAN · (.+)$/, "SUBAGENT · $1"],
+    [/^Hesap (\d+) \[((?:Pro|Ultra) [\d.]+×)\]$/, "Account $1 [$2]"],
+    [/^(\d+)\s*etkin$/i, "$1 active"],
+    [/^Kanal (\d+)$/, "Channel $1"],
+    [/^Hesap (\d+) \(((?:AI )?(?:Pro|Ultra) \(?\d+×\)?)\)$/, "Account $1 ($2)"],
+    [/^Fider (\d+)$/, "Feeder $1"],
+    [/^([0-9a-f]{8}) · Ana: (.+)$/, "$1 · Main: $2"],
+    [/^Pro 1× \((\d+) (?:gözlem|obs)\): 5s ~ (\S+) · 7g ~ (\S+)$/, "Pro 1× ($1 obs): 5h ~ $2 · 7d ~ $3"],
+    [/^Pro 1× \((\d+)\): 5s ~ (\S+) · 7g ~ (\S+)$/, "Pro 1× ($1): 5h ~ $2 · 7d ~ $3"],
+    [/^Profil (\d+)$/, "Profile $1"],
+    [/^\[AJN\] (.+)$/, "[SUB] $1"],
+    [/^1 ana sohbet bekleme \(IDLE\) durumunda$/, "1 main chat on standby (IDLE)"],
+    [/^(\d+) ana sohbet bekleme \(IDLE\) durumunda$/, "$1 main chats on standby (IDLE)"],
+    [/^Hesap (\d+) · Özel \(Active\)$/, "Account $1 · Custom (Active)"],
+    [/^(.+) · Özel \(Active\)$/, "$1 · Custom (Active)"],
+    [/^Hesap (\d+) \[((?:AI )?(?:Pro|Ultra) \(?\d+×\)?)\]$/, "Account $1 [$2]"],
+    [/^#(\d+) Hesap (\d+)$/, "#$1 Account $2"],
+    [/^(Q\d+) Hesap (\d+)$/, "$1 Account $2"],
+    [/^(Q\d+) Fider (\d+)$/, "$1 Feeder $2"]
   ];
 
   var currentLang = "tr";
@@ -1911,6 +2055,16 @@
     return false;
   }
 
+  // While the page loads, the parser may still append to the last open node.
+  // Leave it alone; boot() translates whatever was skipped.
+  function isStillParsing(node) {
+    if (document.readyState !== "loading") return false;
+    for (var cur = node; cur && cur !== document.documentElement; cur = cur.parentNode) {
+      if (cur.nextSibling) return false;
+    }
+    return true;
+  }
+
   function getDirectTextNode(el) {
     for (var i = 0; i < el.childNodes.length; i++) {
       var n = el.childNodes[i];
@@ -1923,7 +2077,7 @@
 
   function translateExplicitElement(el) {
     var key = el.getAttribute("data-i18n");
-    if (key) {
+    if (key && !isStillParsing(el)) {
       var txtNode = getDirectTextNode(el);
       var orig = origKeyTextMap.get(el);
       var prevNode = lastKeyNodeMap.get(el);
@@ -2005,6 +2159,7 @@
     var parent = node.parentElement;
     if (!parent || hasSkipAncestor(parent)) return;
     if (parent.hasAttribute("data-i18n")) return;
+    if (isStillParsing(node)) return;
 
     var orig = origTextMap.get(node);
     var lastW = lastWrittenTextMap.get(node);
@@ -2171,9 +2326,11 @@
     } catch (_e) {}
   })();
 
-  // rAF-batched MutationObserver with strict DnD pause
+  // MutationObserver with strict DnD pause
   var pendingNodes = new Set();
   var rafId = 0;
+  var MAX_FLUSHES_PER_FRAME = 20;
+  var frameFlushes = 0;
   var deferredAfterDrag = false;
   var observer = null;
 
@@ -2182,15 +2339,43 @@
     rafId = window.requestAnimationFrame(flushMutations);
   }
 
+  // Observer callbacks run before the browser paints, so translating right away keeps
+  // Turkish source text off the screen. The cap stops a loop with another observer.
+  function flushBeforePaint() {
+    if (frameFlushes >= MAX_FLUSHES_PER_FRAME) {
+      scheduleFlush();
+      return;
+    }
+    if (!frameFlushes) {
+      window.requestAnimationFrame(function () {
+        frameFlushes = 0;
+      });
+    }
+    frameFlushes++;
+    flushMutations();
+  }
+
+  function hasPendingAncestor(node, batch) {
+    for (var cur = node.parentNode; cur; cur = cur.parentNode) {
+      if (batch.has(cur)) return true;
+    }
+    return false;
+  }
+
   function flushMutations() {
-    rafId = 0;
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
     if (window.__agDndDragging === true) {
       deferredAfterDrag = true;
       return;
     }
     if (!pendingNodes.size) return;
-    var batch = Array.from(pendingNodes);
-    pendingNodes.clear();
+    var batchSet = pendingNodes;
+    pendingNodes = new Set();
+    var batch = Array.from(batchSet);
+    var loading = document.readyState === "loading";
 
     if (currentLang === "tr" && !hasEverBeenEn) return;
 
@@ -2199,6 +2384,7 @@
       for (var i = 0; i < batch.length; i++) {
         var node = batch[i];
         if (!node || !node.isConnected) continue;
+        if (loading && hasPendingAncestor(node, batchSet)) continue;
         if (node.nodeType === 3) {
           translateTextNode(node);
         } else if (node.nodeType === 1) {
@@ -2240,7 +2426,7 @@
         if (window.__agDndDragging === true) {
           deferredAfterDrag = true;
         } else {
-          scheduleFlush();
+          flushBeforePaint();
         }
       }
     });
@@ -2259,6 +2445,168 @@
       scheduleFlush();
     }
   });
+
+  // Names in the sample data that themes show when the server is unreachable. They stay out of
+  // the dictionary so that a real account or chat with the same name is never renamed.
+  var DEMO_TR_EN = {
+    "Acil Yedek": "Emergency Backup",
+    "Ana Araştırma": "Main Research",
+    "Ana Geliştirici": "Main Developer",
+    "Ana Hesap": "Main Account",
+    "Ar-Ge Kümesi": "R&D Cluster",
+    "Ar-Ge Ultra 20×": "R&D Ultra 20×",
+    "Atölye Ana Hesap": "Atelier Main Account",
+    "Atölye Baş Mimar": "Atelier Lead Architect",
+    "Atölye Ultra": "Atelier Ultra",
+    "CH-01 Ana": "CH-01 Main",
+    "CH-02 Stüdyo": "CH-02 Studio",
+    "CH-03 Küme": "CH-03 Cluster",
+    "Deney Atölyesi": "Experiment Workshop",
+    "Deneysel Kalibrasyon": "Experimental Calibration",
+    "Dessau Ana": "Dessau Main",
+    "Hesaplamalı Küme": "Compute Cluster",
+    "IRIX_Kurumsal_20x": "IRIX_Enterprise_20x",
+    "Kişisel Eskiz Defteri": "Personal Sketchbook",
+    "Kişisel Pro": "Personal Pro",
+    "Kurumsal Stüdyo": "Enterprise Studio",
+    "Küme 20×": "Cluster 20×",
+    "Lab_Ozel_Kota": "Lab_Custom_Quota",
+    "NeXT_Ana_Muhendis": "NeXT_Lead_Engineer",
+    "Paris Yayın Kolektifi": "Paris Publishing Collective",
+    "Stüdyo Ana Hesap": "Studio Main Account",
+    "Stüdyo Ultra": "Studio Ultra",
+    "SunOS_Yedek_Pro": "SunOS_Backup_Pro",
+    "Sınır Deneyleri": "Limit Experiments",
+    "Test Ortamı": "Test Environment",
+    "Test Profili": "Test Profile",
+    "Test Sandığı": "Test Sandbox",
+    "Tipografi Kümesi": "Typography Cluster",
+    "Weimar Stüdyo": "Weimar Studio",
+    "Yedek Pro": "Backup Pro",
+    "Yedek Test": "Backup Test",
+    "Yedek Test Hattı": "Backup Test Line",
+    "Özel Deneysel": "Custom Experimental",
+    "1440×900 Taşma & Sözdizimi Denetimi": "1440×900 Overflow & Syntax Check",
+    "1991 NeXTSTEP İş İstasyonu ve Fransız Fanzin Folyosu": "1991 NeXTSTEP Workstation and French Fanzine Folio",
+    "2. Dalga Deneysel Arayüz Mimarisi ve Telemetri": "Wave 2 Experimental UI Architecture and Telemetry",
+    "60fps FLIP Hesap Sürükle-Bırak Motoru": "60fps FLIP Account Drag-and-Drop Engine",
+    "Birim Testler": "Unit Tests",
+    "Plan Çarpanı": "Plan Multiplier",
+    "Şema İnceleme": "Schema Review",
+    "Antigravity Canlı Monitör Tasarım Keşfi": "Antigravity Live Monitor Design Exploration",
+    "Apple HIG Kuralları & Tema 18–20": "Apple HIG Rules & Themes 18–20",
+    "Apple HIG Kuralları ve Tema 18–19 Tasarımı": "Apple HIG Rules and Theme 18–19 Design",
+    "Apple Liquid Glass & Pro Studio Tema Mimarisi": "Apple Liquid Glass & Pro Studio Theme Architecture",
+    "Arayüz Tasarım Taslakları ve Telemetri Mimarisi": "UI Design Drafts and Telemetry Architecture",
+    "Arayüz Tasarım Taslakları ve Yerel Telemetri Mimarisi": "UI Design Drafts and Local Telemetry Architecture",
+    "Artımlı Byte-Offset Log Okuyucu ve Önbellek Katmanı": "Incremental Byte-Offset Log Reader and Cache Layer",
+    "Artımlı JSONL Byte-Offset Okuyucu Optimizasyonu": "Incremental JSONL Byte-Offset Reader Optimization",
+    "Artımlı JSONL Okuyucu ve Byte-Offset Optimizasyonu": "Incremental JSONL Reader and Byte-Offset Optimization",
+    "Artımlı JSONL Okuyucu ve Önbellek Optimizasyonu": "Incremental JSONL Reader and Cache Optimization",
+    "Artımlı transcript.jsonl Byte-Offset Okuyucu Optimizasyonu": "Incremental transcript.jsonl Byte-Offset Reader Optimization",
+    "Artımlı transcript.jsonl Okuyucu Performans İyileştirmesi": "Incremental transcript.jsonl Reader Performance Work",
+    "Bağımsız Windows Başlatıcısı (start.bat) Soket Yoklaması": "Standalone Windows Launcher (start.bat) Socket Probe",
+    "Bloomberg Terminali & Endüstriyel Donanım Taslakları": "Bloomberg Terminal & Industrial Hardware Drafts",
+    "Byte-offset önbellek doğrulaması": "Byte-offset cache verification",
+    "Canlı Telemetri Arayüz Taslakları ve Swarm Mimarisi": "Live Telemetry UI Drafts and Swarm Architecture",
+    "Deneysel Anti-AI Tasarım Dili ve Swarm Koordinasyonu": "Experimental Anti-AI Design Language and Swarm Coordination",
+    "Dosya değişim imzası testi": "File change signature test",
+    "Dosya değişim imzası ve mtime_ns doğrulaması": "File change signature and mtime_ns verification",
+    "E-Ink Carta 1300 & ISA-101 SCADA Sinoptik HMI": "E-Ink Carta 1300 & ISA-101 SCADA Synoptic HMI",
+    "E-Ink Carta 1300 Monokrom & SCADA Sinoptik Taslakları": "E-Ink Carta 1300 Monochrome & SCADA Synoptic Drafts",
+    "E-Ink Carta Okuyucu ve Endüstriyel SCADA Mimik Diyagramı": "E-Ink Carta Reader and Industrial SCADA Mimic Diagram",
+    "Eski accounts.json Şema Kontrolü": "Legacy accounts.json Schema Check",
+    "Fransız Atölye Fanzini ve NeXTSTEP İş İstasyonu": "French Atelier Fanzine and NeXTSTEP Workstation",
+    "Galeri ve /drafts Sunucu Rotalaması": "Gallery and /drafts Server Routing",
+    "Japon Washi Defteri ve Apollo Uçuş Konsolu": "Japanese Washi Ledger and Apollo Flight Console",
+    "Kalite ve Sözdizimi Doğrulama İşçisi": "Quality and Syntax Verification Worker",
+    "Kalite ve Sözdizimi Doğrulayıcı": "Quality and Syntax Verifier",
+    "Konstrüktivist Izgara ve İkinci Dalga Tasarımlar": "Constructivist Grid and Second-Wave Designs",
+    "Masaüstü Monitör ve Sıcak Obsidyen Kokpit": "Desktop Monitor and Warm Obsidian Cockpit",
+    "Masaüstü ve Gece Kokpiti Taslakları": "Desktop and Night Cockpit Drafts",
+    "NeXTSTEP / Motif Pencere Yöneticisi ve 2. Dalga Arayüz Mimarisi": "NeXTSTEP / Motif Window Manager and Wave 2 UI Architecture",
+    "OLS Ağırlık Doğrulaması": "OLS Weight Verification",
+    "OLS Regresyon Kota Tahmin Motoru Doğrulaması": "OLS Regression Quota Estimator Verification",
+    "Paris Atölye Fanzin & NeXTSTEP İş İstasyonu": "Paris Atelier Fanzine & NeXTSTEP Workstation",
+    "Plan-Normalize OLS Kota Regresyon Kalibrasyonu": "Plan-Normalized OLS Quota Regression Calibration",
+    "Plan-Normalize OLS Kota Regresyon Motoru Testi": "Plan-Normalized OLS Quota Regression Engine Test",
+    "Plan-Normalize OLS Kota Tahmin Motoru Doğrulaması": "Plan-Normalized OLS Quota Estimator Verification",
+    "Plan-Normalize OLS Kota Tahmin Motoru Kalibrasyonu": "Plan-Normalized OLS Quota Estimator Calibration",
+    "Plan-Normalize OLS Regresyon Kota Motoru Doğrulaması": "Plan-Normalized OLS Regression Quota Engine Verification",
+    "Plan-Normalize OLS Regresyon Motoru Doğrulaması": "Plan-Normalized OLS Regression Engine Verification",
+    "Plan-Normalize OLS Regresyon Motoru ve Çoklu Abonelik Katmanları": "Plan-Normalized OLS Regression Engine and Multiple Subscription Tiers",
+    "SCADA Sinoptik Bara Diyagramı ve Swarm Dağıtım Şebekesi": "SCADA Synoptic Busbar Diagram and Swarm Distribution Grid",
+    "Statik Taslak Rotaları ve Galeri Kabuğu": "Static Draft Routes and Gallery Shell",
+    "Statik Taslak Rotaları ve Galeri İndeksi": "Static Draft Routes and Gallery Index",
+    "Sunucu /drafts Rotalaması ve Galeri": "Server /drafts Routing and Gallery",
+    "Sözdizimi ve Anti-AI Kalite Denetimi": "Syntax and Anti-AI Quality Check",
+    "Sözdizimi ve Anti-AI Kalite Kapısı İşçisi": "Syntax and Anti-AI Quality Gate Worker",
+    "TR/EN i18n ve Parametre İpuçları": "TR/EN i18n and Parameter Tooltips",
+    "Taslak Doğrulama ve Sözdizimi Denetimi": "Draft Verification and Syntax Check",
+    "Taşma & DOM Sözdizimi Denetimi": "Overflow & DOM Syntax Check",
+    "Tufte Sparkline & Bauhaus Atölye Arayüzleri": "Tufte Sparkline & Bauhaus Atelier UIs",
+    "Windows Başlatıcı Betiği (start.bat) Port Kontrolü": "Windows Launcher Script (start.bat) Port Check",
+    "Windows Başlatıcı Betiği Port Kontrolü": "Windows Launcher Script Port Check",
+    "Windows Başlatıcı Betiği Port Yoklaması": "Windows Launcher Script Port Probe",
+    "Windows Başlatıcı start.bat Port 8765 Kontrolü": "Windows Launcher start.bat Port 8765 Check",
+    "Windows PowerShell start.bat Port 8765 Başlatıcı Kontrolü": "Windows PowerShell start.bat Port 8765 Launcher Check",
+    "accounts.json Geriye Dönük Uyumluluk Kontrolü": "accounts.json Backward Compatibility Check",
+    "Çoklu Arayüz Taslakları ve Yerel Telemetri Mimarisi": "Multiple UI Drafts and Local Telemetry Architecture",
+    "Çoklu Hesap Geçiş Zaman Damgası Denetimi": "Multi-Account Switch Timestamp Check",
+    "Çoklu Plan Çarpanı Regresyon Birim Testleri": "Multi-Plan Multiplier Regression Unit Tests",
+    "Önbellek imzası ve dosya boyutu karşılaştırması": "Cache signature and file size comparison",
+    "İki Dilli TR/EN ve İpucu Altyapısı": "Bilingual TR/EN and Tooltip Infrastructure",
+    "İkinci Dalga Deneysel Arayüz Folyoları ve Mimarlık Seçkisi": "Second-Wave Experimental UI Folios and Architecture Selection",
+    "İkinci Dalga Deneysel Telemetri Mimarileri": "Second-Wave Experimental Telemetry Architectures",
+    "İkinci Dalga Sözdizimi ve Tasarım Denetçisi": "Second-Wave Syntax and Design Checker",
+    "İskandinav & Brutalist Arayüz Taslağı": "Nordic & Brutalist UI Draft",
+    "İsviçre Editoryal & Grafit Mühendislik Taslakları": "Swiss Editorial & Graphite Engineering Drafts",
+    "Editoryal ve Grafit Taslaklar": "Editorial and Graphite Drafts",
+    "Terminal ve Endüstriyel Taslaklar": "Terminal and Industrial Drafts",
+    "Galeri ve Statik Rota": "Gallery and Static Route",
+    "Kalite ve Kural Denetçisi": "Quality and Rules Checker",
+    "Japon Washi ve Apollo FIDO Konsolu": "Japanese Washi and Apollo FIDO Console",
+    "Washi Defteri ve Apollo FIDO": "Washi Ledger and Apollo FIDO",
+    "Washi ve Apollo FIDO": "Washi and Apollo FIDO",
+    "Tufte Monograf ve Bauhaus Atölye": "Tufte Monograph and Bauhaus Atelier",
+    "Tufte Monografi ve Bauhaus Atölyesi": "Tufte Monograph and Bauhaus Atelier",
+    "Tufte ve Bauhaus Atölyesi": "Tufte and Bauhaus Atelier",
+    "E-Ink Carta ve SCADA Mimik": "E-Ink Carta and SCADA Mimic",
+    "E-Ink Carta ve SCADA Mimik Diyagramı": "E-Ink Carta and SCADA Mimic Diagram",
+    "Fransız Zine ve İş İstasyonu": "French Zine and Workstation",
+    "Anti-AI Kalite Denetçisi": "Anti-AI Quality Checker",
+    "Denetim ve Doğrulama": "Inspection and Verification",
+    "Kalite Denetçisi": "Quality Checker",
+    "API Sözleşme Ön İnceleme Ajanı": "API Contract Pre-Review Agent",
+    "API Şema Ön İnceleme Ajanı": "API Schema Pre-Review Agent",
+    "Birim Test Koşucusu": "Unit Test Runner",
+    "Plan Çarpanı Uyum Kontrolü": "Plan Multiplier Fit Check",
+    "Plan Çarpanı Ölçekleme Kontrolü": "Plan Multiplier Scaling Check",
+    "Regresyon Birim Test Koşucusu": "Regression Unit Test Runner",
+    "regresyon-analiz": "regression-analysis",
+    "regresyon-test": "regression-test",
+    "veri-denetimi": "data-audit",
+    "veri-migrasyon": "data-migration",
+    "Şema Uyumluluk Ön İnceleme": "Schema Compatibility Pre-Review",
+    "Alt Ajan": "Subagent"
+  };
+
+  function translateDemo(value) {
+    if (currentLang !== "en") return value;
+    if (typeof value === "string") {
+      return value.split(" · ").map(function (part) {
+        if (Object.prototype.hasOwnProperty.call(DEMO_TR_EN, part)) return DEMO_TR_EN[part];
+        return part.replace(/^Swarm İşçisi @/, "Swarm Worker @");
+      }).join(" · ");
+    }
+    if (Array.isArray(value)) return value.map(translateDemo);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).forEach(function (k) { out[k] = translateDemo(value[k]); });
+      return out;
+    }
+    return value;
+  }
 
   function setLang(lang, opts) {
     var next = normalizeLang(lang) || "tr";
@@ -2314,6 +2662,7 @@
   var qLang = readQueryLang();
   var initLang =
     qLang ||
+    readServerLang() ||
     readStorageLang() ||
     readCookieLang() ||
     normalizeLang(document.documentElement.lang) ||
@@ -2356,6 +2705,7 @@
     setLang: setLang,
     t: translateText,
     translateRoot: translateRoot,
+    translateDemo: translateDemo,
     registerDict: registerDict
   };
 
@@ -2367,6 +2717,7 @@
   }
 
   if (document.readyState === "loading") {
+    startObserver();
     document.addEventListener("DOMContentLoaded", boot, { once: true });
   } else {
     boot();

@@ -1310,6 +1310,53 @@ class TranslationTests(UiScenarioCase):
           }
         """)
 
+    def test_sample_data_is_translated_without_touching_real_names(self) -> None:
+        self.run_js(r"""
+          const page = createPage({ lang: "en" });
+          page.load("i18n.js");
+          const i18n = page.window.AG_I18N;
+          const demo = { accounts: [{ name: "Ana Hesap", used: 5 }], rows: [{ title: "Swarm İşçisi @hub-server", child: "Alt Ajan · Birim Testler" }] };
+          assert.equal(JSON.stringify(i18n.translateDemo(demo)), JSON.stringify(
+            { accounts: [{ name: "Main Account", used: 5 }], rows: [{ title: "Swarm Worker @hub-server", child: "Subagent · Unit Tests" }] }));
+          assert.equal(i18n.t("Ana Hesap", "en"), "Ana Hesap", "a real account keeps its name");
+          i18n.setLang("tr", { skipRemote: true });
+          assert.equal(i18n.translateDemo(demo), demo);
+        """)
+
+    def test_new_text_is_translated_before_the_next_frame(self) -> None:
+        self.run_js(r"""
+          const page = createPage({ lang: "en", html: '<p id="live"></p>' });
+          let notify;
+          page.window.MutationObserver = class { constructor(fn) { notify = fn; } observe() {} };
+          page.window.requestAnimationFrame = () => 1;
+          page.window.cancelAnimationFrame = () => {};
+          page.load("i18n.js");
+          const el = page.$("#live");
+          const render = text => {
+            el.textContent = text;
+            notify([{ type: "childList", target: el, addedNodes: [el.childNodes[0]] }]);
+            return el.textContent;
+          };
+          assert.equal(render("5 adım"), "5 steps");
+          for (let i = 0; i < 40; i++) render(i + " adım");
+          assert.equal(render("7 adım"), "7 adım", "a runaway loop falls back to the next frame");
+        """)
+
+    def test_text_the_parser_may_still_extend_is_left_alone(self) -> None:
+        self.run_js(r"""
+          const page = createPage({ lang: "tr", html: "<p>Kapat</p><p>Kapat</p>" });
+          page.document.readyState = "loading";
+          page.document.currentScript = { getAttribute: name => name === "data-ui-lang" ? "en" : null };
+          page.load("i18n.js");
+          const i18n = page.window.AG_I18N, read = () => page.$$("p").map(el => el.textContent);
+          assert.equal(i18n.getLang(), "en", "the server's saved language wins over an old local copy");
+          i18n.translateRoot(page.document.body);
+          assert.deepEqual(read(), ["Close", "Kapat"]);
+          page.document.readyState = "interactive";
+          i18n.translateRoot(page.document.body);
+          assert.deepEqual(read(), ["Close", "Close"]);
+        """)
+
 
 class ScadaThemeTests(UiScenarioCase):
     def test_ca12_breaker_plates_mark_shared_estimates(self) -> None:

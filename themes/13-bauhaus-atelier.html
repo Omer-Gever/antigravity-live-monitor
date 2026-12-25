@@ -2908,6 +2908,7 @@
       if (!state.snapshot) {
         state.isDemo = true;
         state.snapshot = createDemoSnapshot();
+        if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
         $("streamStamp").textContent = "ÖRNEK MOD";
         render();
       }

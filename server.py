@@ -12248,6 +12248,13 @@ def make_handler(engine: MonitorEngine):
                 raw_html = icon_re.sub(brand_head_links, raw_html, count=1)
             elif "</head>" in raw_html:
                 raw_html = raw_html.replace("</head>", f"  {brand_head_links}\n</head>", 1)
+            # Loaded before the body so English users never see the Turkish source text.
+            if not re.search(r'<script\b[^>]*\bi18n\.js', raw_html):
+                i18n_tag = f'<script src="/themes/i18n.js" data-ui-lang="{engine.get_ui_lang()}"></script>'
+                if "</head>" in raw_html:
+                    raw_html = raw_html.replace("</head>", f"  {i18n_tag}\n</head>", 1)
+                else:
+                    raw_html = i18n_tag + "\n" + raw_html
             bridge_tag = '<script src="/themes/provider-bridge.js"></script>'
             if 'src="/themes/provider-bridge.js"' not in raw_html and 'src="/provider-bridge.js"' not in raw_html:
                 if "</head>" in raw_html:

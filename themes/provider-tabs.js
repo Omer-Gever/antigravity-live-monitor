@@ -115,7 +115,13 @@
 
   const list = value => Array.isArray(value) ? value : [];
   const escapes = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => escapes[ch]);
+  // For values the user can edit or search with: never translated.
+  const escRaw = value => String(value ?? "").replace(/[&<>"']/g, ch => escapes[ch]);
+  // The server writes these defaults in Turkish, and i18n.js skips the provider views.
+  const serverText = new Map([["Alt Ajan", "Subagent"], ["Swarm İşçisi", "Swarm Worker"], ["Özel Limit", "Custom Limit"]]);
+  const localText = text => lang !== "en" ? text : text.split(" · ").map(part =>
+    serverText.get(part) || part.replace(/^Hesap (\d+)(?= \(Active\)$|$)/, "Account $1")).join(" · ");
+  const esc = value => escRaw(localText(String(value ?? "")));
   const num = value => value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const clamp = value => Math.min(100, Math.max(0, num(value) ?? 0));
   const t = (tr, en) => lang === "en" ? en : tr;
@@ -1530,7 +1536,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
     const add = editor.action === "add";
     return `<form class="tm-controls" data-edit>
       <input name="name" required ${cliTab() === "claude" ? 'maxlength="40" ' : ""}autocomplete="off" placeholder="${t("Hesap adı", "Account name")}"
-        aria-label="${t("Hesap adı", "Account name")}" value="${esc(editor.name)}">
+        aria-label="${t("Hesap adı", "Account name")}" value="${escRaw(editor.name)}">
       ${add && cliTab() === "claude" && claudePlans().length ? planSelect() : ""}
       ${formButtons(add ? t("Ekle", "Add") : t("Kaydet", "Save"))}</form>`;
   }
@@ -1558,7 +1564,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       ${field("remainingPct", t("Kalan %", "Remaining %"), 'min="0" max="100" step="any"')}
       <label class="tm-field"><span>${t("Sıfırlanma (dk)", "Reset in (min)")}</span><input type="number" name="resetInMinutes" min="1" step="1"
         placeholder="${t("ör. 180", "e.g. 180")}" value="${esc(editor.resetInMinutes)}"></label>
-      <label class="tm-field tm-form-wide"><span>${note}</span><input name="note" maxlength="500" autocomplete="off" value="${esc(editor.note)}"></label>
+      <label class="tm-field tm-form-wide"><span>${note}</span><input name="note" maxlength="500" autocomplete="off" value="${escRaw(editor.note)}"></label>
       <div class="tm-controls tm-form-wide">${formButtons(t("Kaydet", "Save"))}
         <button type="button" class="tm-btn" data-action="reset-window" data-param="calib_reset_window" ${saving ? "disabled" : ""}>${t("%100 Yenilendi", "100% Reset")}</button></div>
       ${recent.length ? `<div class="tm-obs-list tm-form-wide" data-tm-part="obs-list"><strong>${t("Son gözlemler", "Recent observations")}</strong>${recent.map(o =>
@@ -2014,7 +2020,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
           <button type="button" class="tm-btn" data-filter="large" aria-pressed="${curFilter === "large"}">${t("Bağlam >100K", "Context >100K")}</button>
         </div>
         ${statusLegend()}
-        <input class="tm-search" type="search" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(claude ? claudeQuery : query)}">
+        <input class="tm-search" type="search" placeholder="${placeholder}" aria-label="${placeholder}" value="${escRaw(claude ? claudeQuery : query)}">
       </div>
       <div class="tm-panel" data-sessions data-tm-region="${provider}-table" data-tm-part="sessions-panel">${sessionTable(provider)}</div>
     </section>`;
@@ -2587,7 +2593,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
         <code class="tm-dim tm-wrap">${esc(item.activePath || "—")}</code></div>
       <div class="tm-source-config">
         <div><label for="tmSource-${key}">${t("Özel Klasör Yolu", "Custom Folder Path")}</label>
-          <div class="tm-flex"><input type="text" id="tmSource-${key}" data-source-path="${key}" value="${esc(draft.customPath)}"
+          <div class="tm-flex"><input type="text" id="tmSource-${key}" data-source-path="${key}" value="${escRaw(draft.customPath)}"
             placeholder="${esc(placeholders[key])}" spellcheck="false" autocomplete="off" ${disabled}>
             <button type="button" class="tm-btn" data-clear-path="${key}" ${disabled}>${modes.auto}</button></div></div>
         <div><span class="tm-dim">${visibility}</span>
@@ -2770,7 +2776,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
   const SWITCH_API = "/api/accounts/switch/", SWITCH_QUERY = "?provider=antigravity";
   let switchFix = null;
 
-  const switchName = id => switchFix.names.get(String(id)) || t("Silinmiş hesap", "Deleted account");
+  const switchName = id => localText(switchFix.names.get(String(id)) || "") || t("Silinmiş hesap", "Deleted account");
   function switchTime(epoch) {
     const at = new Date(epoch * 1000), year = at.getFullYear() !== new Date().getFullYear();
     return at.toLocaleString(locale(), {day:"numeric", month:"short", ...(year ? {year:"numeric"} : {}),
@@ -3824,8 +3830,16 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       pageMarkup = "";
       render();
       renderDetail();
-      if (sourceEditor) renderSourcesModal();
-      if (switchFix) renderSwitchFix();
+      const relabel = text => text && window.AG_I18N?.t?.(text, lang) || text;
+      if (sourceEditor) {
+        sourceEditor.error = relabel(sourceEditor.error);
+        renderSourcesModal();
+      }
+      if (switchFix) {
+        switchFix.error = relabel(switchFix.error);
+        switchFix.planError = relabel(switchFix.planError);
+        renderSwitchFix();
+      }
     });
     window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", skin);
     // Track theme-internal dark/light toggles (e.g. 07-macos-native data-theme="light|dark").

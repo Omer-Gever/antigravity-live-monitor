@@ -2998,6 +2998,7 @@
       if (state.snapshot) return;
       state.isDemo = true;
       state.snapshot = buildDemoSnapshot();
+      if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
       const st = $("streamTag");
       st.className = "ann-tile caution";
       st.innerHTML = `<span class="isa-lamp amber"></span> SİMÜLASYON: DEMO`;

@@ -2609,6 +2609,7 @@
       if (!state.snapshot) {
         state.isDemo = true;
         state.snapshot = createDemoSnapshot();
+        if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
         $("streamStamp").innerHTML = `<span class="anomaly-dot"></span> Çevrimdışı Örnek`;
         render();
       }

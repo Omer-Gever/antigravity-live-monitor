@@ -539,6 +539,16 @@ class TestHttpEndpointsAndParity(unittest.TestCase):
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read().decode("utf-8"))
 
+    def test_pages_load_the_saved_language_before_the_body(self) -> None:
+        for lang in ("en", "tr"):
+            self.assertEqual(self._post_json("/api/ui/lang", {"lang": lang})[0], 200)
+            for path in ("/", "/themes/02-linear-graphite.html"):
+                status, html = self._get_text(path)
+                self.assertEqual(status, 200)
+                tag = f'<script src="/themes/i18n.js" data-ui-lang="{lang}"></script>'
+                self.assertEqual(html.count(tag), 1)
+                self.assertLess(html.index(tag), html.index("<body"))
+
     def test_kpi_summaries_and_context_breakdowns(self) -> None:
         status, snap = self._get_json("/api/snapshot")
         self.assertEqual(status, 200)

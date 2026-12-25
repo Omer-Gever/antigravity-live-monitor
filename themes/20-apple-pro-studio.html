@@ -2591,6 +2591,7 @@
         if (window.location.protocol === "file:") {
           state.isDemo = true;
           state.snapshot = buildDemoSnapshot();
+          if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
           render(true);
           if (!state.selectedId && state.snapshot.conversations[0]) {
             inspectConversation(state.snapshot.conversations[0].id);
@@ -2611,6 +2612,7 @@
           if (!state.snapshot) {
             state.isDemo = true;
             state.snapshot = buildDemoSnapshot();
+            if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
             render(true);
             if (state.snapshot.conversations[0]) inspectConversation(state.snapshot.conversations[0].id);
           }
@@ -2621,6 +2623,7 @@
         if (window.location.protocol === "file:") {
           state.isDemo = true;
           state.snapshot = buildDemoSnapshot();
+          if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
           render(true);
           if (state.snapshot.conversations[0]) inspectConversation(state.snapshot.conversations[0].id);
           return;

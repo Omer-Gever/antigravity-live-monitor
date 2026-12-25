@@ -2857,6 +2857,7 @@
     function activateDemoFallback() {
       state.offlineDemo = true;
       state.snapshot = buildDemoSnapshot();
+      if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
       $("sseBadge").innerHTML = `<span class="dot warn"></span> Çevrimdışı Önizleme`;
       render();
     }

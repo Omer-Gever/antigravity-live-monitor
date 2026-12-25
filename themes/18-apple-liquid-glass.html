@@ -2922,6 +2922,7 @@
         if (window.location.protocol === "file:") {
           state.isDemo = true;
           state.snapshot = buildDemoSnapshot();
+          if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
           render(true);
           return;
         }
@@ -2938,6 +2939,7 @@
           if (!state.snapshot) {
             state.isDemo = true;
             state.snapshot = buildDemoSnapshot();
+            if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
             render(true);
           }
         }
@@ -2947,6 +2949,7 @@
         if (window.location.protocol === "file:") {
           state.isDemo = true;
           state.snapshot = buildDemoSnapshot();
+          if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
           render(true);
           return;
         }

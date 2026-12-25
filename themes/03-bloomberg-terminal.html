@@ -2697,6 +2697,7 @@
       if (state.snapshot) return;
       state.isDemo = true;
       state.snapshot = buildDemoSnapshot();
+      if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
       const st = $("streamTag");
       st.className = "tag-box warn";
       st.innerHTML = `<span class="led-sq amber"></span> DEMO VERİSİ`;

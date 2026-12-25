@@ -2532,6 +2532,7 @@
     function activateDemoFallback() {
       state.offlineDemo = true;
       state.snapshot = buildDemoSnapshot();
+      if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
       const sb = $("sseBadge");
       sb.className = "solid-badge";
       sb.innerHTML = `<span class="sq-dot"></span> ÖNİZLEME MODU`;

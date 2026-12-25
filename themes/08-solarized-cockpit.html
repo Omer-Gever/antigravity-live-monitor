@@ -2441,6 +2441,7 @@
       if (window.location.protocol === "file:") {
         state.isOfflineDemo = true;
         state.snapshot = buildDemoSnapshot();
+        if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
         render();
         return;
       }
@@ -2457,6 +2458,7 @@
         if (!state.snapshot) {
           state.isOfflineDemo = true;
           state.snapshot = buildDemoSnapshot();
+          if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
           render();
         }
       }

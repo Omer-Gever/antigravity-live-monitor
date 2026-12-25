@@ -3099,6 +3099,7 @@
       if (!state.snapshot) {
         state.isDemo = true;
         state.snapshot = createDemoSnapshot();
+        if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
         $("sseBadge").innerHTML = `<span class="status-dot warn"></span> ÇEVRİMDIŞI`;
         render();
       }

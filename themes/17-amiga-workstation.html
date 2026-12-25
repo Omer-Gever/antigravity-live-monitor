@@ -2245,7 +2245,7 @@
           ? recents.slice(0, 14).map((o) => {
               const t = o.at ? new Date(o.at * 1000).toLocaleTimeString(agLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
               return '<div class="obs-line mono">' +
-                '<span>' + esc(o.accountName) + ' ' + (o.window === "5h" ? "5s" : "7g") + ' <strong>%' + o.remainPct + '</strong> (' + t + ')</span>' +
+                '<span>' + esc(o.accountName) + ' · ' + (o.window === "5h" ? "5s" : "7g") + ' <strong>%' + o.remainPct + '</strong> (' + t + ')</span>' +
                 '<button class="nx-btn nx-mini-btn danger" style="height:16px;padding:0 4px" data-del-obs="' + esc(o.id) + '" type="button">x</button>' +
               '</div>';
             }).join("")
@@ -2611,6 +2611,7 @@
         if (window.location.protocol === "file:") {
           state.isOfflineDemo = true;
           state.snapshot = buildDemoSnapshot();
+          if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
           render(false);
           if (!state.selectedId && state.snapshot.conversations[0]) {
             inspectConversation(state.snapshot.conversations[0].id, false);
@@ -2634,6 +2635,7 @@
           if (!state.snapshot) {
             state.isOfflineDemo = true;
             state.snapshot = buildDemoSnapshot();
+            if (window.AG_I18N?.translateDemo) state.snapshot = AG_I18N.translateDemo(state.snapshot);
             render(false);
             if (state.snapshot.conversations[0]) {
               inspectConversation(state.snapshot.conversations[0].id, false);
