@@ -1220,7 +1220,7 @@ html[data-tm-active-provider="codex"] :is(#accountsGrid, #accountsContainer, #ac
       const session = list(providerSessions[n.provider]).find(s => s.id === n.id);
       const kids = list(n.children), launchedBy = id => kids.filter(k => k.callerMemberId === id && k.callerIsRoot === false);
       const signal = n.matchSignal ? `${t("Eşleşme", "Match")}: ${n.matchSignal} (${n.confidence})` : "";
-      const out = [node(depth, n.provider, n.id, depth ? `↳ ${name} CLI` : "ANA " + directionName(n.provider),
+      const out = [node(depth, n.provider, n.id, depth ? `↳ ${name} CLI` : t("ANA", "MAIN") + " " + directionName(n.provider),
         n.title || n.projectName || n.id, n, nodeTokens(n), depth ? model(n) : "",
         depth && num(n.cacheHitPct) != null ? "Cache " + pct(n.cacheHitPct) : "", signal)];
       const drawn = new Set();

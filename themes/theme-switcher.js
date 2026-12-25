@@ -855,6 +855,7 @@
     var currentTheme = findTheme(currentId);
     var isCompact = false;
     var isNarrow = false;
+    var compactUntilVw = 0;
 
     var host = document.createElement("div");
     host.className = "ag-ts-host ag-ts-controls";
@@ -1296,6 +1297,13 @@
       var nextCompact =
         isConstrainedCol &&
         (isCompact ? availW < 252 || nextNarrow : availW < 240 || overflowing || nextNarrow);
+
+      // Compacting removes the overflow that caused it, so keep it until the window
+      // has grown enough; otherwise every update flips the label back and forth.
+      if (overflowing && !isCompact) {
+        compactUntilVw = window.innerWidth + Math.max(parent.scrollWidth - parent.clientWidth, 1);
+      }
+      if (isCompact && window.innerWidth < compactUntilVw) nextCompact = true;
 
       if (nextCompact !== isCompact || nextNarrow !== isNarrow) {
         isCompact = nextCompact;

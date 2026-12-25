@@ -794,6 +794,12 @@
     "24S": "24H",
     "24 Saat": "24 Hours",
     "Son 24 Saat": "Last 24h",
+    "5s": "5h",
+    "5S": "5H",
+    "5S:": "5H:",
+    "7G:": "7D:",
+    "[5S]": "[5H]",
+    "[7G]": "[7D]",
     "7g": "7d",
     "7G": "7D",
     "7 Gün": "7 Days",
@@ -1370,7 +1376,66 @@
     "Ferah Beyaz/Kül, Yumuşak Kontrast, Kurumsal SaaS": "Airy White/Ash, Soft Contrast, Enterprise SaaS",
     "Yüksek Kontrast Siyah/Krem, Kalın Çizgiler, Etiketli Izgara": "High-Contrast Black/Cream, Bold Rules, Tagged Grid",
     "Activity Monitor / macOS Yerel Uygulama Hissi, Sol Kenar Çubuklu": "Activity Monitor / Native macOS Feel with Left Sidebar",
-    "Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar": "Low-Strain Warm Dark Tone, Horizontal Strip Cards"
+    "Göz Yormayan Sıcak Koyu Ton, Yatay Şerit Kartlar": "Low-Strain Warm Dark Tone, Horizontal Strip Cards",
+    "Akademik Kenar Notları": "Academic Margin Notes",
+    "Alt Okuma Yaprağı: Sohbet ve Tur Detayları": "Lower Reading Sheet: Chat & Turn Details",
+    "Ana görünüm seçici": "Main view switcher",
+    "Asimetrik Oranlar ve Hanko Hesap Şeridi": "Asymmetric Ratios & Hanko Account Strip",
+    "Canlı Telemetri Özeti": "Live Telemetry Summary",
+    "Defter Bölümleri": "Ledger Sections",
+    "Dikey Bölüm Sırt İndeksi": "Vertical Section Spine Index",
+    "Enerji Şebekesi Sinoptik Bara Diyagramı": "Power Grid Synoptic Busbar Diagram",
+    "Görev Günlüğü ve Kenetlenmiş Dalga Formu Okuyucusu": "Mission Log & Docked Waveform Reader",
+    "Hesap Kartları": "Account Cards",
+    "Hesap Kesici Fiderleri ve Kalibrasyon Ünitesi": "Account Breaker Feeders & Calibration Unit",
+    "Hesap Kotaları ve Kalibrasyon": "Account Quotas & Calibration",
+    "Hızlı Hesap Seçici Sekmeler": "Quick Account Tabs",
+    "Kenetlenmiş Telemetri Dalga Formu Okuyucusu": "Docked Telemetry Waveform Reader",
+    "Oturum Telemetri Izgarası": "Session Telemetry Grid",
+    "SCADA Enerji ve Token Akış Sinoptik Şeması": "SCADA Power & Token Flow Synoptic",
+    "Sistem katsayıları": "System coefficients",
+    "Sohbet Detay İnceleyici": "Chat Detail Inspector",
+    "Sohbet Tur Denetçisi": "Chat Turn Inspector",
+    "Sohbet Tur İnceleme Kaseti": "Chat Turn Inspection Deck",
+    "Sohbet ve Alt Ajan Kayıt Defteri": "Chat & Subagent Ledger",
+    "Süreç filtresi": "Process filter",
+    "Temel Telemetri Özeti": "Key Telemetry Summary",
+    "Tur Zaman Çizelgesi Denetçisi": "Turn Timeline Inspector",
+    "Uçuş Güvertesi Telemetri Kayıtçıları": "Flight Deck Telemetry Recorders",
+    "Çok Kanallı Hesap Kota Telemetrisi": "Multi-Channel Account Quota Telemetry",
+    "Özet Büyüklükler": "Summary Figures",
+    "Özet Telemetri Göstergeleri": "Summary Telemetry Readouts",
+    "Özet göstergeler": "Summary readouts",
+    "Özet ve Kalibrasyon": "Summary & Calibration",
+    "Oturum Telemetri Sicili": "Session Telemetry Ledger",
+    "Oturum Telemetri Tablosu": "Session Telemetry Table",
+    "Oturum Telemetrisi": "Session Telemetry",
+    "Oturum filtresi": "Session filter",
+    "Oturum ve Alt Ajan Sicili": "Session & Subagent Ledger",
+    "Oturum ve alt ajan izleme tablosu": "Session & subagent monitoring table",
+    "Oturum ve alt ajan tablosu": "Session & subagent table",
+    "Sohbet Denetim HMI Faceplate": "Chat Inspection HMI Faceplate",
+    "ANTIGRAVITY_LS_ADDRESS / CSRF env bulunamadı veya loopback değil (Disk modu aktif)": "ANTIGRAVITY_LS_ADDRESS / CSRF env not found or not loopback (Disk mode active)",
+    "BAĞLAM PENCERESİ YAPI ŞEMASI": "CONTEXT WINDOW STRUCTURE",
+    "Gözlem kaydı bulunmuyor.": "No observations recorded.",
+    "Henüz kalibrasyon gözlemi kaydedilmedi.": "No calibration observations recorded yet.",
+    "Henüz kayıtlı gözlem bulunmuyor.": "No observations recorded yet.",
+    "Henüz kayıtlı gözlem yok.": "No observations recorded yet.",
+    "KAYITLI KALİBRASYON GÖZLEMİ BULUNMUYOR.": "NO CALIBRATION OBSERVATIONS RECORDED.",
+    "■ TALİMATLAR & ARAÇLAR (TAHMİNİ)": "■ INSTRUCTIONS & TOOLS (EST.)",
+    "□ BOŞ KAPASİTE": "□ FREE CAPACITY",
+    "▤ SOHBET GEÇMİŞİ": "▤ CHAT HISTORY",
+    "01 // YEREL KAYNAK TRAFOLARI": "01 // LOCAL SOURCE TRANSFORMERS",
+    "TR-01: YEREL API": "TR-01: LOCAL API",
+    "TRAFO-15 //": "XFMR-15 //",
+    "Ana Bara": "Main Bus",
+    "5 Saat": "5 Hours",
+    "HAFTALIK": "WEEKLY",
+    "<- TASLAKLAR": "<- DRAFTS",
+    "ANA": "MAIN",
+    "Girdi (Input)": "Input",
+    "Grubu kapat": "Collapse group",
+    "▾ Gizle": "▾ Hide"
   };
 
   function trLower(s) {
@@ -1695,7 +1760,41 @@
     [/^YÜKSEK BAĞLAM >100K\s*\[(\d+)\]$/i, "HIGH CONTEXT >100K [$1]"],
     [/^Hesap\s+(\d+)$/, "Account $1"],
     [/^\[ANA\](\s+.*)?$/, "[MAIN]$1"],
-    [/^HESAP\s+(\d+)$/, "ACCT $1"]
+    [/^HESAP\s+(\d+)$/, "ACCT $1"],
+    // 10. Percent-first numbers and short labels that only appear in some themes
+    [/^%(\d+(?:\.\d+)?)(\])?$/, "$1%$2"],
+    [/^%(\d+(?:\.\d+)?)\s*dolu$/i, "$1% full"],
+    [/^(.+):\s*%(\d+(?:\.\d+)?)$/, "$1: $2%"],
+    [/^(\S+ \/) 5s$/, "$1 5h"],
+    [/^CACHE\s+%(\d+(?:\.\d+)?)$/i, "CACHE $1%"],
+    [/^([\d.,]+×)\s*BAZ$/i, "$1 base"],
+    [/^(\/\/\s*)?([\d.,]+)\s*ADIM$/, "$1$2 steps"],
+    [/^([·•]\s*)?(\+\d+)\s*alt birim$/i, "$1$2 subunits"],
+    [/^BARA-(\d+)$/, "BUS-$1"],
+    [/^ANA (AG|Antigravity|Codex|Claude)$/, "MAIN $1"],
+    [/^ALT AJAN (\/\/ .+)$/, function (_m, rest) { return "SUBAGENT " + rest; }],
+    [
+      /^(ID:\s*\S+\s*[|·•]\s*)(ANA HAT|ANA SOHBET|Ana Sohbet|Ana Oturum|ANA):\s*(.+)$/,
+      function (_m, id, label, title) {
+        var en = { "ANA HAT": "MAIN LINE", "ANA SOHBET": "MAIN CHAT", "Ana Sohbet": "Main Chat", "Ana Oturum": "Main Session", "ANA": "MAIN" };
+        return id + en[label] + ": " + title;
+      }
+    ],
+    [/^([0-9a-f]{8}) \(Ana: (.+)$/, "$1 (Main: $2"],
+    [/^Menzil:\s*(.+?)\s*\(medyan\s+(.+)\)$/, "Range: $1 (median $2)"],
+    [/^(\d+)\s*gözlem$/i, function (_m, n) { return n + (n === "1" ? " observation" : " observations"); }],
+    [/^(Out .+\|)\s*5s\s+(\S+)$/, "$1 5h $2"],
+    [/^7g\s+(\S+)$/, "7d $1"],
+    [
+      /^(AĞIRLIK MODELİ|ÖĞRENEN MODEL|REGRESYON MODELİ|MODEL|Ağırlık)\s*\((\d+)\s*gözlem(,\s*PRO 1×) BAZ\):\s*(.+)$|^(Ağırlık)\s*\((\d+)\s*gözlem\):\s*(.+)$/i,
+      function (_m, label, n, base, rest, label2, n2, rest2) {
+        var en = { "AĞIRLIK MODELİ": "WEIGHT MODEL", "ÖĞRENEN MODEL": "LEARNING MODEL", "REGRESYON MODELİ": "REGRESSION MODEL", "MODEL": "MODEL" };
+        var tail = (rest || rest2).replace(/GİRİŞ/g, "IN").replace(/ÇIKIŞ/g, "OUT").replace(/KEŞFEDİLEN/g, "LEARNED")
+          .replace(/TAHMİNİ/g, "EST.").replace(/5S(?=[\s:])/g, "5H").replace(/7G(?=[\s:])/g, "7D")
+          .replace(/5s(?=[\s:])/g, "5h").replace(/7g(?=[\s:])/g, "7d");
+        return label ? (en[label] || label) + " (" + n + " OBS" + base + " BASE): " + tail : "Weights (" + n2 + " obs): " + tail;
+      }
+    ]
   ];
 
   var currentLang = "tr";
